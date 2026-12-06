@@ -22,7 +22,7 @@ flowchart LR
 
 In short: your client connects here, lists tools, and calls one. By
 default the server exposes a 2-tool router (`find_tool` and `call_tool`)
-in front of all 173 read-only tools so assistants stay within context
+in front of all 176 read-only tools so assistants stay within context
 budgets. We forward your credential to the core with each call, and the
 core has the final say on access.
 
@@ -70,7 +70,7 @@ with an `Authorization: Bearer <token>` header on both.
 | [Operating: SSE session limits](docs/operations.md) | Session caps, refusal shape, and what to watch — read before a shared-key deploy |
 | [What this build serves](docs/skeleton.md) | Scope of the current build |
 | [Release](docs/release.md) | Tags, images, and how to check a published digest |
-| [Tool registry contract](contracts/tool-registry/v1/tools.json) | The 173 tools, in contract order, with pinned read bounds |
+| [Tool registry contract](contracts/tool-registry/v1/tools.json) | The 176 tools, in contract order, with pinned read bounds |
 | [Shared shapes](contracts/shared-shapes/v1/SHARED_SHAPES.md) | Wire shapes shared with the other Eshu surfaces |
 | Maintainer history: [parity](docs/parity.md), [provenance](docs/provenance.md), [cutover ownership](docs/source/CUTOVER_OWNERSHIP.md), and QA notes in `docs/qa/` | What moved where, source pins, and parity evidence |
 

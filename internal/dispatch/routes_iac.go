@@ -1,6 +1,8 @@
 package dispatch
 
 import (
+	"strconv"
+
 	replatformingtools "github.com/eshu-hq/eshu-mcp/internal/dispatch/replatforming"
 	"github.com/eshu-hq/eshu-mcp/internal/routecontract"
 )
@@ -38,4 +40,39 @@ func awsRuntimeDriftFindingsBody(args map[string]any) map[string]any {
 // root non-test file count unchanged.
 func replatformingRoute(toolName string, args map[string]any) (*routecontract.Request, bool) {
 	return adaptChildRoute(replatformingtools.Route(toolName, routecontract.Arguments(args)))
+}
+
+var iacResourcesStringFilterKeys = []string{
+	"kind",
+	"q",
+	"type",
+	"provider",
+	"module",
+	"repository",
+	"after_name",
+	"after_id",
+}
+
+// iacResourceRoute resolves list_iac_resources to GET /api/v0/iac/resources.
+func iacResourceRoute(toolName string, args map[string]any) (*routecontract.Request, bool) {
+	if toolName != "list_iac_resources" {
+		return nil, false
+	}
+	query := map[string]string{}
+	for _, key := range iacResourcesStringFilterKeys {
+		if value := str(args, key); value != "" {
+			query[key] = value
+		}
+	}
+	if boolOr(args, "include_facets", false) {
+		query["include_facets"] = "true"
+	}
+	if limit := intOr(args, "limit", 50); limit > 0 {
+		query["limit"] = strconv.Itoa(limit)
+	}
+	return &routecontract.Request{
+		Method: "GET",
+		Path:   "/api/v0/iac/resources",
+		Query:  query,
+	}, true
 }

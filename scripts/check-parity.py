@@ -22,8 +22,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 FAILURES = []
 
-SOURCE_COMMIT = "f4b9d8b903a6cfa0e4d3a3da1b8c766cc35c5305"
-OWNERSHIP_SHA256 = "db5add882ff86aeb2e23c913eabe71982e33848025bc2d845bf9022b8720b3e1"
+SOURCE_COMMIT = "21101490edc904cc23f932a26ce32d2215a62ccd"
+OWNERSHIP_SHA256 = "665648e782190674e29ad4c7112fec99f6c56b9c6cdd4951fe5b880a37a3f968"
 COST_SET = {"low", "moderate", "high"}
 
 
@@ -79,25 +79,29 @@ def main():
     doc = json.loads(tools_path.read_text())
     order = doc["registry"]["tool_order"]
     check(doc["contract_version"] == "v1", "contract version is v1")
-    check(doc["registry"]["tool_count"] == 173, "registry count is 173")
-    check(len(order) == 173, "tool_order has 173 entries")
+    check(doc["registry"]["tool_count"] == 176, "registry count is 176")
+    check(len(order) == 176, "tool_order has 176 entries")
     check(len(set(order)) == len(order), "tool names are unique")
     check(order[0] == "find_code", "first tool is find_code")
     check(
-        order[-4:] == ["list_runtime_version_declarations", "search_dockerfile_installs", "search_php_configuration", "list_ssm_host_inventory"],
-        "tail tools are the pre-appendix census tail (the #10477/#10535 pair moved to positions 117-118 in source registration order)",
+        order[169:173] == ["list_runtime_version_declarations", "search_dockerfile_installs", "search_php_configuration", "list_ssm_host_inventory"],
+        "prior census tail stays at positions 169-172",
+    )
+    check(
+        order[-3:] == ["list_cloud_resources", "count_cloud_resources", "list_iac_resources"],
+        "tail tools are the #12223 cloud/IaC resource tools (list_cloud_resources, count_cloud_resources, list_iac_resources)",
     )
     check(
         order[117:119] == ["list_service_api_endpoints", "list_service_downstream_consumers"],
         "list_service_api_endpoints and list_service_downstream_consumers sit at positions 117-118 per the source census",
     )
     check(
-        doc["source"]["census_count_constant"] == 173,
-        "census count constant is 173",
+        doc["source"]["census_count_constant"] == 176,
+        "census count constant is 176",
     )
     check(
         doc["source"]["commit"] == SOURCE_COMMIT,
-        "source commit is the merged #76/#78/#79/#80 eshu content f4b9d8b903 (PR eshu-hq/eshu#12242 + d93a18781c)",
+        "source commit is eshu#12223 content 21101490ed",
     )
     check(
         doc["source"]["ownership_map"] == "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md",
@@ -129,7 +133,7 @@ def main():
     )
     check(
         digest == OWNERSHIP_SHA256,
-        "verbatim ownership map matches reseed-time hash (f4b9d8b903)",
+        "verbatim ownership map matches reseed-time hash (21101490ed)",
     )
 
     defs_path = ROOT / "contracts" / "tool-registry" / "v1" / "tool_definitions.json"

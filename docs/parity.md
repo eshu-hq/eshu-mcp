@@ -127,6 +127,53 @@ Reseed details:
   `TestCodeRouteKeepsDeadCodeExcludeDecoratedWith`, and
   `TestRouteKeepsContentSearchSelectors`.
 
+## Cloud and IaC resource readback tools reseed (`eshu-hq/eshu#12223`)
+
+Reseed from pre-merge `eshu` branch commit
+`21101490edc904cc23f932a26ce32d2215a62ccd` (`eshu-hq/eshu#12223`, part of
+`eshu-hq/eshu#12228`), landed ahead of `#12223` so B-7 `golden-corpus-gate`
+can pin the released `eshu-mcp` tag (matching `#65`/`#68`/`#81`; re-pin to the
+`#12223` merge commit once `#12223` lands on `eshu` `main`), adding three
+read-only tools at positions 173–175 in source registration order
+(173 -> 176 tools):
+
+- **`list_cloud_resources`** -> `GET /api/v0/cloud/resources` (bounded,
+  filterable, keyset-paged cloud provider resources with IaC ownership metadata
+  and allowlisted per-type attributes; default `limit=50`).
+- **`count_cloud_resources`** -> `GET /api/v0/cloud/resources/summary`
+  (grouped counts by `resource_type` default, `account_id`, `region`, or
+  `management_origin`; default `limit=100`).
+- **`list_iac_resources`** -> `GET /api/v0/iac/resources` (bounded
+  Terraform/IaC resources, modules, data sources, state resources, and backends
+  with optional `include_facets` and keyset pagination; default `limit=50`).
+
+Reseed details:
+- `docs/source/CUTOVER_OWNERSHIP.md` synced verbatim from
+  `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` at `21101490ed` (adding
+  `GET /api/v0/cloud/resources/summary`, SHA-256
+  `665648e782190674e29ad4c7112fec99f6c56b9c6cdd4951fe5b880a37a3f968`).
+- `contracts/tool-registry/v1/tools.json`,
+  `contracts/tool-registry/v1/tool_definitions.json`, and
+  `internal/dispatch/testdata/sweep_resolutions.json` re-rendered
+  deterministically via `scripts/seed/render.py` (byte-identical on re-run);
+  `internal/dispatch/testdata/sweep_args.json` gains the three matching sweep
+  rows.
+- `internal/router/testdata/catalog_seeding_goldens.json` updates 2 BM25 cells
+  shifted by the 173 -> 176 corpus size (`search file content` catalog-free
+  positions 2/3 and `search semantic context` seeded position 5).
+- All 33 route-read keys across the three new tools (12 on
+  `list_cloud_resources`, 11 on `count_cloud_resources`, 10 on
+  `list_iac_resources`) are declared in their input schemas with zero
+  undeclared reads (`internal/dispatch.TestCloudAndIaCResourceRouteForwardedKeysDeclaredInSchema`
+  and `TestCloudAndIaCResourceToolsCoverRouteReadKeys`).
+- Pinned by `TestRegistryReseedCloudAndIaCResources`,
+  `TestCloudAndIaCResourceRouteResolution`,
+  `TestCloudAndIaCResourceDispatchToCore`,
+  `TestDirectCallCloudAndIaCResourcesValid`,
+  `TestDirectCallCloudAndIaCResourcesRejectsInvalid`,
+  `TestCallCloudAndIaCResourcesValidAndInvalid`, and
+  `TestFindToolDiscoversCloudAndIaCResources`.
+
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
 
 The tool descriptions now state, per family, which selector wins and when to

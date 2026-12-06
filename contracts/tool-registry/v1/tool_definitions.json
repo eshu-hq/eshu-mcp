@@ -44,6 +44,7 @@
       "scope_kind": "account"
     },
     "count_ci_cd_run_correlations": {},
+    "count_cloud_resources": {},
     "count_container_image_identities": {},
     "count_documentation_findings": {},
     "count_infra_resources": {},
@@ -251,6 +252,7 @@
     },
     "list_ci_cd_run_correlations": {},
     "list_cloud_resource_inventory": {},
+    "list_cloud_resources": {},
     "list_cloud_runtime_drift_findings": {},
     "list_codeowners_ownership": {
       "repository_id": "<repository_id>"
@@ -270,6 +272,7 @@
     "list_documentation_facts": {},
     "list_documentation_findings": {},
     "list_fact_schema_versions": {},
+    "list_iac_resources": {},
     "list_indexed_repositories": {},
     "list_ingesters": {},
     "list_investigation_workflows": {},
@@ -7808,6 +7811,203 @@
         "type": "object"
       },
       "name": "list_ssm_host_inventory"
+    },
+    {
+      "description": "List cloud provider resources from the authoritative graph and active Postgres facts (bounded, filterable, keyset-paged via GET /api/v0/cloud/resources). Filter by provider, resource_type (e.g. aws_ec2_instance, aws_rds_db_instance, aws_s3_bucket, aws_ecs_service, aws_lambda_function), region, account_id, service_kind, state, management_origin (declared/applied/observed), owning_repo_id, or free-text q. Returns IaC ownership metadata (management_origin, owning_repo_id, terraform_state_address) and non-secret allowlisted per-type attributes (EC2: instance_type/vpc_id/ami_id/subnet_id; RDS: engine/engine_version/vpc_id/multi_az; S3: versioning_status/block_public_access_all/encryption; ECS: cluster_arn/launch_type/task_definition_arn; Lambda: runtime/package_type/vpc_id/image_uri). Follow next_cursor.after_resource_type and next_cursor.after_id to page.",
+      "inputSchema": {
+        "properties": {
+          "account_id": {
+            "description": "Cloud account, project, or subscription identifier filter.",
+            "type": "string"
+          },
+          "after_id": {
+            "description": "Keyset continuation cursor: id from the previous page's next_cursor. Must be paired with after_resource_type.",
+            "type": "string"
+          },
+          "after_resource_type": {
+            "description": "Keyset continuation cursor: resource_type from the previous page's next_cursor. Must be paired with after_id.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum resources to return per page.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "management_origin": {
+            "description": "IaC management origin filter: declared, applied, or observed.",
+            "enum": [
+              "declared",
+              "applied",
+              "observed"
+            ],
+            "type": "string"
+          },
+          "owning_repo_id": {
+            "description": "Canonical owning repository id filter.",
+            "type": "string"
+          },
+          "provider": {
+            "description": "Cloud collector provider filter (for example aws, gcp, azure).",
+            "type": "string"
+          },
+          "q": {
+            "description": "Case-insensitive substring search across name, id, arn, resource_type, service_name, service_kind, region, account_id, and state.",
+            "type": "string"
+          },
+          "region": {
+            "description": "Cloud region filter (for example us-east-1).",
+            "type": "string"
+          },
+          "resource_type": {
+            "description": "Exact resource type filter (for example aws_ec2_instance, aws_rds_db_instance, aws_s3_bucket, aws_ecs_service, aws_lambda_function).",
+            "type": "string"
+          },
+          "service_kind": {
+            "description": "Collector service kind filter (for example ec2, rds, s3, ecs, lambda).",
+            "type": "string"
+          },
+          "state": {
+            "description": "Provider resource state filter (for example running, available, ACTIVE).",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "list_cloud_resources"
+    },
+    {
+      "description": "Return grouped counts of cloud provider resources via GET /api/v0/cloud/resources/summary without paging individual rows. Supports group_by in {resource_type (default), account_id, region, management_origin} and optional filters provider, resource_type, region, account_id, service_kind, state, management_origin, owning_repo_id, and q.",
+      "inputSchema": {
+        "properties": {
+          "account_id": {
+            "description": "Cloud account, project, or subscription identifier filter.",
+            "type": "string"
+          },
+          "group_by": {
+            "default": "resource_type",
+            "description": "Grouping dimension: resource_type (default), account_id, region, or management_origin.",
+            "enum": [
+              "resource_type",
+              "account_id",
+              "region",
+              "management_origin"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Maximum grouped buckets to return.",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "management_origin": {
+            "description": "IaC management origin filter: declared, applied, or observed.",
+            "enum": [
+              "declared",
+              "applied",
+              "observed"
+            ],
+            "type": "string"
+          },
+          "owning_repo_id": {
+            "description": "Canonical owning repository id filter.",
+            "type": "string"
+          },
+          "provider": {
+            "description": "Cloud collector provider filter (for example aws, gcp, azure).",
+            "type": "string"
+          },
+          "q": {
+            "description": "Case-insensitive substring search across name, id, arn, resource_type, service_name, service_kind, region, account_id, and state.",
+            "type": "string"
+          },
+          "region": {
+            "description": "Cloud region filter.",
+            "type": "string"
+          },
+          "resource_type": {
+            "description": "Exact resource type filter.",
+            "type": "string"
+          },
+          "service_kind": {
+            "description": "Collector service kind filter.",
+            "type": "string"
+          },
+          "state": {
+            "description": "Provider resource state filter.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "count_cloud_resources"
+    },
+    {
+      "description": "List current active-generation Terraform/IaC resources, modules (including source and version), data sources, state resources (state-resource), and backends (backend) via GET /api/v0/iac/resources. Supports full-inventory q search, kind/type/provider/module/repository filters, optional include_facets totals, and (after_name, after_id) keyset pagination.",
+      "inputSchema": {
+        "properties": {
+          "after_id": {
+            "description": "Keyset continuation cursor: id from the previous page's next_cursor.",
+            "type": "string"
+          },
+          "after_name": {
+            "description": "Keyset continuation cursor: name from the previous page's next_cursor.",
+            "type": "string"
+          },
+          "include_facets": {
+            "default": false,
+            "description": "When true, include caller-authorized totals and bounded kind, type, provider, module, and repository facets.",
+            "type": "boolean"
+          },
+          "kind": {
+            "default": "resource",
+            "description": "IaC node kind to list: resource (default), module, data-source, state-resource, or backend.",
+            "enum": [
+              "resource",
+              "module",
+              "data-source",
+              "state-resource",
+              "backend"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum resources to return per page.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "module": {
+            "description": "Filter by module name.",
+            "type": "string"
+          },
+          "provider": {
+            "description": "Filter by provider name (for example aws).",
+            "type": "string"
+          },
+          "q": {
+            "description": "Case-insensitive full-inventory search across name, source path, type, provider, module, repository id, and kind.",
+            "type": "string"
+          },
+          "repository": {
+            "description": "Filter by canonical repository id.",
+            "type": "string"
+          },
+          "type": {
+            "description": "Filter by Terraform resource type (for example aws_s3_bucket) or data source type.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "list_iac_resources"
     }
   ],
   "router_catalog": {
@@ -7925,6 +8125,16 @@
         "ci run totals",
         "count of run correlations by outcome",
         "runs by provider count"
+      ]
+    },
+    "count_cloud_resources": {
+      "canonical": false,
+      "cost": "low",
+      "intents": [
+        "count cloud resources",
+        "cloud resource summary by type account region",
+        "how many ec2 rds s3 resources",
+        "cloud resources grouped by management origin"
       ]
     },
     "count_container_image_identities": {
@@ -9008,6 +9218,16 @@
         "list cloud resources by provider"
       ]
     },
+    "list_cloud_resources": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "list cloud resources",
+        "list ec2 instances rds databases s3 buckets",
+        "cloud fleet resources by type and region",
+        "aws resources with attributes and iac ownership"
+      ]
+    },
     "list_cloud_runtime_drift_findings": {
       "canonical": true,
       "cost": "moderate",
@@ -9120,6 +9340,16 @@
         "supported fact kinds",
         "core fact kind registry",
         "which schema versions are supported"
+      ]
+    },
+    "list_iac_resources": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "list terraform resources and modules",
+        "browse iac modules source and version",
+        "list terraform state resources and backends",
+        "iac resources by type provider module"
       ]
     },
     "list_indexed_repositories": {
@@ -9689,7 +9919,7 @@
       ]
     },
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
-    "commit": "f4b9d8b903a6cfa0e4d3a3da1b8c766cc35c5305",
+    "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
     "note": "Served definitions are verbatim source facts; tools/list serves registry_tools in order.",
     "repo": "github.com/eshu-hq/eshu",
     "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go"

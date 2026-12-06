@@ -2,15 +2,15 @@
   "contract_version": "v1",
   "source": {
     "repo": "github.com/eshu-hq/eshu",
-    "commit": "f4b9d8b903a6cfa0e4d3a3da1b8c766cc35c5305",
+    "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
-    "census_count_constant": 173,
+    "census_count_constant": 176,
     "ownership_map": "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md",
-    "ownership_map_sha256": "db5add882ff86aeb2e23c913eabe71982e33848025bc2d845bf9022b8720b3e1",
+    "ownership_map_sha256": "665648e782190674e29ad4c7112fec99f6c56b9c6cdd4951fe5b880a37a3f968",
     "note": "Tool order is part of the contract and must stay byte-stable with the source census."
   },
   "registry": {
-    "tool_count": 173,
+    "tool_count": 176,
     "tool_order": [
       "find_code",
       "find_symbol",
@@ -184,7 +184,10 @@
       "list_runtime_version_declarations",
       "search_dockerfile_installs",
       "search_php_configuration",
-      "list_ssm_host_inventory"
+      "list_ssm_host_inventory",
+      "list_cloud_resources",
+      "count_cloud_resources",
+      "list_iac_resources"
     ]
   },
   "router_surface": {
