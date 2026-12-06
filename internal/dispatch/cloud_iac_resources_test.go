@@ -6,6 +6,8 @@ package dispatch
 import (
 	"reflect"
 	"testing"
+
+	registry "github.com/eshu-hq/eshu-mcp"
 )
 
 // TestCloudAndIaCResourceRouteResolution pins route resolution for the three
@@ -246,6 +248,84 @@ func TestCloudAndIaCResourceDispatchToCore(t *testing.T) {
 			}
 			if stub.seenAuth != "Bearer [REDACTED]" {
 				t.Errorf("Authorization = %q, want caller credential verbatim", stub.seenAuth)
+			}
+		})
+	}
+}
+
+// TestCloudAndIaCResourceRouteForwardedKeysDeclaredInSchema binds the live
+// dispatcher filter slices and resolved GET query maps directly to the served
+// tool schemas so adding any undeclared forwarded key in routes_cloud_inventory
+// or routes_iac fails immediately.
+func TestCloudAndIaCResourceRouteForwardedKeysDeclaredInSchema(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		tool        string
+		stringKeys  []string
+		extraInputs map[string]any
+	}{
+		{
+			tool:        "list_cloud_resources",
+			stringKeys:  cloudResourcesStringFilterKeys,
+			extraInputs: map[string]any{"limit": 25},
+		},
+		{
+			tool:        "count_cloud_resources",
+			stringKeys:  cloudResourcesSummaryStringFilterKeys,
+			extraInputs: map[string]any{"group_by": "region", "limit": 25},
+		},
+		{
+			tool:        "list_iac_resources",
+			stringKeys:  iacResourcesStringFilterKeys,
+			extraInputs: map[string]any{"include_facets": true, "limit": 25},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.tool, func(t *testing.T) {
+			t.Parallel()
+
+			def, ok := registry.Definition(tc.tool)
+			if !ok {
+				t.Fatalf("registry.Definition(%s) missing", tc.tool)
+			}
+			schema, ok := def.InputSchema.(map[string]any)
+			if !ok {
+				t.Fatalf("InputSchema for %s is %T, want map[string]any", tc.tool, def.InputSchema)
+			}
+			props, ok := schema["properties"].(map[string]any)
+			if !ok {
+				t.Fatalf("InputSchema properties for %s is %T, want map[string]any", tc.tool, schema["properties"])
+			}
+
+			args := make(map[string]any, len(tc.stringKeys)+len(tc.extraInputs))
+			for _, key := range tc.stringKeys {
+				if _, declared := props[key]; !declared {
+					t.Errorf("%s dispatcher forwards undeclared filter key %q", tc.tool, key)
+				}
+				args[key] = "probe-" + key
+			}
+			for key, val := range tc.extraInputs {
+				if _, declared := props[key]; !declared {
+					t.Errorf("%s dispatcher forwards undeclared extra key %q", tc.tool, key)
+				}
+				args[key] = val
+			}
+
+			route, err := ResolveRoute(tc.tool, args)
+			if err != nil {
+				t.Fatalf("ResolveRoute(%s) error = %v, want nil", tc.tool, err)
+			}
+			for qk := range route.Query {
+				if _, declared := props[qk]; !declared {
+					t.Errorf("%s ResolveRoute emitted undeclared query key %q", tc.tool, qk)
+				}
+			}
+			for pk := range props {
+				if _, emitted := route.Query[pk]; !emitted {
+					t.Errorf("%s schema declares property %q that ResolveRoute did not emit", tc.tool, pk)
+				}
 			}
 		})
 	}

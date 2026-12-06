@@ -36,9 +36,8 @@ func cloudInventoryRoute(toolName string, args map[string]any) (*routecontract.R
 	}
 }
 
-func cloudResourcesQuery(args map[string]any) map[string]string {
-	query := map[string]string{}
-	for _, key := range []string{
+var (
+	cloudResourcesStringFilterKeys = []string{
 		"provider",
 		"resource_type",
 		"region",
@@ -50,7 +49,24 @@ func cloudResourcesQuery(args map[string]any) map[string]string {
 		"q",
 		"after_resource_type",
 		"after_id",
-	} {
+	}
+
+	cloudResourcesSummaryStringFilterKeys = []string{
+		"provider",
+		"resource_type",
+		"region",
+		"account_id",
+		"service_kind",
+		"state",
+		"management_origin",
+		"owning_repo_id",
+		"q",
+	}
+)
+
+func cloudResourcesQuery(args map[string]any) map[string]string {
+	query := map[string]string{}
+	for _, key := range cloudResourcesStringFilterKeys {
 		if value := str(args, key); value != "" {
 			query[key] = value
 		}
@@ -68,17 +84,7 @@ func cloudResourcesSummaryQuery(args map[string]any) map[string]string {
 	} else {
 		query["group_by"] = "resource_type"
 	}
-	for _, key := range []string{
-		"provider",
-		"resource_type",
-		"region",
-		"account_id",
-		"service_kind",
-		"state",
-		"management_origin",
-		"owning_repo_id",
-		"q",
-	} {
+	for _, key := range cloudResourcesSummaryStringFilterKeys {
 		if value := str(args, key); value != "" {
 			query[key] = value
 		}

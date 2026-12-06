@@ -41,7 +41,9 @@ Pinned by `TestRouterPairCoversRouteReadKeys` in `closed_world_schema_test.go`.
 Every one of the 176 registered tools was read against its route (the 173
 from the `#73` audit plus the three cloud/IaC resource tools added in
 `eshu-hq/eshu#12223` at `21101490ed`, which introduce zero undeclared route
-reads — pinned by `TestCloudAndIaCResourceToolsCoverRouteReadKeys`). Five
+reads — pinned directly against the dispatcher filter lists and resolved query
+maps by `internal/dispatch.TestCloudAndIaCResourceRouteForwardedKeysDeclaredInSchema`
+alongside `TestCloudAndIaCResourceToolsCoverRouteReadKeys`). Five
 categories in the original 173 read a key the served schema did not declare;
 each was split into a declare-or-remove follow-up. Status after the
 consolidated reseed (`f4b9d8b903`, `eshu-hq/eshu#12242` + `d93a18781c`):

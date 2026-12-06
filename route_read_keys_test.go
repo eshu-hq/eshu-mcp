@@ -66,10 +66,11 @@ func TestContentSearchDeclaresQueryAndRepoID(t *testing.T) {
 	}
 }
 
-// TestCloudAndIaCResourceToolsCoverRouteReadKeys pins the eshu-hq/eshu#12223
-// closed-world readiness contract: list_cloud_resources, count_cloud_resources,
-// and list_iac_resources declare every key their HTTP routes read, keep
-// required empty, and introduce no top-level anyOf.
+// TestCloudAndIaCResourceToolsCoverRouteReadKeys pins the audited 33 schema
+// properties, empty required lists, and absence of top-level anyOf for
+// list_cloud_resources, count_cloud_resources, and list_iac_resources;
+// live dispatcher-to-schema parity is enforced by
+// internal/dispatch.TestCloudAndIaCResourceRouteForwardedKeysDeclaredInSchema.
 func TestCloudAndIaCResourceToolsCoverRouteReadKeys(t *testing.T) {
 	t.Parallel()
 

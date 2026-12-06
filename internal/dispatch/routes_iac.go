@@ -42,22 +42,24 @@ func replatformingRoute(toolName string, args map[string]any) (*routecontract.Re
 	return adaptChildRoute(replatformingtools.Route(toolName, routecontract.Arguments(args)))
 }
 
+var iacResourcesStringFilterKeys = []string{
+	"kind",
+	"q",
+	"type",
+	"provider",
+	"module",
+	"repository",
+	"after_name",
+	"after_id",
+}
+
 // iacResourceRoute resolves list_iac_resources to GET /api/v0/iac/resources.
 func iacResourceRoute(toolName string, args map[string]any) (*routecontract.Request, bool) {
 	if toolName != "list_iac_resources" {
 		return nil, false
 	}
 	query := map[string]string{}
-	for _, key := range []string{
-		"kind",
-		"q",
-		"type",
-		"provider",
-		"module",
-		"repository",
-		"after_name",
-		"after_id",
-	} {
+	for _, key := range iacResourcesStringFilterKeys {
 		if value := str(args, key); value != "" {
 			query[key] = value
 		}

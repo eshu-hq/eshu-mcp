@@ -164,7 +164,8 @@ Reseed details:
 - All 33 route-read keys across the three new tools (12 on
   `list_cloud_resources`, 11 on `count_cloud_resources`, 10 on
   `list_iac_resources`) are declared in their input schemas with zero
-  undeclared reads (`TestCloudAndIaCResourceToolsCoverRouteReadKeys`).
+  undeclared reads (`internal/dispatch.TestCloudAndIaCResourceRouteForwardedKeysDeclaredInSchema`
+  and `TestCloudAndIaCResourceToolsCoverRouteReadKeys`).
 - Pinned by `TestRegistryReseedCloudAndIaCResources`,
   `TestCloudAndIaCResourceRouteResolution`,
   `TestCloudAndIaCResourceDispatchToCore`,
