@@ -129,9 +129,13 @@ Reseed details:
 
 ## Cloud and IaC resource readback tools reseed (`eshu-hq/eshu#12223`)
 
-Reseed from `eshu` commit `21101490edc904cc23f932a26ce32d2215a62ccd`
-(`eshu-hq/eshu#12223`, part of `eshu-hq/eshu#12228`), adding three read-only
-tools at positions 173–175 in source registration order (173 -> 176 tools):
+Reseed from pre-merge `eshu` branch commit
+`21101490edc904cc23f932a26ce32d2215a62ccd` (`eshu-hq/eshu#12223`, part of
+`eshu-hq/eshu#12228`), landed ahead of `#12223` so B-7 `golden-corpus-gate`
+can pin the released `eshu-mcp` tag (matching `#65`/`#68`/`#81`; re-pin to the
+`#12223` merge commit once `#12223` lands on `eshu` `main`), adding three
+read-only tools at positions 173–175 in source registration order
+(173 -> 176 tools):
 
 - **`list_cloud_resources`** -> `GET /api/v0/cloud/resources` (bounded,
   filterable, keyset-paged cloud provider resources with IaC ownership metadata

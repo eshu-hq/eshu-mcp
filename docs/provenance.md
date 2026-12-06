@@ -6,9 +6,12 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
 
 - Repository: `github.com/eshu-hq/eshu`.
 - Commit: `21101490edc904cc23f932a26ce32d2215a62ccd`
-  (`eshu-hq/eshu#12223`, part of `eshu-hq/eshu#12228`: adds
-  `list_cloud_resources`, `count_cloud_resources`, and `list_iac_resources`,
-  bringing the registry from 173 to 176 tools).
+  (pre-merge `eshu-hq/eshu#12223` branch commit, part of `eshu-hq/eshu#12228`:
+  adds `list_cloud_resources`, `count_cloud_resources`, and `list_iac_resources`,
+  bringing the registry from 173 to 176 tools). Landed ahead of `#12223` so
+  core's B-7 `golden-corpus-gate` can pin the released `eshu-mcp` tag
+  (matching `#65`, `#68`, and `#81`); re-pin to the `#12223` merge commit once
+  `#12223` lands on `eshu` `main`.
   The prior seed used `f4b9d8b903a6cfa0e4d3a3da1b8c766cc35c5305`
   (173 tools, eshu-hq/eshu-mcp#76, #78, #79, #80 consolidated reseed:
   `eshu-hq/eshu#12242` plus already-landed `#80` `d93a18781c`).
@@ -89,4 +92,5 @@ count stay pinned at `9922b49`/171 while the served registry is 173.
 
 SHA-256 was chosen because it is the preimage-resistant checksum the
 destination plan already implies for artifact provenance. Recompute with
-`sha256sum` against the source commit to re-verify.
+`sha256sum` against the source branch checkout (or the `eshu` `main` merge
+commit once `#12223` lands and is re-pinned) to re-verify.
