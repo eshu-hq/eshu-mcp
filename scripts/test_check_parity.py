@@ -24,6 +24,12 @@ class CheckParityTest(unittest.TestCase):
     def test_main_passes_on_repo(self):
         mod = load_check_parity()
         self.assertEqual(mod.main(), 0)
+        tools_doc = json.loads((REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tools.json").read_text(encoding="utf-8"))
+        self.assertEqual(tools_doc["registry"]["tool_count"], 176)
+        self.assertEqual(
+            tools_doc["registry"]["tool_order"][-3:],
+            ["list_cloud_resources", "count_cloud_resources", "list_iac_resources"],
+        )
 
     def test_check_catalog_negative_controls(self):
         mod = load_check_parity()
