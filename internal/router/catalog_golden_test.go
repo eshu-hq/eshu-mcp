@@ -126,3 +126,44 @@ func TestCatalogSeedingGoldensCatalogFree(t *testing.T) {
 		}
 	}
 }
+
+// TestFindToolDiscoversCloudAndIaCResources proves the seeded router_catalog
+// ranks list_cloud_resources, count_cloud_resources, and list_iac_resources
+// into the top results for their cloud/IaC discovery intents.
+func TestFindToolDiscoversCloudAndIaCResources(t *testing.T) {
+	t.Parallel()
+
+	tools := registry.Definitions()
+	r := rank.New(tools, registry.RouterCatalog())
+	allow := func(string) bool { return true }
+
+	cases := []struct {
+		intent   string
+		wantTool string
+	}{
+		{intent: "list ec2 instances rds databases s3 buckets", wantTool: "list_cloud_resources"},
+		{intent: "count cloud resources grouped by management origin", wantTool: "count_cloud_resources"},
+		{intent: "list terraform state resources and backends", wantTool: "list_iac_resources"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.wantTool, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := r.Rank(context.Background(), router.Query{Intent: tc.intent, Limit: 5}, tools, allow)
+			if err != nil {
+				t.Fatalf("Rank(%q) error = %v", tc.intent, err)
+			}
+			for _, cand := range got {
+				if cand.Name == tc.wantTool {
+					return
+				}
+			}
+			names := make([]string, 0, len(got))
+			for _, cand := range got {
+				names = append(names, cand.Name)
+			}
+			t.Errorf("Rank(%q) top-5 = %v, want %q included", tc.intent, names, tc.wantTool)
+		})
+	}
+}

@@ -54,9 +54,17 @@ type stubCore struct {
 	body       string
 	seenAuth   string
 	seenAccept string
+	seenMethod string
+	seenPath   string
+	seenQuery  string
+	calls      int
 }
 
 func (s *stubCore) handler(w http.ResponseWriter, r *http.Request) {
+	s.calls++
+	s.seenMethod = r.Method
+	s.seenPath = r.URL.Path
+	s.seenQuery = r.URL.RawQuery
 	s.seenAuth = r.Header.Get("Authorization")
 	s.seenAccept = r.Header.Get("Accept")
 	w.Header().Set("Content-Type", "application/json")
@@ -182,7 +190,7 @@ func TestTransportEnvelope401(t *testing.T) {
 }
 
 // TestToolsListServesRegistry proves an authenticated tools/list serves the
-// full 173-tool registry in contract order with descriptions and schemas.
+// full 176-tool registry in contract order with descriptions and schemas.
 func TestToolsListServesRegistry(t *testing.T) {
 	t.Parallel()
 
@@ -193,12 +201,12 @@ func TestToolsListServesRegistry(t *testing.T) {
 	_, decoded := postMessage(t, mcp.Handler(nil), `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, "Bearer caller-key")
 	result := mustMap(t, decoded["result"])
 	tools := mustSlice(t, result["tools"])
-	if len(tools) != 173 {
-		t.Fatalf("tools/list serves %d tools, want the 173-tool registry", len(tools))
+	if len(tools) != 176 {
+		t.Fatalf("tools/list serves %d tools, want the 176-tool registry", len(tools))
 	}
 	first := mustMap(t, tools[0])
-	last := mustMap(t, tools[172])
-	if first["name"] != "find_code" || last["name"] != "list_ssm_host_inventory" {
+	last := mustMap(t, tools[175])
+	if first["name"] != "find_code" || last["name"] != "list_iac_resources" {
 		t.Errorf("tools/list boundaries = %v/%v, want the registry order", first["name"], last["name"])
 	}
 	schema := mustMap(t, first["inputSchema"])

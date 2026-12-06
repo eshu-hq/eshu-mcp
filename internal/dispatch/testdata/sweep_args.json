@@ -1753,6 +1753,34 @@
         ],
         "acceptReason": "workload_id sweep-seed-missing is not a seeded workload"
       }
+    ],
+    "list_cloud_resources": [
+      {
+        "label": "default",
+        "arguments": {
+          "provider": "aws",
+          "limit": 5
+        }
+      }
+    ],
+    "count_cloud_resources": [
+      {
+        "label": "default",
+        "arguments": {
+          "group_by": "resource_type",
+          "provider": "aws",
+          "limit": 5
+        }
+      }
+    ],
+    "list_iac_resources": [
+      {
+        "label": "default",
+        "arguments": {
+          "kind": "resource",
+          "limit": 5
+        }
+      }
     ]
   }
 }

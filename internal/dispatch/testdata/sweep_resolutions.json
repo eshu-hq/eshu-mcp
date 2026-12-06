@@ -247,6 +247,24 @@
       }
     }
   ],
+  "count_cloud_resources": [
+    {
+      "arguments": {
+        "group_by": "resource_type",
+        "limit": 5,
+        "provider": "aws"
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/cloud/resources/summary",
+      "query": {
+        "group_by": "resource_type",
+        "limit": "5",
+        "provider": "aws"
+      }
+    }
+  ],
   "count_container_image_identities": [
     {
       "arguments": {},
@@ -2074,6 +2092,22 @@
       }
     }
   ],
+  "list_cloud_resources": [
+    {
+      "arguments": {
+        "limit": 5,
+        "provider": "aws"
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/cloud/resources",
+      "query": {
+        "limit": "5",
+        "provider": "aws"
+      }
+    }
+  ],
   "list_cloud_runtime_drift_findings": [
     {
       "arguments": {
@@ -2249,6 +2283,22 @@
       "method": "GET",
       "path": "/api/v0/fact-schema-versions",
       "query": {
+        "limit": "5"
+      }
+    }
+  ],
+  "list_iac_resources": [
+    {
+      "arguments": {
+        "kind": "resource",
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/iac/resources",
+      "query": {
+        "kind": "resource",
         "limit": "5"
       }
     }

@@ -27,7 +27,7 @@ go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md at the pin> --root <this checkout>.
 Usage:
     python3 scripts/seed/render.py \
         --facts /tmp/eshu-mcp-seed/seed-facts.json \
-        --commit f4b9d8b903a6cfa0e4d3a3da1b8c766cc35c5305 \
+        --commit 21101490edc904cc23f932a26ce32d2215a62ccd \
         --ownership-sha256 <sha256 of source CUTOVER_OWNERSHIP.md> \
         --root .
 """

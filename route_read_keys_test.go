@@ -66,6 +66,50 @@ func TestContentSearchDeclaresQueryAndRepoID(t *testing.T) {
 	}
 }
 
+// TestCloudAndIaCResourceToolsCoverRouteReadKeys pins the eshu-hq/eshu#12223
+// closed-world readiness contract: list_cloud_resources, count_cloud_resources,
+// and list_iac_resources declare every key their HTTP routes read, keep
+// required empty, and introduce no top-level anyOf.
+func TestCloudAndIaCResourceToolsCoverRouteReadKeys(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string][]string{
+		"list_cloud_resources": {
+			"provider", "resource_type", "region", "account_id", "service_kind",
+			"state", "management_origin", "owning_repo_id", "q",
+			"after_resource_type", "after_id", "limit",
+		},
+		"count_cloud_resources": {
+			"group_by", "provider", "resource_type", "region", "account_id",
+			"service_kind", "state", "management_origin", "owning_repo_id",
+			"q", "limit",
+		},
+		"list_iac_resources": {
+			"kind", "q", "type", "provider", "module", "repository",
+			"include_facets", "after_name", "after_id", "limit",
+		},
+	}
+	for name, keys := range cases {
+		tool, ok := Definition(name)
+		if !ok {
+			t.Fatalf("Definition(%s) missing", name)
+		}
+		assertNoAnyOf(t, tool)
+		if req := RequiredArguments(name); len(req) != 0 {
+			t.Errorf("RequiredArguments(%s) = %v, want empty", name, req)
+		}
+		props := schemaProperties(t, tool)
+		if len(props) != len(keys) {
+			t.Errorf("Definition(%s) declares %d properties, want %d matching route reads", name, len(props), len(keys))
+		}
+		for _, key := range keys {
+			if _, ok := props[key]; !ok {
+				t.Errorf("Definition(%s) omits route-read key %q", name, key)
+			}
+		}
+	}
+}
+
 func schemaProperties(t *testing.T, tool ToolDefinition) map[string]any {
 	t.Helper()
 
