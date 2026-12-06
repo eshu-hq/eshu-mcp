@@ -74,6 +74,59 @@ Proof: `python3 scripts/check-parity.py`, `go test ./...`, and the new
 `TestIncidentAndRunFallbackKeysDeclared` plus the route-keeps-reads pins
 in `internal/dispatch` and `internal/dispatch/cicd`.
 
+## Closed-world schema readiness reseed (eshu-hq/eshu-mcp#76, #78, #79, #80)
+
+Consolidated reseed from `eshu` commit `f4b9d8b903` (`eshu-hq/eshu#12242`
+plus already-landed `#80` `d93a18781c`), clearing the four remaining
+route-read declare/pass-through follow-ups ahead of target-tool schema
+closure:
+
+- **`#76` (`resolve_entity`)**: declares optional string property `name`
+  (deprecated override for `query`), keeps `required: ["query"]` and no
+  `anyOf`. The route keeps preferring non-empty `name` over `query`.
+- **`#78` (`analyze_code_relationships`)**: declares optional string-array
+  property `exclude_decorated_with` used by `query_type: "dead_code"`, keeps
+  `required: ["query_type"]`. The `dead_code` route keeps forwarding
+  `exclude_decorated_with`.
+- **`#79` (`search_file_content`, `search_entity_content`)**: both declare
+  optional string properties `query` and `repo_id`, keeping
+  `required: ["pattern"]` and no `anyOf`. `search_file_content`
+  **intentionally omits `rank_cursor`** because it is an unsupported refusal
+  path (the route forwards `rank_cursor` so core answers HTTP 400
+  `rank_cursor_unsupported` with reason `file_search`), not a working key;
+  `search_entity_content` keeps `rank_cursor` declared. Both routes keep
+  `query` > `pattern` precedence, `repo_id` single-repo fallback when
+  `repo_ids` is empty, and `rank_cursor` forwarding.
+- **`#80` (whole-map pass-throughs)**: `explain_dependency_path`,
+  `get_file_lines`, and `list_runtime_version_declarations` carry top-level
+  `additionalProperties: true` so they remain open when target schemas close.
+
+Reseed details:
+- Ownership map relocated from `go/cmd/api/CUTOVER_OWNERSHIP.md` to
+  `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` (following
+  `eshu-hq/eshu#11578`); `docs/source/CUTOVER_OWNERSHIP.md` synced verbatim
+  (`db5add882ff86aeb2e23c913eabe71982e33848025bc2d845bf9022b8720b3e1`).
+- Census stays 173 with byte-identical tool order, `sweep_resolutions.json`
+  unchanged, `router_catalog` unchanged, and envelope/dispatch/router pins
+  unchanged.
+- `scripts/seed/render.py` adds `apply_router_closed_world` to preserve
+  `additionalProperties: false` on `router_tools` (`find_tool`, `call_tool`,
+  from `eshu-hq/eshu-mcp#86` / `c6daae1`) without overriding any target-tool
+  properties.
+- `internal/router/testdata/catalog_seeding_goldens.json` updates the 4
+  BM25 cells shifted by upstream description/property updates (`resolve_entity`
+  name-first lookup, `find_dead_iac`, `get_relationship_evidence`,
+  supply-chain descriptions).
+- Pinned by `TestRegistryReseedClosedWorldSchemas`,
+  `TestResolveEntityDeclaresNameFallback`,
+  `TestAnalyzeCodeRelationshipsDeclaresExcludeDecoratedWith`,
+  `TestContentSearchDeclaresQueryAndRepoID`,
+  `TestPassThroughToolsDeclareOpenWorld`,
+  `TestPassThroughToolsAcceptExtraKeys`, `TestRouteKeepsEntityNameFallback`,
+  `TestResolveRouteKeepsEntityNameFallback`,
+  `TestCodeRouteKeepsDeadCodeExcludeDecoratedWith`, and
+  `TestRouteKeepsContentSearchSelectors`.
+
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
 
 The tool descriptions now state, per family, which selector wins and when to
@@ -307,16 +360,16 @@ with an `additionalProperties` field error naming it, so a `call_tool` wrapper
 typo fails validation instead of dispatching into a route refusal. The router
 pair (`find_tool`, `call_tool`) declares `additionalProperties: false`; the
 173 target tools keep the open-world tolerance (undeclared properties ignored)
-until the declare-or-remove follow-ups (#76, #78, #79, #80) land, so a
+until the declare-or-remove follow-ups (#76, #78, #79, #80) landed in the
+reseed above; the three pass-through tools now declare
+`additionalProperties: true`, while the remaining target tools keep open-world
+tolerance until a follow-up adds `additionalProperties: false`, so a
 misspelled target selector such as `service` for `service_name` still reaches
-the route refusal. The per-tool route-read audit behind the eventual full
-close (every tool's route reads are schema-declared except
-`resolve_entity`'s deprecated `name` alias, the `incident_id` / `run_id`
-fallbacks, the `dead_code` `exclude_decorated_with` filter, the `search_*`
-`query` / `repo_id` / `rank_cursor` selectors, and the three whole-map
-pass-through routes `explain_dependency_path`, `get_file_lines`, and
-`list_runtime_version_declarations`) is now recorded in
-`docs/route-read-census.md`.
+the route refusal for now. The per-tool route-read audit behind the eventual
+full close (the `resolve_entity` `name` alias, `incident_id`/`run_id`
+fallbacks, `dead_code` `exclude_decorated_with` filter, `search_*`
+`query`/`repo_id`/`rank_cursor` selectors, and the three whole-map
+pass-through routes) is recorded in `docs/route-read-census.md`.
 
 The direct `tools/call` path now validates with the same `ValidateArguments`
 the router applies to a `call_tool` target, so a schema-invalid direct call

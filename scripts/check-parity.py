@@ -22,8 +22,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 FAILURES = []
 
-SOURCE_COMMIT = "dd63fcfe4db8e83f814c895aad3b1bc5f4154081"
-OWNERSHIP_SHA256 = "ed6909ca4169804a120a14674842c11c111176a32d4ae92a832d9b88a874cf72"
+SOURCE_COMMIT = "f4b9d8b903a6cfa0e4d3a3da1b8c766cc35c5305"
+OWNERSHIP_SHA256 = "db5add882ff86aeb2e23c913eabe71982e33848025bc2d845bf9022b8720b3e1"
 COST_SET = {"low", "moderate", "high"}
 
 
@@ -97,11 +97,11 @@ def main():
     )
     check(
         doc["source"]["commit"] == SOURCE_COMMIT,
-        "source commit is the merged #77 eshu content dd63fcfe4d (PR eshu-hq/eshu#10703)",
+        "source commit is the merged #76/#78/#79/#80 eshu content f4b9d8b903 (PR eshu-hq/eshu#12242 + d93a18781c)",
     )
     check(
-        doc["source"]["ownership_map"] == "go/cmd/api/CUTOVER_OWNERSHIP.md",
-        "ownership map path is go/cmd/api/CUTOVER_OWNERSHIP.md (in-tree server moved after #9679)",
+        doc["source"]["ownership_map"] == "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md",
+        "ownership map path is go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md (in-tree server relocated from go/cmd/api)",
     )
     check(
         doc["envelope"]["mime_type"] == "application/eshu.envelope+json",
@@ -129,7 +129,7 @@ def main():
     )
     check(
         digest == OWNERSHIP_SHA256,
-        "verbatim ownership map matches reseed-time hash (dd63fcfe4d; map unchanged from 93f481e3d2)",
+        "verbatim ownership map matches reseed-time hash (f4b9d8b903)",
     )
 
     defs_path = ROOT / "contracts" / "tool-registry" / "v1" / "tool_definitions.json"

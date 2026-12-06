@@ -22,7 +22,7 @@ it (`newRouter` vs `wireAPI`).
   the two `wireAPI`-direct mounts (`serviceintelhttp.ReportHandler`,
   `ask.Handler` via `mountAskAndNarration`); constant-built patterns
   resolved to their literals.
-- Lock: `go/cmd/api/cutover_ownership_test.go` fails on any live route
+- Lock: `go/cmd/eshu-local-api/cutover_ownership_test.go` fails on any live route
   without a row, any row without a live route, any missing contract
   fragment, and any `newRouter` row that does not resolve on a fully-wired
   test router (OPTIONS probe: mounted paths answer 405, unmounted 404).
@@ -179,12 +179,13 @@ the `querycontract.CoreReadContractsVersion` port set.
 | `GET /api/v0/repositories/language-inventory` | Repositories | paths/repository/routes.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
 | `GET /api/v0/repositories/{repo_id}/branches` | Repositories | paths/repository/branches.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
 | `GET /api/v0/repositories/{repo_id}/content` | Repositories | paths/repository/routes.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
-| `GET /api/v0/repositories/{repo_id}/context` | Repositories | paths/repository/routes.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
+| `GET /api/v0/repositories/{repo_id}/context` | Repositories | paths/repository/routes.go | read | reader (ReadStore/graph/content, no durable writes) + manifest FactStore read-only snapshot (writer handle held for the snapshot transaction, which refuses writes) | newRouter |
 | `GET /api/v0/repositories/{repo_id}/coverage` | Repositories | paths/repository/stats_and_coverage.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
 | `GET /api/v0/repositories/{repo_id}/freshness` | Repositories | paths/repository/freshness.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
 | `GET /api/v0/repositories/{repo_id}/stats` | Repositories | paths/repository/stats_and_coverage.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
 | `GET /api/v0/repositories/{repo_id}/story` | Repositories | paths/repository/routes.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
 | `GET /api/v0/repositories/{repo_id}/tree` | Repositories | paths/repository/routes.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
+| `GET /api/v0/repository/manifest-dependencies` | ManifestDependencies | paths/repository/manifest_dependencies.go | read | reader (FactStore read-only snapshot; writer handle held for the snapshot transaction, which refuses writes) | newRouter |
 | `GET /api/v0/secrets-iam/identity-trust-chains` | SecretsIAM | paths/infrastructure/secrets_iam.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
 | `GET /api/v0/secrets-iam/posture-gaps` | SecretsIAM | paths/infrastructure/secrets_iam.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
 | `GET /api/v0/secrets-iam/posture-summary` | SecretsIAM | paths/infrastructure/secrets_iam.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
@@ -233,6 +234,7 @@ the `querycontract.CoreReadContractsVersion` port set.
 | `GET /api/v0/workloads/{workload_id}/context` | Entities | paths/search/entities.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
 | `GET /api/v0/workloads/{workload_id}/story` | Entities | paths/search/entities.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
 | `GET /health` | APIRouter | <mux-health> | read | n/a (mux-level) | newRouter |
+| `GET /readyz` | APIRouter | <mux-health> | read | n/a (mux-level) | wireAPI |
 | `PATCH /api/v0/auth/admin/sign-in-policy` | SignInPolicyMutations | paths/auth/sign_in_policy.go | mutation | writer: sign-in-policy store | wireAPI |
 | `PATCH /api/v0/auth/browser-session/context` | BrowserSessions | paths/auth/routes.go | mutation | writer: browser-session store | newRouter |
 | `POST /api/v0/admin/backfill` | Admin | paths/status/admin.go | mutation | writer: Postgres recovery/reindex/dead-letter/queue stores | newRouter |
