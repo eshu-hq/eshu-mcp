@@ -23,3 +23,27 @@ func TestResolveRouteKeepsIncidentIDFallback(t *testing.T) {
 		t.Fatalf("route.Path = %q, want %q", got, want)
 	}
 }
+
+// TestResolveRouteKeepsEntityNameFallback pins eshu-hq/eshu-mcp#76 through
+// ResolveRoute: resolve_entity keeps preferring name over query.
+func TestResolveRouteKeepsEntityNameFallback(t *testing.T) {
+	t.Parallel()
+
+	route, err := ResolveRoute("resolve_entity", map[string]any{
+		"name":  "EntityName",
+		"query": "QueryName",
+	})
+	if err != nil {
+		t.Fatalf("ResolveRoute(resolve_entity) error = %v, want nil", err)
+	}
+	if route.Path != "/api/v0/entities/resolve" {
+		t.Fatalf("route.Path = %q, want /api/v0/entities/resolve", route.Path)
+	}
+	body, ok := route.Body.(map[string]any)
+	if !ok {
+		t.Fatalf("route.Body = %T, want map[string]any", route.Body)
+	}
+	if got := body["name"]; got != "EntityName" {
+		t.Fatalf("body[name] = %#v, want \"EntityName\"", got)
+	}
+}

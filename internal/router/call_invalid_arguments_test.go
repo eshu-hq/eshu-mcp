@@ -299,3 +299,50 @@ func TestCallToolRejectsUndeclaredKey(t *testing.T) {
 		t.Errorf("Call() field errors lack the additionalProperties keyword: %s", text)
 	}
 }
+
+// TestPassThroughToolsAcceptExtraKeys proves eshu-hq/eshu-mcp#80 through
+// Engine.Call: explain_dependency_path, get_file_lines, and
+// list_runtime_version_declarations stay open (additionalProperties: true)
+// and dispatch undeclared arguments instead of failing validation.
+func TestPassThroughToolsAcceptExtraKeys(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name string
+		args map[string]any
+	}{
+		{
+			name: "explain_dependency_path",
+			args: map[string]any{"source": "a", "target": "b", "extra_filter": "v"},
+		},
+		{
+			name: "get_file_lines",
+			args: map[string]any{"repo_id": "r1", "relative_path": "main.go", "start_line": 1, "end_line": 10, "extra_key": true},
+		},
+		{
+			name: "list_runtime_version_declarations",
+			args: map[string]any{"runtime": "node", "extra_passthrough": 7},
+		},
+	}
+
+	engine := testEngine()
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			var dispatched map[string]any
+			out := engine.Call(context.Background(), Request{Dispatch: func(_ context.Context, _ string, args map[string]any) (any, error) {
+				dispatched = args
+				return map[string]any{"ok": true}, nil
+			}}, map[string]any{"name": tc.name, "arguments": tc.args})
+			if !out.Dispatched {
+				t.Fatalf("Call(%s) Dispatched = false, result = %#v", tc.name, out.Result)
+			}
+			for k, want := range tc.args {
+				if dispatched[k] != want {
+					t.Errorf("dispatched[%q] = %#v, want %#v", k, dispatched[k], want)
+				}
+			}
+		})
+	}
+}

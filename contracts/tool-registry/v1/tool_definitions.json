@@ -933,6 +933,14 @@
             "description": "Optional exact code entity ID for who_modifies, module_deps, variable_scope, find_complexity, find_functions_by_argument, and find_functions_by_decorator queries; takes precedence over target, which those query types resolve as an entity name.",
             "type": "string"
           },
+          "exclude_decorated_with": {
+            "default": [],
+            "description": "Decorator names to suppress from active candidates when query_type is dead_code.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "limit": {
             "default": 25,
             "description": "Maximum relationships or candidates to return",
@@ -1156,7 +1164,7 @@
       "name": "find_cross_repo_dead_code"
     },
     {
-      "description": "Find unused or ambiguous Terraform modules, Helm charts, Kustomize paths, Ansible roles, and Docker Compose services across an explicit set of canonical repository identifiers. Provide repo_id or repo_ids; calls with neither are rejected.",
+      "description": "Find unused or ambiguous Terraform modules, Helm charts, Kustomize paths, Ansible roles, and Docker Compose services across an explicit set of canonical repository identifiers. Without reducer-materialized reachability rows, a scope whose IaC content exceeds the 128 MiB analysis budget or includes a repository with more than 10,000 files returns HTTP 422 with no findings; narrow repo_ids. Provide repo_id or repo_ids; calls with neither are rejected.",
       "inputSchema": {
         "properties": {
           "families": {
@@ -1186,7 +1194,7 @@
             "type": "string"
           },
           "repo_ids": {
-            "description": "Canonical repository identifiers to include in the IaC reachability scope",
+            "description": "Canonical repository identifiers to include in the IaC reachability scope; at most 10 selectors together with repo_id, counted after trimming and deduplication",
             "items": {
               "type": "string"
             },
@@ -2726,7 +2734,7 @@
       "name": "get_repo_context"
     },
     {
-      "description": "Dereference a relationship evidence pointer by resolved_id and return durable source/target metadata, confidence_basis, evidence kinds, rationale, and preview details.",
+      "description": "Dereference a relationship evidence pointer by resolved_id and return durable source/target metadata, confidence_basis, evidence kinds, rationale, and preview details. A resolved_id is readable only while retention keeps its relationship generation: an id from a removed generation, including one read from a graph edge, answers not found like an id that never existed, so re-read the repository or service context for a current pointer.",
       "inputSchema": {
         "properties": {
           "resolved_id": {
@@ -3115,6 +3123,7 @@
     {
       "description": "Explain the dependency path between two canonical entities. Scoped (personal-token) callers must own both endpoints (otherwise the answer is not found) and every node on the path (otherwise no path is returned, exactly as when none exists) (#5167). The response then carries scoped: true and withheld_sections.",
       "inputSchema": {
+        "additionalProperties": true,
         "properties": {
           "environment": {
             "description": "Optional environment context",
@@ -4503,7 +4512,7 @@
           },
           "include_suppressed": {
             "default": false,
-            "description": "Include findings hidden by operator-asserted VEX or policy suppression (not_affected, accepted_risk, false_positive, ignored) or by a source retraction of the advisory (advisory_retracted). Expired, provider-dismissed, and scope-mismatched findings are visible regardless because they keep audit signal.",
+            "description": "Include findings hidden by operator-asserted VEX or policy suppression (not_affected, accepted_risk, false_positive, ignored) or by a source retraction of the advisory (advisory_retracted; a retracted finding keeps its computed priority_bucket, so read suppression.state). Expired, provider-dismissed, and scope-mismatched findings are visible regardless because they keep audit signal.",
             "type": "boolean"
           },
           "limit": {
@@ -4872,7 +4881,7 @@
           },
           "include_suppressed": {
             "default": false,
-            "description": "Include findings hidden by operator-asserted VEX or policy suppression, or by a source retraction of the advisory (advisory_retracted).",
+            "description": "Include findings hidden by operator-asserted VEX or policy suppression, or by a source retraction of the advisory (advisory_retracted; by_priority_bucket counts it under the bucket it computed, so use suppression_state=advisory_retracted to isolate it).",
             "type": "boolean"
           },
           "min_priority_score": {
@@ -4958,7 +4967,7 @@
       "name": "count_supply_chain_impact_findings"
     },
     {
-      "description": "Return a paginated grouped count of reducer-owned vulnerability impact findings along one dimension (impact_status, priority_bucket, severity, repository_id, ecosystem, service_id, workload_id, environment). Replaces the page-and-iterate caller pattern for ecosystem-level inventory questions. The service_id, workload_id, and environment dimensions resolve at read time, count a multi-service finding in every group, and add per-bucket completeness plus distinct_findings, the distinct finding count over the whole filtered set (normally equal to the count tool total_findings; it can differ under a scope-id grant, while the winners read model is stale, or when copies of one finding differ on image_ref, detection_profile, or priority_bucket), ordered by max_priority_score, count, then value; compose them with a filter such as group_by=environment with service_id.",
+      "description": "Return a paginated grouped count of reducer-owned vulnerability impact findings along one dimension (impact_status, priority_bucket, severity, repository_id, ecosystem, service_id, workload_id, environment). Replaces the page-and-iterate caller pattern for ecosystem-level inventory questions. The service_id, workload_id, and environment dimensions resolve at read time, count a multi-service finding in every group, and add per-bucket completeness plus distinct_findings, the distinct finding count over the whole filtered set (equal to the count tool total_findings; an unscoped call can lag it while the winners read model is stale, an unscoped call with image_ref reads the per-support read model, and an unscoped call with the default precise profile reads the winners read model plus a supplement of the best precise copy of each finding whose canonical copy is not precise; a scoped-token call is served from the per-support read model, which serves both filters and agrees under a scope-id grant), ordered by max_priority_score, count, then value; compose them with a filter such as group_by=environment with service_id.",
       "inputSchema": {
         "properties": {
           "advisory_id": {
@@ -4983,7 +4992,7 @@
           },
           "group_by": {
             "default": "impact_status",
-            "description": "Grouping dimension. impact_status (default) groups by reducer status; priority_bucket groups by triage bucket; severity groups by CVSS severity bucket; repository_id groups by repository; ecosystem groups by package ecosystem; service_id, workload_id, and environment group by the runtime service, workload, or deployment environment each finding resolves to. A finding with two services counts in both service buckets, so bucket counts can sum above distinct_findings. Those three dimensions return per-bucket completeness (complete, partial, unattributed, read_model_unavailable) and an unattributed bucket (value empty, unattributed true) for findings with no resolved group; the unattributed bucket is never complete. They answer 503 when the grouped read model is not available (ESHU_SUPPLY_CHAIN_IMPACT_WINNERS_READ is off by default).",
+            "description": "Grouping dimension. impact_status (default) groups by reducer status; priority_bucket groups by triage bucket; severity groups by CVSS severity bucket; repository_id groups by repository; ecosystem groups by package ecosystem; service_id, workload_id, and environment group by the runtime service, workload, or deployment environment each finding resolves to. A finding with two services counts in both service buckets, so bucket counts can sum above distinct_findings. Those three dimensions return per-bucket completeness (complete, partial, unattributed, read_model_unavailable) and an unattributed bucket (value empty, unattributed true) for findings with no resolved group; the unattributed bucket is never complete. They answer 503 when the grouped read model is not available (for example, when ESHU_SUPPLY_CHAIN_IMPACT_WINNERS_READ is explicitly disabled or before the winners read model is populated), for an unscoped call with image_ref or profile=precise (the default profile), and for a scoped-token call while the per-support read model is not ready.",
             "enum": [
               "impact_status",
               "priority_bucket",
@@ -5013,7 +5022,7 @@
           },
           "include_suppressed": {
             "default": false,
-            "description": "Include findings hidden by operator-asserted VEX or policy suppression, or by a source retraction of the advisory (advisory_retracted), before grouping.",
+            "description": "Include findings hidden by operator-asserted VEX or policy suppression, or by a source retraction of the advisory (advisory_retracted; a retracted finding keeps its computed priority_bucket), before grouping.",
             "type": "boolean"
           },
           "limit": {
@@ -5692,7 +5701,7 @@
       "name": "get_service_changed_since"
     },
     {
-      "description": "Resolve an exact case-sensitive entity name. Global calls require a supported type and use the current content entity index, except canonical content-entity IDs and workload resolution. Repository, directory, and file types require repo_id.",
+      "description": "Resolve an exact case-sensitive entity name. Omitting type (and repo_id) runs a global search across every kind by exact name (repository, workload, package, and content entity) and returns one ranked list where each match carries its kind, canonical id, and next selector; names under 3 characters are refused. A supplied type narrows the global lookup to that index. Repository, directory, and file types require repo_id. Canonical content-entity IDs keep their dedicated exact path.",
       "inputSchema": {
         "properties": {
           "limit": {
@@ -5702,8 +5711,12 @@
             "minimum": 1,
             "type": "integer"
           },
+          "name": {
+            "description": "Deprecated override for query; query must still be supplied \u2014 when non-empty, the route sends name instead of query.",
+            "type": "string"
+          },
           "query": {
-            "description": "Exact case-sensitive entity name or canonical content-entity ID",
+            "description": "Exact case-sensitive entity name or canonical content-entity ID; the route sends it as name",
             "type": "string"
           },
           "repo_id": {
@@ -5711,7 +5724,7 @@
             "type": "string"
           },
           "type": {
-            "description": "Single entity type. Required for global name resolution except canonical content-entity IDs; workload keeps its authoritative graph path.",
+            "description": "Single entity type. Optional: omit it (with no repo_id) to search every kind by exact name; workload keeps its authoritative graph path.",
             "type": "string"
           },
           "types": {
@@ -5798,7 +5811,7 @@
       "name": "get_workload_story"
     },
     {
-      "description": "Alias for workload context that accepts service workload selectors through workload_id.",
+      "description": "Alias for workload context that accepts service workload selectors through workload_id. When a downstream read bound fired, support_overview names the paged downstream-consumer list (list_service_downstream_consumers) for the keyset-ordered remainder past the dossier read bound.",
       "inputSchema": {
         "properties": {
           "downstream_read_limit": {
@@ -5928,7 +5941,7 @@
       "name": "list_service_api_endpoints"
     },
     {
-      "description": "Page a service's downstream consumer repositories in (repository, repo_id) order. Select the service with one of service_id, workload_id, or service_name; the first one given wins in that order. repo separates only services that live in different repositories. Returns the page with truncated, next_cursor (absent when the page is terminal), consumer_truncation_sources naming which read bound fired, searched_hostnames, and effective_read_bound. Repeat with after_repository/after_repo_id set to the previous page's next_cursor until next_cursor is absent. Counts are lower bounds, never totals. The repository filter repo, repository_id, or repo_id applies with every service selector (service_id, workload_id, or service_name); give at most one, and conflicting values are rejected. Choose by need: get_repo_summary for counts and languages, get_repo_context for relationships, consumers, and API surface, or get_repo_story for a narrative with sections and drilldowns.",
+      "description": "Page a service's downstream consumer repositories in (repository, repo_id) order. Select the service with one of service_id, workload_id, or service_name; the first one given wins in that order. repo separates only services that live in different repositories. Returns the page with truncated, next_cursor (absent when the page is terminal), consumer_truncation_sources naming which read bound fired, searched_hostnames, and effective_read_bound. Repeat with after_repository/after_repo_id set to the previous page's next_cursor until next_cursor is absent. lower_bound is true when a read bound fired (then the paged set is not a census), false when the read completed without hitting a bound. The repository filter repo, repository_id, or repo_id applies with every service selector (service_id, workload_id, or service_name); give at most one, and conflicting values are rejected. Choose by need: get_repo_summary for counts and languages, get_repo_context for relationships, consumers, and API surface, or get_repo_story for a narrative with sections and drilldowns.",
       "inputSchema": {
         "properties": {
           "after_repo_id": {
@@ -6080,6 +6093,7 @@
     {
       "description": "Return a line range for a repo-relative file using a repository selector plus relative path. A file is indexed only if it matched a parser-registry name, prefix, extension, or documentation format, or is a .gitmodules or CODEOWNERS file. Dotfiles are not hidden: .eslintrc.js and .github/workflows/ci.yml are indexed; extensionless names with no registry entry, such as .env, are not. A file not found may simply not be indexed, or may be gitignored, in .eshuignore, in a default-pruned directory (for example node_modules, vendor, dist, or build; the full set is under Default skips in the .eshuignore reference, eshuignore.md#default-skips), have an ignored extension, be generated, or be a symlink whose target fails admission (it leaves the repository, sits in a skipped path, dangles or loops, or is a different file kind).",
       "inputSchema": {
+        "additionalProperties": true,
         "properties": {
           "end_line": {
             "description": "Ending line number (1-indexed)",
@@ -6237,6 +6251,14 @@
             "description": "Case-insensitive substring to find in file content. Matched literally: `%`, `_`, and `\\` are ordinary characters, not wildcards or regular expression syntax.",
             "type": "string"
           },
+          "query": {
+            "description": "Deprecated override for pattern; pattern must still be supplied \u2014 when non-empty, takes precedence over pattern.",
+            "type": "string"
+          },
+          "repo_id": {
+            "description": "Optional single-repository selector used when repo_ids is empty.",
+            "type": "string"
+          },
           "repo_ids": {
             "description": "Filter by repository selectors: canonical IDs, names, repo slugs, or indexed paths",
             "items": {
@@ -6292,8 +6314,16 @@
             "description": "Case-insensitive substring to find in entity source snippets. Matched literally: `%`, `_`, and `\\` are ordinary characters, not wildcards or regular expression syntax.",
             "type": "string"
           },
+          "query": {
+            "description": "Deprecated override for pattern; pattern must still be supplied \u2014 when non-empty, takes precedence over pattern.",
+            "type": "string"
+          },
           "rank_cursor": {
             "description": "Opt-in relevance walk (needs the hybrid ranker and exactly one repository in repo_ids; not with offset or cursor). Pass \"start\" to rank the first 200 lexical matches by hybrid BM25+vector relevance, then pass rank_walk.next_cursor from each reply until it is absent (rank_walk.window_end=true). Each row is read once. A 409 rank_cursor_basis_mismatch means the matches or their order changed (details.reason basis_changed or order_changed; mixed-architecture replicas can answer order_changed on every page): restart with \"start\". rank_walk.lexical_truncated=true means more than 200 matches exist; the walk does not read them.",
+            "type": "string"
+          },
+          "repo_id": {
+            "description": "Optional single-repository selector used when repo_ids is empty.",
             "type": "string"
           },
           "repo_ids": {
@@ -7604,6 +7634,7 @@
     {
       "description": "List the runtime versions repositories declare (pin files such as .nvmrc, .tool-versions, rust-toolchain and runtime.txt; package.json, go.mod, Composer and Python manifest constraints), so a security question such as which repositories declare a Node major below 20 has one answer. Send runtime and major_below (or version_below such as 20.10) to compare; a comparison needs runtime. The comparison returns only declarations it can place (exact and partial specs). Range, alias (lts/*, node, system) and unresolved specs are never guessed: they are excluded and named in partial_reasons, with their counts in excluded_from_comparison. Read partial_reasons before concluding a fleet is clean. There is no effective-version view: every declaration is returned with its scope_dir (. at the repository root), so a root .nvmrc and a services/web/.nvmrc are separate rows. Rows are ordered by repo_id, relative_path, line_number, runtime and order_index. When truncated is true, pass next_cursor as cursor to continue. Use get_repo_context for one repository's declared-runtime summary.",
       "inputSchema": {
+        "additionalProperties": true,
         "properties": {
           "cursor": {
             "description": "next_cursor from a prior truncated page.",
@@ -9658,7 +9689,7 @@
       ]
     },
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
-    "commit": "dd63fcfe4db8e83f814c895aad3b1bc5f4154081",
+    "commit": "f4b9d8b903a6cfa0e4d3a3da1b8c766cc35c5305",
     "note": "Served definitions are verbatim source facts; tools/list serves registry_tools in order.",
     "repo": "github.com/eshu-hq/eshu",
     "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go"

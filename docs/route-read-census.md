@@ -21,10 +21,11 @@ whole argument map verbatim (a pass-through).
 
 `#86` honors `additionalProperties: false` in the validator and declares it on
 the router pair, so this claim is the compatibility proof that closing those
-schemas cannot refuse a key the route needs. The 173 target tools do not yet
-declare `additionalProperties: false` (they stay on the open-world tolerance)
-until the declare-or-remove follow-ups below land, so their route reads are
-recorded here for that forward path.
+schemas cannot refuse a key the route needs. The non-pass-through target
+tools do not yet declare `additionalProperties: false` (they keep open-world
+tolerance ahead of the follow-up closure), while the three pass-through tools
+(`#80`) carry explicit `additionalProperties: true` and all route-read gaps
+(`#76`–`#80`) are now resolved in the table below.
 
 ## Closed schemas (this change)
 
@@ -39,18 +40,29 @@ Pinned by `TestRouterPairCoversRouteReadKeys` in `closed_world_schema_test.go`.
 
 Every one of the 173 registered tools was read against its route. Five
 categories read a key the served schema did not declare; each was split into
-a declare-or-remove follow-up. Status at this change's base:
+a declare-or-remove follow-up. Status after the consolidated reseed
+(`f4b9d8b903`, `eshu-hq/eshu#12242` + `d93a18781c`):
 
 | Category | Tools | Route-read keys | Follow-up | Status |
 | --- | --- | --- | --- | --- |
-| `resolve_entity` deprecated alias | `resolve_entity` | `name` | eshu-hq/eshu-mcp#76 | in-flight |
+| `resolve_entity` deprecated alias | `resolve_entity` | `name` | eshu-hq/eshu-mcp#76 | merged |
 | incident/run fallbacks | `get_incident_context`, `list_ci_cd_run_correlations` | `incident_id`, `run_id` | eshu-hq/eshu-mcp#77 | merged |
-| dead-code decorator filter | `analyze_code_relationships` | `exclude_decorated_with` | eshu-hq/eshu-mcp#78 | in-flight |
-| search selectors | `search_file_content`, `search_entity_content` | `query`, `repo_id`, `rank_cursor` | eshu-hq/eshu-mcp#79 | in-flight |
-| whole-map pass-throughs | `explain_dependency_path`, `get_file_lines`, `list_runtime_version_declarations` | (every key, verbatim) | eshu-hq/eshu-mcp#80 | in-flight |
+| dead-code decorator filter | `analyze_code_relationships` | `exclude_decorated_with` | eshu-hq/eshu-mcp#78 | merged |
+| search selectors | `search_file_content`, `search_entity_content` | `query`, `repo_id` (plus `rank_cursor` on `search_entity_content`) | eshu-hq/eshu-mcp#79 | merged |
+| whole-map pass-throughs | `explain_dependency_path`, `get_file_lines`, `list_runtime_version_declarations` | (every key, verbatim; `additionalProperties: true`) | eshu-hq/eshu-mcp#80 | merged |
 
-Once #76, #78, #79, and #80 land, every schema will cover its route reads and
-the target tools can declare `additionalProperties: false` without breaking a
-working call. Until then they stay open, so a misspelled selector such as
-`service` for `service_name` still reaches the route refusal rather than
-failing validation.
+Note on `rank_cursor`: on `search_file_content`, `rank_cursor` is
+**intentionally undeclared** in the schema because file search does not
+support relevance-walk cursors; the route forwards a supplied `rank_cursor`
+so core answers HTTP 400 `rank_cursor_unsupported` (reason `file_search`),
+not because it is a valid call parameter. Under future closed-world
+validation, rejecting an undeclared `rank_cursor` on `search_file_content`
+is the intended behavior, while `search_entity_content` keeps `rank_cursor`
+declared.
+
+With `#76`, `#77`, `#78`, `#79`, and `#80` landed, every working route read is
+schema-declared and the three pass-through tools explicitly declare
+`additionalProperties: true`. The non-pass-through target tools still stay
+open-world (`additionalProperties` omitted) until the follow-up closure adds
+`additionalProperties: false` to them, so a misspelled selector such as
+`service` for `service_name` still reaches the route refusal until then.

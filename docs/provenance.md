@@ -5,13 +5,15 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
 ## Source
 
 - Repository: `github.com/eshu-hq/eshu`.
-- Commit: `dd63fcfe4db8e83f814c895aad3b1bc5f4154081`
-  (eshu-hq/eshu-mcp#77 merged eshu content, PR eshu-hq/eshu#10703).
-  The prior seed used `93f481e3d261cb5b126d765834b4d688b67693b3`
-  (173 tools, fix-07 part C).
-- Ownership map: `go/cmd/api/CUTOVER_OWNERSHIP.md` (the in-tree server
-  moved from `go/cmd/mcp-server` after `eshu-hq/eshu#9679`; the satellite
-  keeps a verbatim copy).
+- Commit: `f4b9d8b903a6cfa0e4d3a3da1b8c766cc35c5305`
+  (eshu-hq/eshu-mcp#76, #78, #79, #80 consolidated reseed:
+  `eshu-hq/eshu#12242` plus already-landed `#80` `d93a18781c`).
+  The prior seed used `dd63fcfe4db8e83f814c895aad3b1bc5f4154081`
+  (173 tools, eshu-hq/eshu-mcp#77).
+- Ownership map: `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` (relocated from
+  `go/cmd/api` in `eshu-hq/eshu#11578`, originally moved from
+  `go/cmd/mcp-server` after `eshu-hq/eshu#9679`; the satellite keeps a
+  verbatim copy).
 - Destination plan (preparation only, nothing pushed by it):
   `docs/internal/evidence/8873-eshu-mcp-destination-plan.md` in the source
   tree.
@@ -62,15 +64,16 @@ count stay pinned at `9922b49`/171 while the served registry is 173.
 
 | This file | Source | Class |
 | --- | --- | --- |
-| `docs/source/CUTOVER_OWNERSHIP.md` | `go/cmd/api/CUTOVER_OWNERSHIP.md` at the source commit | Verbatim copy; byte-parity proven in `docs/parity.md` |
+| `docs/source/CUTOVER_OWNERSHIP.md` | `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` at the source commit | Verbatim copy; byte-parity proven in `docs/parity.md` |
 | `contracts/tool-registry/v1/tools.json` | `censusToolNames` in `go/internal/mcp/tool_registry_census_test.go`, plus router/dispatch/envelope pins from the same file | Derived surface; order and count proven equal in `docs/parity.md` |
 | `contracts/shared-shapes/v1/SHARED_SHAPES.md` | `go/internal/mcp/result/shape/shape.go`, `go/internal/mcp/contract/tool/contract.go`, `go/internal/mcp/contract/route/contract.go`, `go/internal/query/envelope_aliases.go` | References with hashes; no Go code moved |
 
 ## Hashes (source commit)
 
 - `CUTOVER_OWNERSHIP.md`:
-  `ed6909ca4169804a120a14674842c11c111176a32d4ae92a832d9b88a874cf72`
-  (prior seed: `1daf8a6d7637981a8db8d08485fad77561c4749bbd794d3c9671d79bfe7a85df`
+  `db5add882ff86aeb2e23c913eabe71982e33848025bc2d845bf9022b8720b3e1`
+  (prior seeds: `ed6909ca4169804a120a14674842c11c111176a32d4ae92a832d9b88a874cf72`
+  at `dd63fcfe4d`/`93f481e3d2`, `1daf8a6d7637981a8db8d08485fad77561c4749bbd794d3c9671d79bfe7a85df`
   at `9922b49`)
 - `result/shape/shape.go`:
   `e2ca3bf593694d87aaa3207b5236f199f4ba42b2537ab3a199658d83140fd82b`

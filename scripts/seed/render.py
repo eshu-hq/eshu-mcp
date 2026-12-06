@@ -22,12 +22,12 @@ Run the emitter from the source checkout first:
 
 run from the source go/ directory at the pinned commit, then render with
 --facts <dir>/seed-facts.json --commit <pin> --ownership-sha256 <sha256 of
-go/cmd/api/CUTOVER_OWNERSHIP.md at the pin> --root <this checkout>.
+go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md at the pin> --root <this checkout>.
 
 Usage:
     python3 scripts/seed/render.py \
         --facts /tmp/eshu-mcp-seed/seed-facts.json \
-        --commit 93f481e3d261cb5b126d765834b4d688b67693b3 \
+        --commit f4b9d8b903a6cfa0e4d3a3da1b8c766cc35c5305 \
         --ownership-sha256 <sha256 of source CUTOVER_OWNERSHIP.md> \
         --root .
 """
@@ -314,6 +314,22 @@ def apply_selector_contract(definitions):
     return applied
 
 
+def apply_router_closed_world(definitions):
+    """Re-apply the eshu-hq/eshu-mcp#86 closed-world marker on router_tools.
+
+    find_tool and call_tool closed their top-level schemas in satellite PR #89
+    (c6daae1) ahead of the source router_pair definition. Applying only when
+    absent keeps a future source adoption idempotent.
+    """
+    applied = []
+    for tool in definitions["router_tools"]:
+        schema = tool["inputSchema"]
+        if "additionalProperties" not in schema:
+            schema["additionalProperties"] = False
+            applied.append((tool["name"], "additionalProperties", False))
+    return applied
+
+
 def sort_deep(value):
     if isinstance(value, dict):
         return {key: sort_deep(value[key]) for key in sorted(value)}
@@ -357,7 +373,7 @@ def main():
         "commit": args.commit,
         "census_test": "go/internal/mcp/tool_registry_census_test.go",
         "census_count_constant": len(names),
-        "ownership_map": "go/cmd/api/CUTOVER_OWNERSHIP.md",
+        "ownership_map": "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md",
         "ownership_map_sha256": args.ownership_sha256,
         "note": "Tool order is part of the contract and must stay byte-stable with the source census.",
     }
@@ -406,6 +422,7 @@ def main():
     }
     applied = apply_edge_contract(definitions)
     selector_applied = apply_selector_contract(definitions)
+    router_applied = apply_router_closed_world(definitions)
     dump(
         f"{args.root}/contracts/tool-registry/v1/tool_definitions.json",
         sort_deep(definitions),
@@ -431,6 +448,7 @@ def main():
     print(f"router catalog rows: {len(definitions['router_catalog'])}")
     print(f"edge contract applications: {len(applied)}")
     print(f"selector contract applications: {len(selector_applied)}")
+    print(f"router closed-world applications: {len(router_applied)}")
 
 
 if __name__ == "__main__":
