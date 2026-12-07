@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	runtimedeclarationtools "github.com/eshu-hq/eshu-mcp/internal/dispatch/runtime/declaration"
+	terraformtools "github.com/eshu-hq/eshu-mcp/internal/dispatch/terraform"
 	"github.com/eshu-hq/eshu-mcp/internal/routecontract"
 )
 
@@ -58,6 +59,9 @@ func repositoryRoute(toolName string, args map[string]any) (*routecontract.Reque
 		return route, true, nil
 	}
 	if route, ok := runtimeDeclarationRoute(toolName, args); ok {
+		return route, true, nil
+	}
+	if route, ok := adaptChildRoute(terraformtools.Route(toolName, routecontract.Arguments(args))); ok {
 		return route, true, nil
 	}
 	if route, ok := secretsIAMRoute(toolName, args); ok {

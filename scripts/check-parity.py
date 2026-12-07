@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FAILURES = []
 
 SOURCE_COMMIT = "21101490edc904cc23f932a26ce32d2215a62ccd"
-OWNERSHIP_SHA256 = "665648e782190674e29ad4c7112fec99f6c56b9c6cdd4951fe5b880a37a3f968"
+OWNERSHIP_SHA256 = "0eecc859d466d4d362c7f2ec9e63f167d21c142165ab0a582ab61359c9dbce99"
 COST_SET = {"low", "moderate", "high"}
 
 
@@ -79,8 +79,8 @@ def main():
     doc = json.loads(tools_path.read_text())
     order = doc["registry"]["tool_order"]
     check(doc["contract_version"] == "v1", "contract version is v1")
-    check(doc["registry"]["tool_count"] == 176, "registry count is 176")
-    check(len(order) == 176, "tool_order has 176 entries")
+    check(doc["registry"]["tool_count"] == 179, "registry count is 179")
+    check(len(order) == 179, "tool_order has 179 entries")
     check(len(set(order)) == len(order), "tool names are unique")
     check(order[0] == "find_code", "first tool is find_code")
     check(
@@ -88,16 +88,20 @@ def main():
         "prior census tail stays at positions 169-172",
     )
     check(
-        order[-3:] == ["list_cloud_resources", "count_cloud_resources", "list_iac_resources"],
-        "tail tools are the #12223 cloud/IaC resource tools (list_cloud_resources, count_cloud_resources, list_iac_resources)",
+        order[173:176] == ["list_cloud_resources", "count_cloud_resources", "list_iac_resources"],
+        "Wave 2 #12223 cloud/IaC resource tools stay at positions 173-175",
+    )
+    check(
+        order[-3:] == ["list_dns_records", "list_terraform_providers", "list_terraform_modules"],
+        "tail tools are the Wave 3 #12224/#12225 DNS and Terraform catalog tools (list_dns_records, list_terraform_providers, list_terraform_modules)",
     )
     check(
         order[117:119] == ["list_service_api_endpoints", "list_service_downstream_consumers"],
         "list_service_api_endpoints and list_service_downstream_consumers sit at positions 117-118 per the source census",
     )
     check(
-        doc["source"]["census_count_constant"] == 176,
-        "census count constant is 176",
+        doc["source"]["census_count_constant"] == 179,
+        "census count constant is 179",
     )
     check(
         doc["source"]["commit"] == SOURCE_COMMIT,
@@ -133,7 +137,7 @@ def main():
     )
     check(
         digest == OWNERSHIP_SHA256,
-        "verbatim ownership map matches reseed-time hash (21101490ed)",
+        "verbatim ownership map matches Wave 3 reseed hash (#12224/#12225)",
     )
 
     defs_path = ROOT / "contracts" / "tool-registry" / "v1" / "tool_definitions.json"

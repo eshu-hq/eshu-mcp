@@ -111,6 +111,57 @@ func TestCloudAndIaCResourceToolsCoverRouteReadKeys(t *testing.T) {
 	}
 }
 
+// TestDNSAndTerraformCatalogToolsCoverRouteReadKeys pins the audited 25 schema
+// properties, empty required lists, enum/limit bounds, and absence of top-level
+// anyOf for list_dns_records, list_terraform_providers, and
+// list_terraform_modules; live dispatcher-to-schema parity is enforced by
+// internal/dispatch.TestDNSAndTerraformCatalogRouteForwardedKeysDeclaredInSchema.
+func TestDNSAndTerraformCatalogToolsCoverRouteReadKeys(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string][]string{
+		"list_dns_records": {
+			"provider", "account_id", "hosted_zone_id", "hosted_zone_name",
+			"record_name", "record_type", "target", "owning_repo_id",
+			"limit", "cursor",
+		},
+		"list_terraform_providers": {
+			"provider_source", "repo_id", "source_kind", "version_below",
+			"major_below", "group_by", "limit", "cursor",
+		},
+		"list_terraform_modules": {
+			"source", "source_kind", "version_below", "repo_id",
+			"group_by", "limit", "cursor",
+		},
+	}
+	for name, keys := range cases {
+		tool, ok := Definition(name)
+		if !ok {
+			t.Fatalf("Definition(%s) missing", name)
+		}
+		assertNoAnyOf(t, tool)
+		if req := RequiredArguments(name); len(req) != 0 {
+			t.Errorf("RequiredArguments(%s) = %v, want empty", name, req)
+		}
+		props := schemaProperties(t, tool)
+		if len(props) != len(keys) {
+			t.Errorf("Definition(%s) declares %d properties, want %d matching route reads", name, len(props), len(keys))
+		}
+		for _, key := range keys {
+			if _, ok := props[key]; !ok {
+				t.Errorf("Definition(%s) omits route-read key %q", name, key)
+			}
+		}
+		limitProp, ok := props["limit"].(map[string]any)
+		if !ok {
+			t.Fatalf("Definition(%s) limit property is %T, want map[string]any", name, props["limit"])
+		}
+		if limitProp["type"] != "integer" || limitProp["default"] != float64(50) || limitProp["minimum"] != float64(1) || limitProp["maximum"] != float64(200) {
+			t.Errorf("Definition(%s) limit schema = %#v, want integer default=50 minimum=1 maximum=200", name, limitProp)
+		}
+	}
+}
+
 func schemaProperties(t *testing.T, tool ToolDefinition) map[string]any {
 	t.Helper()
 

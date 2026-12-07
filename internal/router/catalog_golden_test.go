@@ -167,3 +167,44 @@ func TestFindToolDiscoversCloudAndIaCResources(t *testing.T) {
 		})
 	}
 }
+
+// TestFindToolDiscoversDNSAndTerraformCatalog proves the seeded router_catalog
+// ranks list_dns_records, list_terraform_providers, and list_terraform_modules
+// into the top results for their DNS and Terraform catalog discovery intents.
+func TestFindToolDiscoversDNSAndTerraformCatalog(t *testing.T) {
+	t.Parallel()
+
+	tools := registry.Definitions()
+	r := rank.New(tools, registry.RouterCatalog())
+	allow := func(string) bool { return true }
+
+	cases := []struct {
+		intent   string
+		wantTool string
+	}{
+		{intent: "route53 hosted zone dns records", wantTool: "list_dns_records"},
+		{intent: "which repos use aws terraform provider below 5", wantTool: "list_terraform_providers"},
+		{intent: "which repos consume terraform module versions", wantTool: "list_terraform_modules"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.wantTool, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := r.Rank(context.Background(), router.Query{Intent: tc.intent, Limit: 5}, tools, allow)
+			if err != nil {
+				t.Fatalf("Rank(%q) error = %v", tc.intent, err)
+			}
+			for _, cand := range got {
+				if cand.Name == tc.wantTool {
+					return
+				}
+			}
+			names := make([]string, 0, len(got))
+			for _, cand := range got {
+				names = append(names, cand.Name)
+			}
+			t.Errorf("Rank(%q) top-5 = %v, want %q included", tc.intent, names, tc.wantTool)
+		})
+	}
+}

@@ -25,10 +25,10 @@ class CheckParityTest(unittest.TestCase):
         mod = load_check_parity()
         self.assertEqual(mod.main(), 0)
         tools_doc = json.loads((REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tools.json").read_text(encoding="utf-8"))
-        self.assertEqual(tools_doc["registry"]["tool_count"], 176)
+        self.assertEqual(tools_doc["registry"]["tool_count"], 179)
         self.assertEqual(
             tools_doc["registry"]["tool_order"][-3:],
-            ["list_cloud_resources", "count_cloud_resources", "list_iac_resources"],
+            ["list_dns_records", "list_terraform_providers", "list_terraform_modules"],
         )
 
     def test_check_catalog_negative_controls(self):

@@ -1,7 +1,10 @@
 package dispatch
 
 import (
+	"fmt"
+	"math"
 	"strconv"
+	"strings"
 
 	"github.com/eshu-hq/eshu-mcp/internal/routecontract"
 )
@@ -148,4 +151,77 @@ func cloudInventoryQuery(args map[string]any) map[string]string {
 		query["limit"] = strconv.Itoa(limit)
 	}
 	return query
+}
+
+var cloudDNSRecordsFilterKeys = []string{
+	"provider",
+	"account_id",
+	"hosted_zone_id",
+	"hosted_zone_name",
+	"record_name",
+	"record_type",
+	"target",
+	"owning_repo_id",
+	"limit",
+	"cursor",
+}
+
+// cloudDNSRecordsRoute maps list_dns_records to GET /api/v0/cloud/dns-records.
+// Present non-empty scalar values are forwarded verbatim so wrong-typed or
+// non-integral filters fail loudly with HTTP 400 instead of being silently
+// dropped or truncated.
+func cloudDNSRecordsRoute(toolName string, args map[string]any) (*routecontract.Request, bool) {
+	if toolName != "list_dns_records" {
+		return nil, false
+	}
+	return &routecontract.Request{
+		Method: "GET",
+		Path:   "/api/v0/cloud/dns-records",
+		Query:  cloudDNSRecordsQuery(args),
+	}, true
+}
+
+func cloudDNSRecordsQuery(args map[string]any) map[string]string {
+	query := map[string]string{}
+	for _, key := range cloudDNSRecordsFilterKeys {
+		setVerbatimQueryArg(query, key, args)
+	}
+	if _, hasLimit := query["limit"]; !hasLimit {
+		query["limit"] = "50"
+	}
+	return query
+}
+
+func setVerbatimQueryArg(q map[string]string, key string, args map[string]any) {
+	raw, present := args[key]
+	if !present || raw == nil {
+		return
+	}
+	switch v := raw.(type) {
+	case string:
+		if trimmed := strings.TrimSpace(v); trimmed != "" {
+			q[key] = trimmed
+		}
+	case int:
+		q[key] = strconv.Itoa(v)
+	case int64:
+		q[key] = strconv.FormatInt(v, 10)
+	case float64:
+		if math.IsNaN(v) || math.IsInf(v, 0) {
+			q[key] = fmt.Sprint(v)
+			return
+		}
+		q[key] = strconv.FormatFloat(v, 'f', -1, 64)
+	case float32:
+		f := float64(v)
+		if math.IsNaN(f) || math.IsInf(f, 0) {
+			q[key] = fmt.Sprint(v)
+			return
+		}
+		q[key] = strconv.FormatFloat(f, 'f', -1, 32)
+	default:
+		if s := strings.TrimSpace(fmt.Sprint(raw)); s != "" {
+			q[key] = s
+		}
+	}
 }
