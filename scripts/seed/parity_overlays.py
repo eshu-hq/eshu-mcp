@@ -355,6 +355,8 @@ DNS_RECORDS_12303_DESC = (
 
 DNS_RECORDS_PRE_12303_PROVIDER_DESC = "Filter by cloud provider: aws, gcp, or azure."
 DNS_RECORDS_12303_PROVIDER_DESC = "Filter by cloud provider: aws, gcp, azure, or cloudflare."
+DNS_RECORDS_PRE_12303_ACCOUNT_DESC = "Filter by AWS account id, GCP project id, or Azure subscription id."
+DNS_RECORDS_12303_ACCOUNT_DESC = "Filter by AWS or Cloudflare account id, GCP project id, or Azure subscription id."
 
 
 def apply_contract_parity_12303(definitions):
@@ -393,5 +395,9 @@ def apply_contract_parity_12303(definitions):
         if isinstance(provider_prop, dict) and provider_prop.get("description") == DNS_RECORDS_PRE_12303_PROVIDER_DESC:
             provider_prop["description"] = DNS_RECORDS_12303_PROVIDER_DESC
             applied.append(("list_dns_records", "field", "provider"))
+        acct_prop = props.get("account_id")
+        if isinstance(acct_prop, dict) and acct_prop.get("description") == DNS_RECORDS_PRE_12303_ACCOUNT_DESC:
+            acct_prop["description"] = DNS_RECORDS_12303_ACCOUNT_DESC
+            applied.append(("list_dns_records", "field", "account_id"))
 
     return applied

@@ -8047,7 +8047,7 @@
       "inputSchema": {
         "properties": {
           "account_id": {
-            "description": "Filter by AWS account id, GCP project id, or Azure subscription id.",
+            "description": "Filter by AWS or Cloudflare account id, GCP project id, or Azure subscription id.",
             "type": "string"
           },
           "cursor": {

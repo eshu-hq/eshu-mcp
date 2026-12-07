@@ -287,6 +287,14 @@ func TestCloudflareProviderEnumContract(t *testing.T) {
 	if dnsProvider["description"] != wantDNSProviderDesc {
 		t.Errorf("list_dns_records provider.description = %q, want %q", dnsProvider["description"], wantDNSProviderDesc)
 	}
+	dnsAccount, ok := dnsProps["account_id"].(map[string]any)
+	if !ok {
+		t.Fatalf("list_dns_records account_id property = %T, want map[string]any", dnsProps["account_id"])
+	}
+	wantDNSAccountDesc := "Filter by AWS or Cloudflare account id, GCP project id, or Azure subscription id."
+	if dnsAccount["description"] != wantDNSAccountDesc {
+		t.Errorf("list_dns_records account_id.description = %q, want %q", dnsAccount["description"], wantDNSAccountDesc)
+	}
 }
 
 func schemaProperties(t *testing.T, tool ToolDefinition) map[string]any {

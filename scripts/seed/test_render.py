@@ -20,10 +20,17 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 PRE_12319_FIXTURE_PATH = (
     Path(__file__).resolve().parent / "testdata" / "pre_12319_affected_tools.json"
 )
+PRE_12303_FIXTURE_PATH = (
+    Path(__file__).resolve().parent / "testdata" / "pre_12303_affected_tools.json"
+)
 AFFECTED_12319_TOOLS = (
     "list_advisory_evidence",
     "search_file_content",
     "resolve_entity",
+)
+AFFECTED_12303_TOOLS = (
+    "list_cloud_resource_inventory",
+    "list_dns_records",
 )
 EXPECTED_SOURCE_NOTE = (
     "Served definitions are 21101490ed seed facts plus documented post-pin "
@@ -33,6 +40,10 @@ EXPECTED_SOURCE_NOTE = (
 
 def _load_pre_12319_fixture():
     return json.loads(PRE_12319_FIXTURE_PATH.read_text(encoding="utf-8"))
+
+
+def _load_pre_12303_fixture():
+    return json.loads(PRE_12303_FIXTURE_PATH.read_text(encoding="utf-8"))
 
 
 def _canonical_json_sha256(value):
@@ -596,56 +607,112 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(render.apply_contract_parity_12319(future_defs_with_edge_tail), [])
         self.assertEqual(future_defs_with_edge_tail, snapshot_edge_tail)
 
-    def test_apply_parity_12303_overlays_add_cloudflare_and_are_idempotent(self):
-        """#12303 overlay upgrades pre-#12303 cloud inventory and DNS tools and is idempotent."""
-        import parity_overlays
+    def test_render_cli_reproduces_12303_parity_from_pre_12303_seed_facts(self):
+        """render.py reproduces committed tool_definitions.json from independent pre-#12303 (b3f62e2) facts."""
+        tools_src = REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tools.json"
+        defs_src = REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tool_definitions.json"
+        sweep_src = REPO_ROOT / "internal" / "dispatch" / "testdata" / "sweep_resolutions.json"
+        tools_doc = json.loads(tools_src.read_text(encoding="utf-8"))
+        defs_doc = json.loads(defs_src.read_text(encoding="utf-8"))
+        sweep_doc = json.loads(sweep_src.read_text(encoding="utf-8"))
+        fixture_12303 = _load_pre_12303_fixture()
+        fixture_12319 = _load_pre_12319_fixture()
 
+        self.assertEqual(fixture_12303["source_commit"], "b3f62e2")
+        self.assertEqual(set(fixture_12303["registry_tools"].keys()), set(AFFECTED_12303_TOOLS))
+
+        # Build pre-#12303 seed facts from the independent frozen b3f62e2 entries (plus pre-#12319 entries)
+        # so render.py must apply BOTH #12319 and #12303 overlays to reproduce the committed file.
+        facts = _build_pre_12319_seed_facts(defs_doc, sweep_doc, fixture_12319)
+        pre_12303_tools = fixture_12303["registry_tools"]
+        for entry in facts["registry"]:
+            name = entry["name"]
+            if name in pre_12303_tools:
+                src = pre_12303_tools[name]
+                entry["description"] = src["description"]
+                entry["input_schema"] = copy.deepcopy(src["inputSchema"])
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            contract_dir = tmp_path / "contracts" / "tool-registry" / "v1"
+            dispatch_dir = tmp_path / "internal" / "dispatch" / "testdata"
+            contract_dir.mkdir(parents=True)
+            dispatch_dir.mkdir(parents=True)
+            shutil.copy2(tools_src, contract_dir / "tools.json")
+
+            facts_path = tmp_path / "pre-12303-seed-facts.json"
+            facts_path.write_text(json.dumps(facts), encoding="utf-8")
+
+            cmd = [
+                sys.executable,
+                "-B",
+                str(Path(__file__).resolve().parent / "render.py"),
+                "--facts",
+                str(facts_path),
+                "--commit",
+                defs_doc["source"]["commit"],
+                "--ownership-sha256",
+                tools_doc["source"]["ownership_map_sha256"],
+                "--root",
+                str(tmp_path),
+            ]
+            subprocess.run(cmd, check=True, capture_output=True, text=True)
+
+            rendered_defs = (contract_dir / "tool_definitions.json").read_bytes()
+            self.assertEqual(
+                rendered_defs,
+                defs_src.read_bytes(),
+                "tool_definitions.json drifted when re-rendered from independent pre-#12303 (b3f62e2) facts",
+            )
+            parsed = json.loads(rendered_defs)
+            by_name = {tool["name"]: tool for tool in parsed["registry_tools"]}
+            for name in AFFECTED_12303_TOOLS:
+                props = by_name[name]["inputSchema"]["properties"]
+                self.assertEqual(props["provider"]["enum"], ["aws", "gcp", "azure", "cloudflare"])
+                self.assertIn("Cloudflare", props["account_id"]["description"])
+
+    def test_apply_parity_12303_overlays_are_idempotent_and_passthrough_future(self):
+        """apply_contract_parity_12303 upgrades frozen b3f62e2 tools once and leaves future wording untouched."""
+        fixture = _load_pre_12303_fixture()
         defs = {
+            "registry_tools": [
+                copy.deepcopy(fixture["registry_tools"][name])
+                for name in AFFECTED_12303_TOOLS
+            ]
+        }
+        applied = render.apply_contract_parity_12303(defs)
+        self.assertEqual(len(applied), 8)
+        self.assertEqual(render.apply_contract_parity_12303(defs), [])
+
+        future_defs = {
             "registry_tools": [
                 {
                     "name": "list_cloud_resource_inventory",
-                    "description": parity_overlays.CLOUD_INVENTORY_PRE_12303_DESC,
+                    "description": "Future upstream inventory wording.",
                     "inputSchema": {
+                        "type": "object",
                         "properties": {
-                            "provider": {
-                                "type": "string",
-                                "enum": ["aws", "gcp", "azure"],
-                                "description": parity_overlays.CLOUD_INVENTORY_PRE_12303_PROVIDER_DESC,
-                            },
-                            "account_id": {
-                                "type": "string",
-                                "description": parity_overlays.CLOUD_INVENTORY_PRE_12303_ACCOUNT_DESC,
-                            },
-                        }
+                            "provider": {"type": "string", "enum": ["aws", "gcp", "azure", "cloudflare", "oci"]},
+                            "account_id": {"type": "string", "description": "Future account wording."},
+                        },
                     },
                 },
                 {
                     "name": "list_dns_records",
-                    "description": parity_overlays.DNS_RECORDS_PRE_12303_DESC,
+                    "description": "Future upstream DNS wording.",
                     "inputSchema": {
+                        "type": "object",
                         "properties": {
-                            "provider": {
-                                "type": "string",
-                                "enum": ["aws", "gcp", "azure"],
-                                "description": parity_overlays.DNS_RECORDS_PRE_12303_PROVIDER_DESC,
-                            }
-                        }
+                            "provider": {"type": "string", "enum": ["aws", "gcp", "azure", "cloudflare", "oci"]},
+                            "account_id": {"type": "string", "description": "Future DNS account wording."},
+                        },
                     },
                 },
             ]
         }
-        applied = render.apply_contract_parity_12303(defs)
-        self.assertEqual(len(applied), 7)
-        self.assertEqual(
-            defs["registry_tools"][0]["inputSchema"]["properties"]["provider"]["enum"],
-            ["aws", "gcp", "azure", "cloudflare"],
-        )
-        self.assertEqual(
-            defs["registry_tools"][1]["inputSchema"]["properties"]["provider"]["enum"],
-            ["aws", "gcp", "azure", "cloudflare"],
-        )
-        # Re-running is a strict no-op.
-        self.assertEqual(render.apply_contract_parity_12303(defs), [])
+        snapshot = copy.deepcopy(future_defs)
+        self.assertEqual(render.apply_contract_parity_12303(future_defs), [])
+        self.assertEqual(future_defs, snapshot)
 
 
 if __name__ == "__main__":
