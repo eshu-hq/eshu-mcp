@@ -186,7 +186,8 @@ three read-only tools from pre-merge branches `eshu-hq/eshu#12224`
 
 - **`list_dns_records`** -> `GET /api/v0/cloud/dns-records` (bounded,
   filterable, keyset-paged active-generation multi-cloud DNS records across
-  AWS Route53, GCP Cloud DNS, and Azure DNS; default `limit=50`, max `200`).
+  AWS Route53, GCP Cloud DNS, Azure DNS, and — via the `#12303` overlay below —
+  Cloudflare DNS; default `limit=50`, max `200`).
 - **`list_terraform_providers`** -> `GET /api/v0/terraform/providers` (bounded,
   filterable active-generation Terraform provider declarations across
   lockfiles, `required_providers`, provider blocks, and applied state bindings
@@ -282,17 +283,18 @@ Reseed details:
   `TestCallTraceRepoToInfrastructureValidAndInvalid`, and
   `TestFindToolDiscoversTraceRepoToInfrastructure`.
 
-## Tool contract parity (`eshu-hq/eshu#12312`, `#12314`, `#12315`)
+## Tool contract parity (`eshu-hq/eshu#12312`, `#12314`, `#12315`, `#12303`)
 
-Contract and dispatcher parity updates across three existing tools (tool count
+Contract and dispatcher parity updates across existing tools (tool count
 stays 180; `tools.json`, `CUTOVER_OWNERSHIP.md`, and `router_catalog` are
 unchanged). Because `tools.json` and `tool_definitions.json` remain pinned to
-the `21101490ed` seed commit, `scripts/seed/render.py` re-applies these three
+the `21101490ed` seed commit, `scripts/seed/render.py` re-applies these four
 post-`21101490ed` overlays (`scripts/seed/parity_overlays.py`:
-`apply_contract_parity_12319` ahead of `apply_edge_contract`, plus
-`apply_sweep_parity_12319`) so re-rendering from `21101490ed` seed facts
-reproduces `tool_definitions.json` and `sweep_resolutions.json` byte-for-byte
-(pinned by `scripts/seed/test_render.py`):
+`apply_contract_parity_12319` and `apply_contract_parity_12303` ahead of
+`apply_edge_contract`, plus `apply_sweep_parity_12319` and
+`apply_sweep_parity_12303`) so re-rendering from
+`21101490ed` seed facts reproduces `tool_definitions.json` and
+`sweep_resolutions.json` byte-for-byte (pinned by `scripts/seed/test_render.py`):
 
 - **`#12312` (`list_advisory_evidence`, `eshu` `main` `7962545e5c`, PR `#12331`)**:
   `internal/dispatch/supply/chain/evidence/routes.go` forwards `detail`
@@ -331,6 +333,32 @@ reproduces `tool_definitions.json` and `sweep_resolutions.json` byte-for-byte
   `TestSearchFileContentForwardsGroupByAndOrderWithGroupByDefaultLimit50`,
   `TestResolveEntityCloudResourceAndGlobalDispatch`, and
   `TestDirectCallParity12319ValidAndInvalid`.
+
+- **`#12303` (`list_cloud_resource_inventory` & `list_dns_records`, pre-merge `eshu-hq/eshu#12303`, `eshu-hq/eshu-mcp#100`)**:
+  `contracts/tool-registry/v1/tool_definitions.json` adds `"cloudflare"` to
+  `inputSchema.properties.provider.enum` and updates the tool, `provider`, and
+  `account_id` descriptions on both `list_cloud_resource_inventory` and
+  `list_dns_records` via `scripts/seed/parity_overlays.py`
+  (`apply_contract_parity_12303`), matching `go/internal/mcp/cloud/inventory_tools.go`
+  and `go/internal/mcp/cloud/dns_record_tools.go` in `eshu-hq/eshu#12303`
+  byte-for-byte. `internal/dispatch/testdata/sweep_args.json` and
+  `internal/dispatch/testdata/sweep_resolutions.json` add Cloudflare provider
+  sweep cases (`provider=cloudflare&account_id=cf-acct-1&limit=5` for
+  `list_cloud_resource_inventory` and `provider=cloudflare&limit=5` for
+  `list_dns_records`);
+  `internal/router/testdata/catalog_seeding_goldens.json` records the single
+  rank-4/rank-5 BM25 tie-order swap on `"get file content"` caused by the
+  updated descriptions.
+- Byte-for-byte reproduction from the independent frozen pre-`#12303` (`b3f62e2`)
+  entries in `scripts/seed/testdata/pre_12303_affected_tools.json` is pinned by
+  `test_render_cli_reproduces_12303_parity_from_pre_12303_seed_facts` and
+  `test_apply_parity_12303_overlays_are_idempotent_and_passthrough_future`.
+- Runtime schema, route-forwarding, and direct/routed validation are pinned by
+  `TestCloudflareProviderEnumContract`,
+  `TestCloudflareProviderRouteResolution`,
+  `TestCloudflareProviderDispatchToCore`, and the Cloudflare subtests in
+  `TestDirectCallDNSAndTerraformCatalogValid` and
+  `TestCallDNSAndTerraformCatalogValidAndInvalid`.
 
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
 

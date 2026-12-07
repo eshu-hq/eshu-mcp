@@ -71,6 +71,18 @@ schema, selector precedence, and opt-in `limit`/cursor forwarding verified
 against the drive branch) as entry 173, so the source commit and census
 count stay pinned at `9922b49`/171 while the served registry is 173.
 
+Appendix (#12303, `eshu-hq/eshu-mcp#100`): ahead of `eshu-hq/eshu#12303`
+merging into `eshu` `main`, the Cloudflare provider parity overlay
+(`apply_contract_parity_12303` in `scripts/seed/parity_overlays.py`) adds
+`"cloudflare"` to the closed `provider` enum and updates the tool, `provider`,
+and `account_id` descriptions on `list_cloud_resource_inventory`
+(`go/internal/mcp/cloud/inventory_tools.go`) and `list_dns_records`
+(`go/internal/mcp/cloud/dns_record_tools.go`), plus matching Cloudflare
+provider rows in `internal/dispatch/testdata/sweep_{args,resolutions}.json`.
+The source base commit (`21101490ed`), `CUTOVER_OWNERSHIP.md`, and census tool
+count (`180`) stay unchanged; byte-for-byte re-render from independent frozen
+pre-`#12303` (`b3f62e2`) entries is pinned in `scripts/seed/test_render.py`.
+
 ## File mapping
 
 | This file | Source | Class |

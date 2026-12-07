@@ -877,6 +877,14 @@
           "provider": "aws",
           "limit": 5
         }
+      },
+      {
+        "label": "cloudflare_account",
+        "arguments": {
+          "provider": "cloudflare",
+          "account_id": "cf-acct-1",
+          "limit": 5
+        }
       }
     ],
     "list_cloud_runtime_drift_findings": [
@@ -1786,6 +1794,13 @@
       {
         "label": "default",
         "arguments": {
+          "limit": 5
+        }
+      },
+      {
+        "label": "cloudflare",
+        "arguments": {
+          "provider": "cloudflare",
           "limit": 5
         }
       }

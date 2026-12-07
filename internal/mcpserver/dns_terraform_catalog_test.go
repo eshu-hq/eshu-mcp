@@ -11,9 +11,9 @@ import (
 )
 
 // TestDirectCallDNSAndTerraformCatalogValid proves direct tools/call dispatches
-// list_dns_records, list_terraform_providers, and list_terraform_modules to
-// their expected core HTTP routes with query parameters intact and passes
-// through upstream structured responses verbatim.
+// list_dns_records, list_cloud_resource_inventory, list_terraform_providers,
+// and list_terraform_modules to their expected core HTTP routes with query
+// parameters intact and passes through upstream structured responses verbatim.
 func TestDirectCallDNSAndTerraformCatalogValid(t *testing.T) {
 	t.Parallel()
 
@@ -54,6 +54,34 @@ func TestDirectCallDNSAndTerraformCatalogValid(t *testing.T) {
 			wantQuery: "account_id=123456789012&cursor=opaque-cursor-1&hosted_zone_id=Z123456&hosted_zone_name=example.com&limit=10&owning_repo_id=repository%3Ainfra&provider=aws&record_name=api.example.com&record_type=CNAME&target=alb-1.us-east-1.elb.amazonaws.com",
 			coreBody:  `{"data":{"records":[],"count":0,"limit":10,"truncated":false},"truth":null,"error":null}`,
 			wantKey:   "records",
+		},
+		{
+			name: "list_dns_records cloudflare filtered",
+			tool: "list_dns_records",
+			args: map[string]any{
+				"provider":    "cloudflare",
+				"account_id":  "cf-acct-123",
+				"record_name": "edge.example.com",
+				"record_type": "CNAME",
+				"limit":       10,
+			},
+			wantPath:  "/api/v0/cloud/dns-records",
+			wantQuery: "account_id=cf-acct-123&limit=10&provider=cloudflare&record_name=edge.example.com&record_type=CNAME",
+			coreBody:  `{"data":{"records":[{"provider":"cloudflare","record_name":"edge.example.com"}],"count":1,"limit":10,"truncated":false},"truth":null,"error":null}`,
+			wantKey:   "records",
+		},
+		{
+			name: "list_cloud_resource_inventory cloudflare with account_id",
+			tool: "list_cloud_resource_inventory",
+			args: map[string]any{
+				"provider":   "cloudflare",
+				"account_id": "cf-acct-123",
+				"limit":      25,
+			},
+			wantPath:  "/api/v0/cloud/inventory",
+			wantQuery: "account_id=cf-acct-123&limit=25&provider=cloudflare",
+			coreBody:  `{"data":{"resources":[{"provider":"cloudflare","resource_type":"cloudflare_zone"}],"count":1,"limit":25,"truncated":false},"truth":null,"error":null}`,
+			wantKey:   "resources",
 		},
 		{
 			name:      "list_terraform_providers default",
@@ -169,7 +197,14 @@ func TestDirectCallDNSAndTerraformCatalogRejectsInvalid(t *testing.T) {
 		{
 			name:        "list_dns_records invalid provider enum",
 			tool:        "list_dns_records",
-			args:        map[string]any{"provider": "cloudflare"},
+			args:        map[string]any{"provider": "oracle"},
+			wantPath:    "provider",
+			wantKeyword: "enum",
+		},
+		{
+			name:        "list_cloud_resource_inventory invalid provider enum",
+			tool:        "list_cloud_resource_inventory",
+			args:        map[string]any{"provider": "oracle"},
 			wantPath:    "provider",
 			wantKeyword: "enum",
 		},
