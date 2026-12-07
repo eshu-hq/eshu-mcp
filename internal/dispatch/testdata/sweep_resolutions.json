@@ -2006,6 +2006,7 @@
         "advisory_id": "",
         "after_advisory_key": "",
         "cve_id": "",
+        "detail": "summary",
         "limit": "5",
         "package_id": "",
         "repository_id": "$REPO",

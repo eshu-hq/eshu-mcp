@@ -14,5 +14,9 @@ jobs:
           python-version: "3.12"
       - name: Check contract parity invariants
         run: python3 scripts/check-parity.py
+      - name: Run parity script unit tests
+        run: python3 -B scripts/test_check_parity.py
+      - name: Run seed renderer unit tests
+        run: python3 -B scripts/seed/test_render.py
       - name: Check for whitespace errors
         run: git diff --check

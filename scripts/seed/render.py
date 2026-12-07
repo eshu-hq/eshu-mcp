@@ -36,6 +36,11 @@ import argparse
 import json
 import sys
 
+from parity_overlays import (
+    apply_contract_parity_12319,
+    apply_sweep_parity_12319,
+)
+
 # Deliberate edge contract (eshu-hq/eshu-mcp#61): unconditional core
 # requirements the source schemas omit, plus the selector sentences that
 # moved into tool descriptions as the edge contract. The reseed renders
@@ -390,7 +395,7 @@ def main():
             "commit": args.commit,
             "census_test": "go/internal/mcp/tool_registry_census_test.go",
             "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go",
-            "note": "Served definitions are verbatim source facts; tools/list serves registry_tools in order.",
+            "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315 overlays; tools/list serves registry_tools in order.",
             "bounds": {
                 "content_search_max_offset": consts["content_search_max_offset"],
                 "envelope_mime": consts["envelope_mime"],
@@ -420,6 +425,7 @@ def main():
             name: facts["router_catalog"][name] for name in names
         },
     }
+    parity_applied = apply_contract_parity_12319(definitions)
     applied = apply_edge_contract(definitions)
     selector_applied = apply_selector_contract(definitions)
     router_applied = apply_router_closed_world(definitions)
@@ -435,9 +441,10 @@ def main():
         ]
         for name, rows in sorted(facts["resolutions"].items())
     }
+    sweep_parity_applied = apply_sweep_parity_12319(resolutions)
     dump(
         f"{args.root}/internal/dispatch/testdata/sweep_resolutions.json",
-        resolutions,
+        sort_deep(resolutions),
     )
 
     print(f"registry tools: {len(names)}")
@@ -446,6 +453,8 @@ def main():
     print(f"core router names: {len(facts['core_router_names'])}")
     print(f"production hidden: {sorted(facts['production_hidden'])}")
     print(f"router catalog rows: {len(definitions['router_catalog'])}")
+    print(f"contract parity (#12319) applications: {len(parity_applied)}")
+    print(f"sweep parity (#12319) applications: {len(sweep_parity_applied)}")
     print(f"edge contract applications: {len(applied)}")
     print(f"selector contract applications: {len(selector_applied)}")
     print(f"router closed-world applications: {len(router_applied)}")

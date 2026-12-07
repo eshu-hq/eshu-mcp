@@ -13,8 +13,9 @@ The first `go.mod` has landed, so every Go target runs for real and every
 baseline is measured at that floor (issues #3, #11).
 
 Shell scripts pass `shellcheck` (see the `shell` lane). The contract
-surface keeps its own gate: `python3 scripts/check-parity.py` (see the
-`contract-parity` workflow), which stays a separate workflow by design:
+surface keeps its own gate: `python3 scripts/check-parity.py`,
+`python3 scripts/test_check_parity.py`, and `python3 scripts/seed/test_render.py`
+(see the `contract-parity` workflow), which stays a separate workflow by design:
 the shared reusable has no parity lane.
 
 ## CI lanes

@@ -3,6 +3,8 @@
 # Copyright (c) 2025-2026 eshu-hq
 """Unit tests for scripts/seed/render.py (idempotency and edge contracts)."""
 
+import copy
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -15,6 +17,192 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+PRE_12319_FIXTURE_PATH = (
+    Path(__file__).resolve().parent / "testdata" / "pre_12319_affected_tools.json"
+)
+AFFECTED_12319_TOOLS = (
+    "list_advisory_evidence",
+    "search_file_content",
+    "resolve_entity",
+)
+EXPECTED_SOURCE_NOTE = (
+    "Served definitions are 21101490ed seed facts plus documented post-pin "
+    "#12312/#12314/#12315 overlays; tools/list serves registry_tools in order."
+)
+
+
+def _load_pre_12319_fixture():
+    return json.loads(PRE_12319_FIXTURE_PATH.read_text(encoding="utf-8"))
+
+
+def _canonical_json_sha256(value):
+    canonical = json.dumps(value, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def _untouched_definitions_sha256(defs_doc):
+    """SHA-256 of every tool_definitions.json region outside the 3 #12319 tools and source.note."""
+    untouched = copy.deepcopy(defs_doc)
+    source = untouched.get("source")
+    if isinstance(source, dict):
+        source.pop("note", None)
+    untouched["registry_tools"] = [
+        {"name": tool["name"]}
+        if isinstance(tool, dict) and tool.get("name") in AFFECTED_12319_TOOLS
+        else tool
+        for tool in untouched.get("registry_tools", [])
+    ]
+    return _canonical_json_sha256(untouched)
+
+
+def _untouched_sweep_sha256(sweep_doc):
+    """SHA-256 of every sweep_resolutions.json entry other than list_advisory_evidence."""
+    untouched = {
+        name: value
+        for name, value in sweep_doc.items()
+        if name != "list_advisory_evidence"
+    }
+    return _canonical_json_sha256(untouched)
+
+
+def _build_pre_12319_seed_facts(defs_doc, sweep_doc, fixture, strip_advisory_edge_sentence=False):
+    """Build seed facts substituting the 3 #12319 tools from the independent ef32760 fixture."""
+    fixture_tools = fixture["registry_tools"]
+    fixture_sweep = fixture["sweep_resolutions"]
+
+    raw_registry = []
+    for tool in defs_doc["registry_tools"]:
+        name = tool["name"]
+        src = fixture_tools[name] if name in fixture_tools else tool
+        desc = src["description"]
+        if strip_advisory_edge_sentence and name == "list_advisory_evidence":
+            for sentence in render.EDGE_CONTRACT_SENTENCES["list_advisory_evidence"]:
+                desc = desc.replace(" " + sentence, "")
+        raw_registry.append(
+            {
+                "name": src["name"],
+                "description": desc,
+                "input_schema": copy.deepcopy(src["inputSchema"]),
+            }
+        )
+
+    raw_router_pair = []
+    for tool in defs_doc["router_tools"]:
+        schema = copy.deepcopy(tool["inputSchema"])
+        schema.pop("additionalProperties", None)
+        raw_router_pair.append(
+            {
+                "name": tool["name"],
+                "description": tool["description"],
+                "input_schema": schema,
+            }
+        )
+
+    raw_resolutions = copy.deepcopy(sweep_doc)
+    for name in AFFECTED_12319_TOOLS:
+        raw_resolutions[name] = copy.deepcopy(fixture_sweep[name])
+
+    return {
+        "source_constants": defs_doc["source"]["bounds"],
+        "registry": raw_registry,
+        "router_pair": raw_router_pair,
+        "examples": defs_doc["examples"],
+        "core_router_names": defs_doc["core_router_names"],
+        "production_hidden": defs_doc["production_hidden"],
+        "router_catalog": defs_doc["router_catalog"],
+        "resolutions": raw_resolutions,
+    }
+
+
+def _compare_affected_parity(rendered_defs, served_defs, rendered_sweep, served_sweep, fixture):
+    """Compare source.note, all 3 #12319 tools, and untouched ef32760 regions."""
+    mismatches = []
+
+    expected_defs_sha = fixture["untouched_definitions_sha256"]
+    served_defs_sha = _untouched_definitions_sha256(served_defs)
+    rendered_defs_sha = _untouched_definitions_sha256(rendered_defs)
+    if served_defs_sha != expected_defs_sha:
+        mismatches.append(
+            f"served tool_definitions.json untouched_definitions_sha256 mismatch: "
+            f"{served_defs_sha} != {expected_defs_sha}"
+        )
+    if rendered_defs_sha != expected_defs_sha:
+        mismatches.append(
+            f"rendered tool_definitions.json untouched_definitions_sha256 mismatch: "
+            f"{rendered_defs_sha} != {expected_defs_sha}"
+        )
+
+    expected_sweep_sha = fixture["untouched_sweep_sha256"]
+    served_sweep_sha = _untouched_sweep_sha256(served_sweep)
+    rendered_sweep_sha = _untouched_sweep_sha256(rendered_sweep)
+    if served_sweep_sha != expected_sweep_sha:
+        mismatches.append(
+            f"served sweep_resolutions.json untouched_sweep_sha256 mismatch: "
+            f"{served_sweep_sha} != {expected_sweep_sha}"
+        )
+    if rendered_sweep_sha != expected_sweep_sha:
+        mismatches.append(
+            f"rendered sweep_resolutions.json untouched_sweep_sha256 mismatch: "
+            f"{rendered_sweep_sha} != {expected_sweep_sha}"
+        )
+
+    rendered_note = rendered_defs.get("source", {}).get("note")
+    served_note = served_defs.get("source", {}).get("note")
+    if rendered_note != EXPECTED_SOURCE_NOTE:
+        mismatches.append(f"rendered source.note mismatch: {rendered_note!r}")
+    if served_note != rendered_note:
+        mismatches.append(f"served source.note mismatch: {served_note!r} != {rendered_note!r}")
+
+    rendered_by_name = {tool["name"]: tool for tool in rendered_defs["registry_tools"]}
+    served_by_name = {tool["name"]: tool for tool in served_defs["registry_tools"]}
+    for name in AFFECTED_12319_TOOLS:
+        if rendered_by_name.get(name) != served_by_name.get(name):
+            mismatches.append(f"tool_definitions.json mismatch for {name}")
+        if rendered_sweep.get(name) != served_sweep.get(name):
+            mismatches.append(f"sweep_resolutions.json mismatch for {name}")
+
+    return mismatches
+
+
+def _render_from_pre_12319_fixture(
+    tools_src, defs_doc, sweep_doc, fixture, tmp_path, strip_advisory_edge_sentence=False
+):
+    tools_doc = json.loads(tools_src.read_text(encoding="utf-8"))
+    facts = _build_pre_12319_seed_facts(
+        defs_doc,
+        sweep_doc,
+        fixture,
+        strip_advisory_edge_sentence=strip_advisory_edge_sentence,
+    )
+
+    contract_dir = tmp_path / "contracts" / "tool-registry" / "v1"
+    dispatch_dir = tmp_path / "internal" / "dispatch" / "testdata"
+    contract_dir.mkdir(parents=True, exist_ok=True)
+    dispatch_dir.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(tools_src, contract_dir / "tools.json")
+
+    facts_path = tmp_path / "pre-12319-facts.json"
+    facts_path.write_text(json.dumps(facts), encoding="utf-8")
+
+    cmd = [
+        sys.executable,
+        "-B",
+        str(Path(__file__).resolve().parent / "render.py"),
+        "--facts",
+        str(facts_path),
+        "--commit",
+        tools_doc["source"]["commit"],
+        "--ownership-sha256",
+        tools_doc["source"]["ownership_map_sha256"],
+        "--root",
+        str(tmp_path),
+    ]
+    subprocess.run(cmd, check=True, capture_output=True, text=True)
+
+    rendered_tools = (tmp_path / "contracts/tool-registry/v1/tools.json").read_bytes()
+    rendered_defs = (tmp_path / "contracts/tool-registry/v1/tool_definitions.json").read_bytes()
+    rendered_sweep = (tmp_path / "internal/dispatch/testdata/sweep_resolutions.json").read_bytes()
+    return cmd, rendered_tools, rendered_defs, rendered_sweep
 
 
 class RenderTest(unittest.TestCase):
@@ -137,6 +325,276 @@ class RenderTest(unittest.TestCase):
             bad_cmd[bad_cmd.index("--facts") + 1] = str(bad_path)
             proc = subprocess.run(bad_cmd, capture_output=True, text=True)
             self.assertNotEqual(proc.returncode, 0)
+
+    def test_render_cli_reproduces_12319_parity_from_pre_12319_seed_facts(self):
+        tools_src = REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tools.json"
+        defs_src = REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tool_definitions.json"
+        sweep_src = REPO_ROOT / "internal" / "dispatch" / "testdata" / "sweep_resolutions.json"
+        defs_doc = json.loads(defs_src.read_text(encoding="utf-8"))
+        sweep_doc = json.loads(sweep_src.read_text(encoding="utf-8"))
+        fixture = _load_pre_12319_fixture()
+
+        self.assertEqual(fixture["source_commit"], "ef32760")
+        self.assertEqual(set(fixture["registry_tools"].keys()), set(AFFECTED_12319_TOOLS))
+        self.assertEqual(set(fixture["sweep_resolutions"].keys()), set(AFFECTED_12319_TOOLS))
+        self.assertEqual(len(fixture["untouched_definitions_sha256"]), 64)
+        self.assertEqual(len(fixture["untouched_sweep_sha256"]), 64)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            cmd, rendered_tools, rendered_defs, rendered_sweep = _render_from_pre_12319_fixture(
+                tools_src, defs_doc, sweep_doc, fixture, tmp_path
+            )
+
+            parsed_defs = json.loads(rendered_defs)
+            parsed_sweep = json.loads(rendered_sweep)
+
+            mismatches = _compare_affected_parity(
+                parsed_defs, defs_doc, parsed_sweep, sweep_doc, fixture
+            )
+            self.assertEqual(mismatches, [], f"affected parity mismatches: {mismatches}")
+
+            self.assertEqual(rendered_tools, tools_src.read_bytes(), "tools.json drifted from committed copy")
+            self.assertEqual(rendered_defs, defs_src.read_bytes(), "tool_definitions.json drifted from committed copy")
+            self.assertEqual(rendered_sweep, sweep_src.read_bytes(), "sweep_resolutions.json drifted from committed copy")
+
+            self.assertEqual(parsed_defs["source"]["note"], EXPECTED_SOURCE_NOTE)
+            self.assertEqual(defs_doc["source"]["note"], EXPECTED_SOURCE_NOTE)
+
+            by_name = {tool["name"]: tool for tool in parsed_defs["registry_tools"]}
+            committed_by_name = {tool["name"]: tool for tool in defs_doc["registry_tools"]}
+            for name in AFFECTED_12319_TOOLS:
+                self.assertEqual(by_name[name], committed_by_name[name], f"{name} definition drifted")
+                self.assertEqual(parsed_sweep[name], sweep_doc[name], f"{name} sweep resolution drifted")
+
+            advisory = by_name["list_advisory_evidence"]
+            self.assertIn("detail", advisory["inputSchema"]["properties"])
+            self.assertEqual(advisory["inputSchema"]["properties"]["detail"]["enum"], ["summary", "handles", "full"])
+            self.assertEqual(advisory["inputSchema"]["properties"]["limit"]["default"], 10)
+            self.assertIn("detail=summary", advisory["description"])
+            self.assertIn("Provide at least one of cve_id", advisory["description"])
+
+            search = by_name["search_file_content"]
+            self.assertEqual(search["inputSchema"]["properties"]["group_by"]["enum"], ["repo_id"])
+            self.assertEqual(search["inputSchema"]["properties"]["order"]["enum"], ["ordered", "unordered"])
+            self.assertEqual(search["inputSchema"]["properties"]["order"]["default"], "ordered")
+            self.assertIn('group_by="repo_id"', search["description"])
+
+            resolve = by_name["resolve_entity"]
+            self.assertIn("cloud_resource", resolve["description"])
+            self.assertIn("find_infra_resources", resolve["description"])
+            self.assertIn("cloud_resource", resolve["inputSchema"]["properties"]["type"]["description"])
+
+            self.assertEqual(parsed_sweep["list_advisory_evidence"][0]["query"]["detail"], "summary")
+
+            # Re-rendering over the already-rendered outputs is byte-identical.
+            subprocess.run(cmd, check=True, capture_output=True, text=True)
+            self.assertEqual((tmp_path / "contracts/tool-registry/v1/tools.json").read_bytes(), rendered_tools)
+            self.assertEqual((tmp_path / "contracts/tool-registry/v1/tool_definitions.json").read_bytes(), rendered_defs)
+            self.assertEqual((tmp_path / "internal/dispatch/testdata/sweep_resolutions.json").read_bytes(), rendered_sweep)
+
+        # Raw pre-#61 seed facts (without the #61 selector sentence on list_advisory_evidence)
+        # also reproduce the exact same byte-identical tool_definitions.json.
+        with tempfile.TemporaryDirectory() as tmp_raw:
+            _, _, rendered_defs_raw, rendered_sweep_raw = _render_from_pre_12319_fixture(
+                tools_src,
+                defs_doc,
+                sweep_doc,
+                fixture,
+                Path(tmp_raw),
+                strip_advisory_edge_sentence=True,
+            )
+            self.assertEqual(rendered_defs_raw, defs_src.read_bytes())
+            self.assertEqual(rendered_sweep_raw, sweep_src.read_bytes())
+
+    def test_parity_comparator_rejects_pass_through_mutation(self):
+        """RED/GREEN guard: mutating any pass-through field on a served artifact must fail."""
+        tools_src = REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tools.json"
+        defs_src = REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tool_definitions.json"
+        sweep_src = REPO_ROOT / "internal" / "dispatch" / "testdata" / "sweep_resolutions.json"
+        defs_doc = json.loads(defs_src.read_text(encoding="utf-8"))
+        sweep_doc = json.loads(sweep_src.read_text(encoding="utf-8"))
+        fixture = _load_pre_12319_fixture()
+
+        with tempfile.TemporaryDirectory() as tmp:
+            _, _, rendered_defs_bytes, rendered_sweep_bytes = _render_from_pre_12319_fixture(
+                tools_src, defs_doc, sweep_doc, fixture, Path(tmp)
+            )
+
+        rendered_defs = json.loads(rendered_defs_bytes)
+        rendered_sweep = json.loads(rendered_sweep_bytes)
+
+        # GREEN: committed served artifacts match rendered output from independent ef32760 fixture.
+        self.assertEqual(
+            _compare_affected_parity(rendered_defs, defs_doc, rendered_sweep, sweep_doc, fixture),
+            [],
+        )
+
+        # RED 1: hand-editing a pass-through tail of search_file_content's description fails.
+        mutated_defs = copy.deepcopy(defs_doc)
+        for tool in mutated_defs["registry_tools"]:
+            if tool["name"] == "search_file_content":
+                tool["description"] += " HAND-EDITED-TAIL-SENTENCE."
+                break
+        mismatches = _compare_affected_parity(
+            rendered_defs, mutated_defs, rendered_sweep, sweep_doc, fixture
+        )
+        self.assertTrue(
+            any("search_file_content" in item for item in mismatches),
+            f"expected search_file_content mismatch, got {mismatches!r}",
+        )
+
+        # RED 2: mutating source.note in the served artifact fails.
+        mutated_note_defs = copy.deepcopy(defs_doc)
+        mutated_note_defs["source"]["note"] = "Served definitions are verbatim source facts."
+        note_mismatches = _compare_affected_parity(
+            rendered_defs, mutated_note_defs, rendered_sweep, sweep_doc, fixture
+        )
+        self.assertTrue(
+            any("source.note" in item for item in note_mismatches),
+            f"expected source.note mismatch, got {note_mismatches!r}",
+        )
+
+        # RED 3: mutating a pass-through field in sweep_resolutions.json fails.
+        mutated_sweep = copy.deepcopy(sweep_doc)
+        mutated_sweep["list_advisory_evidence"][0]["query"]["limit"] = "99"
+        sweep_mismatches = _compare_affected_parity(
+            rendered_defs, defs_doc, rendered_sweep, mutated_sweep, fixture
+        )
+        self.assertTrue(
+            any("list_advisory_evidence" in item for item in sweep_mismatches),
+            f"expected list_advisory_evidence sweep mismatch, got {sweep_mismatches!r}",
+        )
+
+        # RED 4: hand-editing an untouched pass-through tool (search_entity_content) fails
+        # the independent ef32760 untouched_definitions_sha256 pin.
+        mutated_passthrough_defs = copy.deepcopy(defs_doc)
+        for tool in mutated_passthrough_defs["registry_tools"]:
+            if tool["name"] == "search_entity_content":
+                tool["description"] += " HAND-EDITED-PASSTHROUGH-SENTENCE."
+                break
+        passthrough_mismatches = _compare_affected_parity(
+            rendered_defs, mutated_passthrough_defs, rendered_sweep, sweep_doc, fixture
+        )
+        self.assertTrue(
+            any("untouched_definitions_sha256" in item for item in passthrough_mismatches),
+            f"expected untouched_definitions_sha256 mismatch, got {passthrough_mismatches!r}",
+        )
+
+        # RED 5: hand-editing an untouched pass-through sweep entry fails
+        # the independent ef32760 untouched_sweep_sha256 pin.
+        mutated_passthrough_sweep = copy.deepcopy(sweep_doc)
+        mutated_passthrough_sweep["search_entity_content"][0]["body"]["limit"] = 99
+        passthrough_sweep_mismatches = _compare_affected_parity(
+            rendered_defs, defs_doc, rendered_sweep, mutated_passthrough_sweep, fixture
+        )
+        self.assertTrue(
+            any("untouched_sweep_sha256" in item for item in passthrough_sweep_mismatches),
+            f"expected untouched_sweep_sha256 mismatch, got {passthrough_sweep_mismatches!r}",
+        )
+
+    def test_apply_parity_12319_overlays_are_idempotent(self):
+        fixture = _load_pre_12319_fixture()
+        definitions = {
+            "registry_tools": [
+                copy.deepcopy(fixture["registry_tools"][name])
+                for name in AFFECTED_12319_TOOLS
+            ]
+        }
+        resolutions = copy.deepcopy(fixture["sweep_resolutions"])
+
+        first_defs = render.apply_contract_parity_12319(definitions)
+        self.assertEqual(len(first_defs), 8)
+        self.assertEqual(render.apply_contract_parity_12319(definitions), [])
+
+        first_sweep = render.apply_sweep_parity_12319(resolutions)
+        self.assertEqual(len(first_sweep), 1)
+        self.assertEqual(render.apply_sweep_parity_12319(resolutions), [])
+
+    def test_apply_parity_12319_overlays_leave_reworded_future_facts_untouched(self):
+        future_defs = {
+            "registry_tools": [
+                {
+                    "name": "list_advisory_evidence",
+                    "description": "Future eshu wording for advisory evidence (rewritten by a later upstream commit).",
+                    "inputSchema": {"type": "object", "properties": {"limit": {"type": "integer", "default": 50}}},
+                },
+                {
+                    "name": "search_file_content",
+                    "description": "Future eshu wording for file content search.",
+                    "inputSchema": {"type": "object", "properties": {}},
+                },
+                {
+                    "name": "resolve_entity",
+                    "description": "Future eshu wording for entity resolution.",
+                    "inputSchema": {"type": "object", "properties": {"type": {"type": "string", "description": "Future type wording."}}},
+                },
+            ]
+        }
+        snapshot_defs = copy.deepcopy(future_defs)
+        self.assertEqual(render.apply_contract_parity_12319(future_defs), [])
+        self.assertEqual(future_defs, snapshot_defs)
+
+        future_sweep = {
+            "list_advisory_evidence": [
+                {
+                    "path": "/api/v0/supply-chain/advisories/evidence",
+                    "query": {"repository_id": "$REPO", "limit": "5", "future_param": "1"},
+                }
+            ]
+        }
+        snapshot_sweep = copy.deepcopy(future_sweep)
+        self.assertEqual(render.apply_sweep_parity_12319(future_sweep), [])
+        self.assertEqual(future_sweep, snapshot_sweep)
+
+    def test_apply_parity_12319_overlays_leave_marker_retained_future_facts_untouched(self):
+        """Future rewordings that keep the pre-#12319 opening/marker text must pass through untouched."""
+        fixture = _load_pre_12319_fixture()
+        advisory_pre_raw = fixture["registry_tools"]["list_advisory_evidence"]["description"].replace(
+            " " + render.EDGE_CONTRACT_SENTENCES["list_advisory_evidence"][0], ""
+        )
+        search_pre_opening = (
+            "Search indexed file content across repositories (substring match, "
+            "ordered by repository then path)."
+        )
+        future_defs = {
+            "registry_tools": [
+                {
+                    "name": "list_advisory_evidence",
+                    "description": advisory_pre_raw + " Future upstream sentence defaulting to detail=brief and limit=25.",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "detail": {"type": "string", "enum": ["brief"]},
+                            "limit": {"type": "integer", "default": 25},
+                        },
+                    },
+                },
+                {
+                    "name": "search_file_content",
+                    "description": search_pre_opening + " Future upstream search wording with a new tail.",
+                    "inputSchema": {"type": "object", "properties": {}},
+                },
+            ]
+        }
+        # Also test a second case where list_advisory_evidence retains the full edge-appended
+        # pre-#12319 description plus an extra future sentence.
+        future_defs_with_edge_tail = {
+            "registry_tools": [
+                {
+                    "name": "list_advisory_evidence",
+                    "description": fixture["registry_tools"]["list_advisory_evidence"]["description"] + " Extra future note.",
+                    "inputSchema": {"type": "object", "properties": {"limit": {"type": "integer", "default": 50}}},
+                },
+            ]
+        }
+        snapshot_defs = copy.deepcopy(future_defs)
+        self.assertEqual(render.apply_contract_parity_12319(future_defs), [])
+        self.assertEqual(future_defs, snapshot_defs)
+
+        snapshot_edge_tail = copy.deepcopy(future_defs_with_edge_tail)
+        self.assertEqual(render.apply_contract_parity_12319(future_defs_with_edge_tail), [])
+        self.assertEqual(future_defs_with_edge_tail, snapshot_edge_tail)
 
 
 if __name__ == "__main__":
