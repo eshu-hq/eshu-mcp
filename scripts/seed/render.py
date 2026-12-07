@@ -395,7 +395,7 @@ def main():
             "commit": args.commit,
             "census_test": "go/internal/mcp/tool_registry_census_test.go",
             "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go",
-            "note": "Served definitions are verbatim source facts; tools/list serves registry_tools in order.",
+            "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315 overlays; tools/list serves registry_tools in order.",
             "bounds": {
                 "content_search_max_offset": consts["content_search_max_offset"],
                 "envelope_mime": consts["envelope_mime"],

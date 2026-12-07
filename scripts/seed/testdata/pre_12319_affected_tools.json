@@ -1,0 +1,221 @@
+{
+  "note": "Exact pre-#12319 (ef32760) tool_definitions.json and sweep_resolutions.json entries for list_advisory_evidence, search_file_content, and resolve_entity.",
+  "registry_tools": {
+    "list_advisory_evidence": {
+      "description": "List source-only advisory evidence by CVE, advisory, package, repository, service, or workload. Repository/service/workload scopes derive advisory anchors from reducer-owned impact findings only; provider-alert-only rows are not promoted into owned vulnerability truth. Provide at least one of cve_id, advisory_id, package_id, repository_id, service_id, or workload_id; calls with none are rejected.",
+      "inputSchema": {
+        "properties": {
+          "advisory_id": {
+            "description": "Source advisory identifier such as GHSA, OSV, GLAD, NVD/CVE, or vendor advisory id.",
+            "type": "string"
+          },
+          "after_advisory_key": {
+            "description": "Advisory key from next_cursor when continuing a truncated page.",
+            "type": "string"
+          },
+          "cve_id": {
+            "description": "CVE identifier to inspect across advisory sources.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum canonical advisory rows to return.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "package_id": {
+            "description": "Normalized package identity such as pkg:npm/example.",
+            "type": "string"
+          },
+          "repository_id": {
+            "description": "Canonical repository id or human repository selector: name, repo slug, indexed path, local path, or remote URL. The API resolves this to reducer-owned impact findings before reading advisory source facts.",
+            "type": "string"
+          },
+          "service_id": {
+            "description": "Reducer-admitted service anchor used to select impact findings before reading advisory source facts.",
+            "type": "string"
+          },
+          "source": {
+            "description": "Optional source filter such as ghsa, osv, nvd, glad, first_epss, or cisa_kev.",
+            "type": "string"
+          },
+          "workload_id": {
+            "description": "Reducer-admitted workload anchor used to select impact findings before reading advisory source facts.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_advisory_evidence"
+    },
+    "resolve_entity": {
+      "description": "Resolve an exact case-sensitive entity name. Omitting type (and repo_id) runs a global search across every kind by exact name (repository, workload, package, and content entity) and returns one ranked list where each match carries its kind, canonical id, and next selector; names under 3 characters are refused. A supplied type narrows the global lookup to that index. Repository, directory, and file types require repo_id. Canonical content-entity IDs keep their dedicated exact path.",
+      "inputSchema": {
+        "properties": {
+          "limit": {
+            "default": 10,
+            "description": "Maximum number of results",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "name": {
+            "description": "Deprecated override for query; query must still be supplied \u2014 when non-empty, the route sends name instead of query.",
+            "type": "string"
+          },
+          "query": {
+            "description": "Exact case-sensitive entity name or canonical content-entity ID; the route sends it as name",
+            "type": "string"
+          },
+          "repo_id": {
+            "description": "Optional repository selector to scope the search: canonical ID, name, repo slug, or indexed path",
+            "type": "string"
+          },
+          "type": {
+            "description": "Single entity type. Optional: omit it (with no repo_id) to search every kind by exact name; workload keeps its authoritative graph path.",
+            "type": "string"
+          },
+          "types": {
+            "description": "Deprecated compatibility alias; only the first value is used when type is absent",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "resolve_entity"
+    },
+    "search_file_content": {
+      "description": "Search indexed file content across repositories (substring match, ordered by repository then path). A call with no repo_ids runs inside a work budget (2000 ms by default): when the budget ends before the page is proven complete, the reply is still a success with truncated=true, truth.level=partial, and a partial object (reason, rows_scanned_in_order, rows_matched, cursor, budget_ms, elapsed_ms, overrun_ms, progressed, hint). The rows returned are an ordered prefix of the exact answer. To continue, pass partial.cursor as cursor and offset = max(0, offset - rows_matched), but only while partial.progressed is true: progressed=false means the call scanned nothing inside the budget and resuming repeats the same request, so scope with repo_ids, raise budget_ms for this request (100..10000), or stop, and bound any resume loop. Omitted budget_ms uses the configured server budget; budget_ms on scoped searches is refused. To get an exact answer, add repo_ids to scope the search; find candidate repositories first with `list_indexed_repositories` (`name` filter). Search rows carry match_snippet (a bounded excerpt around the first match; it may start or end mid-token) and match_line (the 1-based line: exact or absent, never approximate); either field is absent when its derivation does not apply. Use get_file_lines for wider context. documents_not_searched names how many documents no completed statement read on an unscoped reply (0 on an exact page; -1 when the count itself was cancelled and the number is unknown, never zero); documents_not_searched_state labels it in-band as exact, partial, or unknown. Scoped searches and search_entity_content carry neither field. A file is indexed only if it matched a parser-registry name, prefix, extension, or documentation format, or is a .gitmodules or CODEOWNERS file. Dotfiles are not hidden: .eslintrc.js and .github/workflows/ci.yml are indexed; extensionless names with no registry entry, such as .env, are not. A file not found may simply not be indexed, or may be gitignored, in .eshuignore, in a default-pruned directory (for example node_modules, vendor, dist, or build; the full set is under Default skips in the .eshuignore reference, eshuignore.md#default-skips), have an ignored extension, be generated, or be a symlink whose target fails admission (it leaves the repository, sits in a skipped path, dangles or loops, or is a different file kind).",
+      "inputSchema": {
+        "properties": {
+          "budget_ms": {
+            "description": "Optional per-request work budget in milliseconds for a file search with no repository filter; omitted uses the configured server budget. Refused on scoped searches.",
+            "maximum": 10000,
+            "minimum": 100,
+            "type": "integer"
+          },
+          "cursor": {
+            "description": "Resume a search with no repo_ids after this key: pass partial.cursor from a previous partial reply. Refused when repo_ids is set, and refused when it carries start_line or entity_id (a search_entity_content cursor).",
+            "properties": {
+              "relative_path": {
+                "type": "string"
+              },
+              "repo_id": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "limit": {
+            "default": 10,
+            "description": "Maximum search results to return",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result offset for paging",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "pattern": {
+            "description": "Case-insensitive substring to find in file content. Matched literally: `%`, `_`, and `\\` are ordinary characters, not wildcards or regular expression syntax.",
+            "type": "string"
+          },
+          "query": {
+            "description": "Deprecated override for pattern; pattern must still be supplied \u2014 when non-empty, takes precedence over pattern.",
+            "type": "string"
+          },
+          "repo_id": {
+            "description": "Optional single-repository selector used when repo_ids is empty.",
+            "type": "string"
+          },
+          "repo_ids": {
+            "description": "Filter by repository selectors: canonical IDs, names, repo slugs, or indexed paths",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "pattern"
+        ],
+        "type": "object"
+      },
+      "name": "search_file_content"
+    }
+  },
+  "source_commit": "ef32760",
+  "sweep_resolutions": {
+    "list_advisory_evidence": [
+      {
+        "arguments": {
+          "limit": 5,
+          "repository_id": "$REPO"
+        },
+        "body": null,
+        "label": "default",
+        "method": "GET",
+        "path": "/api/v0/supply-chain/advisories/evidence",
+        "query": {
+          "advisory_id": "",
+          "after_advisory_key": "",
+          "cve_id": "",
+          "limit": "5",
+          "package_id": "",
+          "repository_id": "$REPO",
+          "service_id": "",
+          "source": "",
+          "workload_id": ""
+        }
+      }
+    ],
+    "resolve_entity": [
+      {
+        "arguments": {
+          "limit": 5,
+          "query": "sweep",
+          "repo_id": "$REPO"
+        },
+        "body": {
+          "limit": 5,
+          "name": "sweep",
+          "repo_id": "$REPO"
+        },
+        "label": "default",
+        "method": "POST",
+        "path": "/api/v0/entities/resolve"
+      }
+    ],
+    "search_file_content": [
+      {
+        "arguments": {
+          "limit": 5,
+          "pattern": "sweep",
+          "repo_ids": [
+            "$REPO"
+          ]
+        },
+        "body": {
+          "limit": 5,
+          "offset": 0,
+          "query": "sweep",
+          "repo_id": "$REPO"
+        },
+        "label": "default",
+        "method": "POST",
+        "path": "/api/v0/content/files/search"
+      }
+    ]
+  }
+}
