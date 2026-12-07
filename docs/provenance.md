@@ -6,15 +6,17 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
 
 - Repository: `github.com/eshu-hq/eshu`.
 - Commit: `21101490edc904cc23f932a26ce32d2215a62ccd`
-  (pre-merge `eshu-hq/eshu#12223` branch commit, part of `eshu-hq/eshu#12228`:
-  adds `list_cloud_resources`, `count_cloud_resources`, and `list_iac_resources`,
-  bringing the registry from 173 to 176 tools). Landed ahead of `#12223` so
-  core's B-7 `golden-corpus-gate` can pin the released `eshu-mcp` tag
-  (matching `#65`, `#68`, and `#81`); re-pin to the `#12223` merge commit once
-  `#12223` lands on `eshu` `main`.
-  The prior seed used `f4b9d8b903a6cfa0e4d3a3da1b8c766cc35c5305`
-  (173 tools, eshu-hq/eshu-mcp#76, #78, #79, #80 consolidated reseed:
-  `eshu-hq/eshu#12242` plus already-landed `#80` `d93a18781c`).
+  (Wave 2 base `eshu-hq/eshu#12223`) plus Wave 3 pre-merge appendix branches
+  `eshu-hq/eshu#12224` (`0bff732b5fc47dce69f61eaa445d8220a3596cb6`, adding
+  `list_dns_records`) and `eshu-hq/eshu#12225`
+  (`5ce5003548383a6e7460e686dead9e5490fb515b`, adding `list_terraform_providers`
+  and `list_terraform_modules`), bringing the served registry from 176 to 179
+  tools. Landed ahead of `#12224` and `#12225` so core's B-7
+  `golden-corpus-gate` can pin the released `eshu-mcp` tag (matching `#65`,
+  `#68`, `#81`, and `#96`); re-pin to the `eshu` `main` merge commit once
+  `#12224` and `#12225` land.
+  The prior seed used `21101490edc904cc23f932a26ce32d2215a62ccd` (176 tools,
+  `eshu-hq/eshu#12223`).
 - Ownership map: `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` (relocated from
   `go/cmd/api` in `eshu-hq/eshu#11578`, originally moved from
   `go/cmd/mcp-server` after `eshu-hq/eshu#9679`; the satellite keeps a
@@ -23,8 +25,9 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   `docs/internal/evidence/8873-eshu-mcp-destination-plan.md` in the source
   tree.
 
-Note: the source census pins 176 (`censusToolCount = 176` in
-`go/internal/mcp/tool_registry_census_test.go` at the reseed commit).
+Note: the served contract pins 179 tools (`census_count_constant = 179`,
+combining the 176 tools at `21101490ed` with the three Wave 3 tools from
+`eshu#12224` and `eshu#12225`).
 The former appendix tools (`search_php_configuration`,
 `list_ssm_host_inventory` from `#9670`; `list_service_api_endpoints`
 from `#10477`; `list_service_downstream_consumers` from `#10535`) are
@@ -76,8 +79,9 @@ count stay pinned at `9922b49`/171 while the served registry is 173.
 ## Hashes (source commit)
 
 - `CUTOVER_OWNERSHIP.md`:
-  `665648e782190674e29ad4c7112fec99f6c56b9c6cdd4951fe5b880a37a3f968`
-  (prior seeds: `db5add882ff86aeb2e23c913eabe71982e33848025bc2d845bf9022b8720b3e1`
+  `0eecc859d466d4d362c7f2ec9e63f167d21c142165ab0a582ab61359c9dbce99`
+  (prior seeds: `665648e782190674e29ad4c7112fec99f6c56b9c6cdd4951fe5b880a37a3f968`
+  at `21101490ed`, `db5add882ff86aeb2e23c913eabe71982e33848025bc2d845bf9022b8720b3e1`
   at `f4b9d8b903`, `ed6909ca4169804a120a14674842c11c111176a32d4ae92a832d9b88a874cf72`
   at `dd63fcfe4d`/`93f481e3d2`, `1daf8a6d7637981a8db8d08485fad77561c4749bbd794d3c9671d79bfe7a85df`
   at `9922b49`)

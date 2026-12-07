@@ -80,8 +80,8 @@ func TestRegistryBoundaryNames(t *testing.T) {
 	if got[0] != "find_code" {
 		t.Errorf("ToolNames()[0] = %q, want %q", got[0], "find_code")
 	}
-	if last := got[len(got)-1]; last != "list_iac_resources" {
-		t.Errorf("ToolNames()[last] = %q, want %q", last, "list_iac_resources")
+	if last := got[len(got)-1]; last != "list_terraform_modules" {
+		t.Errorf("ToolNames()[last] = %q, want %q", last, "list_terraform_modules")
 	}
 }
 

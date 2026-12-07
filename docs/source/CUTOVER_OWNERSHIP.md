@@ -120,6 +120,7 @@ the `querycontract.CoreReadContractsVersion` port set.
 | `GET /api/v0/ci-cd/run-correlations/count` | CICD | paths/cicd/run_correlation_aggregate.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
 | `GET /api/v0/ci-cd/run-correlations/inventory` | CICD | paths/cicd/run_correlation_aggregate.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
 | `GET /api/v0/cloud/inventory` | CloudInventory | paths/cloud/inventory.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
+| `GET /api/v0/cloud/dns-records` | CloudDNS | paths/cloud/dns_records.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
 | `GET /api/v0/cloud/ssm-host-inventory` | SSMHostInventory | paths/cloud/ssm_host_inventory.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
 | `GET /api/v0/cloud/resources` | Infra | paths/cloud/routes.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
 | `GET /api/v0/cloud/resources/summary` | Infra | paths/cloud/routes.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
@@ -231,6 +232,8 @@ the `querycontract.CoreReadContractsVersion` port set.
 | `GET /api/v0/supply-chain/vulnerabilities/{advisory_id}` | SupplyChain | paths/supply/chain/advisory_evidence.go | read | writer: VulnerabilitySuppressionMutationStore (suppressions only) | newRouter |
 | `GET /api/v0/supply-chain/vulnerability-scanner/contract` | SupplyChain | paths/supply/chain/vulnerability_scanner_contract.go | read | writer: VulnerabilitySuppressionMutationStore (suppressions only) | newRouter |
 | `GET /api/v0/surface-inventory` | SurfaceInventory | paths/catalog/surface_inventory.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
+| `GET /api/v0/terraform/modules` | TerraformCatalog | paths/iac/terraform_catalog.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
+| `GET /api/v0/terraform/providers` | TerraformCatalog | paths/iac/terraform_catalog.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
 | `GET /api/v0/work-items/evidence` | WorkItems | paths/evidence/work_item.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
 | `GET /api/v0/workloads/{workload_id}/context` | Entities | paths/search/entities.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |
 | `GET /api/v0/workloads/{workload_id}/story` | Entities | paths/search/entities.go | read | reader (ReadStore/graph/content, no durable writes) | newRouter |

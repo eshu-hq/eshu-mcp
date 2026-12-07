@@ -2243,6 +2243,20 @@
       "path": "/api/v0/admin/dead-letters/query"
     }
   ],
+  "list_dns_records": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/cloud/dns-records",
+      "query": {
+        "limit": "5"
+      }
+    }
+  ],
   "list_documentation_facts": [
     {
       "arguments": {
@@ -2845,6 +2859,38 @@
       "label": "default",
       "method": "POST",
       "path": "/api/v0/terraform/config-state-drift/findings"
+    }
+  ],
+  "list_terraform_modules": [
+    {
+      "arguments": {
+        "limit": 5,
+        "source_kind": "registry"
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/terraform/modules",
+      "query": {
+        "limit": "5",
+        "source_kind": "registry"
+      }
+    }
+  ],
+  "list_terraform_providers": [
+    {
+      "arguments": {
+        "limit": 5,
+        "provider_source": "hashicorp/aws"
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/terraform/providers",
+      "query": {
+        "limit": "5",
+        "provider_source": "hashicorp/aws"
+      }
     }
   ],
   "list_work_item_evidence": [

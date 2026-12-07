@@ -269,6 +269,7 @@
       "limit": 1,
       "timeout_ms": 1
     },
+    "list_dns_records": {},
     "list_documentation_facts": {},
     "list_documentation_findings": {},
     "list_fact_schema_versions": {},
@@ -324,6 +325,8 @@
     "list_terraform_config_state_drift_findings": {
       "scope_id": "<scope_id>"
     },
+    "list_terraform_modules": {},
+    "list_terraform_providers": {},
     "list_work_item_evidence": {},
     "plan_developer_change": {},
     "propose_terraform_import_plan": {},
@@ -8008,6 +8011,172 @@
         "type": "object"
       },
       "name": "list_iac_resources"
+    },
+    {
+      "description": "List materialized active-generation multi-cloud DNS records across AWS Route53 (raw), GCP Cloud DNS (fingerprinted), and Azure DNS (fingerprinted) from dns_records_current. Filterable by provider (aws, gcp, azure), account_id, hosted_zone_id, hosted_zone_name, record_name, record_type, target, or owning_repo_id. Results are deterministically ordered by normalized_record_name, record_type, hosted_zone_id, record_uid with bounded keyset pagination (default limit 50, max 200; pass next_cursor as cursor). Includes zone_cloud_resource_uid and exact unique target_cloud_resource_uid when uniquely resolved (omitted when unresolved or ambiguous). Use for DNS-to-cloud routing discovery rather than raw zone-wide dumps when filters are known.",
+      "inputSchema": {
+        "properties": {
+          "account_id": {
+            "description": "Filter by AWS account id, GCP project id, or Azure subscription id.",
+            "type": "string"
+          },
+          "cursor": {
+            "description": "Opaque continuation cursor returned in next_cursor of the previous truncated page.",
+            "type": "string"
+          },
+          "hosted_zone_id": {
+            "description": "Filter by exact provider hosted or managed zone id.",
+            "type": "string"
+          },
+          "hosted_zone_name": {
+            "description": "Filter by normalized hosted zone DNS name.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum number of DNS records to return (1-200, default 50).",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "owning_repo_id": {
+            "description": "Filter by resolved owning repository id.",
+            "type": "string"
+          },
+          "provider": {
+            "description": "Filter by cloud provider: aws, gcp, or azure.",
+            "enum": [
+              "aws",
+              "gcp",
+              "azure"
+            ],
+            "type": "string"
+          },
+          "record_name": {
+            "description": "Filter by normalized record DNS name.",
+            "type": "string"
+          },
+          "record_type": {
+            "description": "Filter by DNS record type (e.g. A, AAAA, CNAME, TXT).",
+            "type": "string"
+          },
+          "target": {
+            "description": "Filter by target value, alias DNS name, or exact resolved target_cloud_resource_uid.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_dns_records"
+    },
+    {
+      "description": "List active-generation Terraform provider declarations across lockfiles, required_providers blocks, provider blocks, and applied Terraform state bindings, with version-skew filtering (version_below, major_below), exclusion reporting for ranges and unresolved constraints, grouped rollups, and keyset cursor pagination.",
+      "inputSchema": {
+        "properties": {
+          "cursor": {
+            "description": "Opaque keyset pagination cursor from a prior next_cursor response.",
+            "type": "string"
+          },
+          "group_by": {
+            "default": "none",
+            "description": "Optional rollup grouping mode (default none).",
+            "enum": [
+              "none",
+              "provider_source",
+              "version",
+              "repo"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum items to return (default 50, max 200).",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "major_below": {
+            "description": "Optional major version upper bound (e.g. 5). Mutually exclusive with version_below.",
+            "type": "integer"
+          },
+          "provider_source": {
+            "description": "Optional provider source filter (e.g. hashicorp/aws or registry.terraform.io/hashicorp/aws).",
+            "type": "string"
+          },
+          "repo_id": {
+            "description": "Optional repository ID filter.",
+            "type": "string"
+          },
+          "source_kind": {
+            "description": "Optional declaration source kind filter.",
+            "enum": [
+              "lockfile",
+              "required_providers",
+              "provider_block",
+              "applied_state"
+            ],
+            "type": "string"
+          },
+          "version_below": {
+            "description": "Optional dotted semver upper bound (e.g. 5, 5.10, or 5.42.0). Mutually exclusive with major_below.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_terraform_providers"
+    },
+    {
+      "description": "List active-generation Terraform and Terragrunt module declarations with normalized source classification (registry, git, local), semver comparison (version_below), consumer counts, active USES_MODULE internal repository resolution, grouped rollups, and keyset cursor pagination.",
+      "inputSchema": {
+        "properties": {
+          "cursor": {
+            "description": "Opaque keyset pagination cursor from a prior next_cursor response.",
+            "type": "string"
+          },
+          "group_by": {
+            "default": "none",
+            "description": "Optional rollup grouping mode (default none).",
+            "enum": [
+              "none",
+              "source",
+              "source_version",
+              "repo"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum items to return (default 50, max 200).",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "repo_id": {
+            "description": "Optional consumer repository ID filter.",
+            "type": "string"
+          },
+          "source": {
+            "description": "Optional module source filter (normalized or raw, e.g. terraform-aws-modules/vpc/aws).",
+            "type": "string"
+          },
+          "source_kind": {
+            "description": "Optional module source kind filter.",
+            "enum": [
+              "registry",
+              "git",
+              "local"
+            ],
+            "type": "string"
+          },
+          "version_below": {
+            "description": "Optional dotted semver upper bound (e.g. 5, 5.10, or 5.5.0).",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_terraform_modules"
     }
   ],
   "router_catalog": {
@@ -9311,6 +9480,16 @@
         "failure class counts"
       ]
     },
+    "list_dns_records": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "dns records",
+        "route53 hosted zone records",
+        "multi cloud dns routing",
+        "dns record target cloud resource"
+      ]
+    },
     "list_documentation_facts": {
       "canonical": false,
       "cost": "moderate",
@@ -9649,6 +9828,26 @@
         "state snapshot drift",
         "terraform address drift",
         "config state mismatch"
+      ]
+    },
+    "list_terraform_modules": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "terraform modules versions",
+        "which repos consume terraform module",
+        "internal terraform modules",
+        "terragrunt module sources"
+      ]
+    },
+    "list_terraform_providers": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "terraform providers versions",
+        "which repos use aws provider below 5",
+        "terraform provider lockfile skew",
+        "applied state terraform providers"
       ]
     },
     "list_work_item_evidence": {

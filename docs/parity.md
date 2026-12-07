@@ -174,6 +174,54 @@ Reseed details:
   `TestCallCloudAndIaCResourcesValidAndInvalid`, and
   `TestFindToolDiscoversCloudAndIaCResources`.
 
+## Multi-cloud DNS and Terraform catalog tools reseed (`eshu-hq/eshu#12224`, `eshu-hq/eshu#12225`)
+
+Wave 3 reseed on top of `eshu` base commit
+`21101490edc904cc23f932a26ce32d2215a62ccd` (`eshu-hq/eshu#12223`), appending
+three read-only tools from pre-merge branches `eshu-hq/eshu#12224`
+(`0bff732b5fc47dce69f61eaa445d8220a3596cb6`) and `eshu-hq/eshu#12225`
+(`5ce5003548383a6e7460e686dead9e5490fb515b`) at positions 176–178
+(176 -> 179 tools; re-pin to the `eshu` `main` merge commit once `#12224` and
+`#12225` land):
+
+- **`list_dns_records`** -> `GET /api/v0/cloud/dns-records` (bounded,
+  filterable, keyset-paged active-generation multi-cloud DNS records across
+  AWS Route53, GCP Cloud DNS, and Azure DNS; default `limit=50`, max `200`).
+- **`list_terraform_providers`** -> `GET /api/v0/terraform/providers` (bounded,
+  filterable active-generation Terraform provider declarations across
+  lockfiles, `required_providers`, provider blocks, and applied state bindings
+  with version-skew filters and grouped rollups; default `limit=50`, max `200`).
+- **`list_terraform_modules`** -> `GET /api/v0/terraform/modules` (bounded,
+  filterable active-generation Terraform and Terragrunt module declarations
+  with normalized source classification, semver comparison, grouped rollups,
+  and keyset pagination; default `limit=50`, max `200`).
+
+Reseed details:
+- `docs/source/CUTOVER_OWNERSHIP.md` adds `GET /api/v0/cloud/dns-records`,
+  `GET /api/v0/terraform/modules`, and `GET /api/v0/terraform/providers`
+  (SHA-256 `0eecc859d466d4d362c7f2ec9e63f167d21c142165ab0a582ab61359c9dbce99`).
+- `contracts/tool-registry/v1/tools.json`,
+  `contracts/tool-registry/v1/tool_definitions.json`, and
+  `internal/dispatch/testdata/sweep_resolutions.json` re-rendered
+  deterministically via `scripts/seed/render.py` (byte-identical on re-run);
+  `internal/dispatch/testdata/sweep_args.json` gains the three matching sweep
+  rows.
+- All three route builders forward present non-empty scalar values verbatim
+  so wrong-typed or non-integral query parameters fail loudly at core with
+  HTTP 400 instead of being silently dropped or truncated.
+- All 25 route-read keys across the three new tools (10 on
+  `list_dns_records`, 8 on `list_terraform_providers`, 7 on
+  `list_terraform_modules`) are declared in their input schemas with zero
+  undeclared reads (`internal/dispatch.TestDNSAndTerraformCatalogRouteForwardedKeysDeclaredInSchema`
+  and `TestDNSAndTerraformCatalogToolsCoverRouteReadKeys`).
+- Pinned by `TestRegistryReseedDNSAndTerraformCatalog`,
+  `TestDNSAndTerraformCatalogRouteResolution`,
+  `TestDNSAndTerraformCatalogDispatchToCore`,
+  `TestDirectCallDNSAndTerraformCatalogValid`,
+  `TestDirectCallDNSAndTerraformCatalogRejectsInvalid`,
+  `TestCallDNSAndTerraformCatalogValidAndInvalid`, and
+  `TestFindToolDiscoversDNSAndTerraformCatalog`.
+
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
 
 The tool descriptions now state, per family, which selector wins and when to
