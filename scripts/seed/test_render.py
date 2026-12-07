@@ -511,6 +511,42 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(len(first_sweep), 1)
         self.assertEqual(render.apply_sweep_parity_12319(resolutions), [])
 
+    def test_apply_parity_12319_overlays_leave_reworded_future_facts_untouched(self):
+        future_defs = {
+            "registry_tools": [
+                {
+                    "name": "list_advisory_evidence",
+                    "description": "Future eshu wording for advisory evidence (rewritten by a later upstream commit).",
+                    "inputSchema": {"type": "object", "properties": {"limit": {"type": "integer", "default": 50}}},
+                },
+                {
+                    "name": "search_file_content",
+                    "description": "Future eshu wording for file content search.",
+                    "inputSchema": {"type": "object", "properties": {}},
+                },
+                {
+                    "name": "resolve_entity",
+                    "description": "Future eshu wording for entity resolution.",
+                    "inputSchema": {"type": "object", "properties": {"type": {"type": "string", "description": "Future type wording."}}},
+                },
+            ]
+        }
+        snapshot_defs = copy.deepcopy(future_defs)
+        self.assertEqual(render.apply_contract_parity_12319(future_defs), [])
+        self.assertEqual(future_defs, snapshot_defs)
+
+        future_sweep = {
+            "list_advisory_evidence": [
+                {
+                    "path": "/api/v0/supply-chain/advisories/evidence",
+                    "query": {"repository_id": "$REPO", "limit": "5", "future_param": "1"},
+                }
+            ]
+        }
+        snapshot_sweep = copy.deepcopy(future_sweep)
+        self.assertEqual(render.apply_sweep_parity_12319(future_sweep), [])
+        self.assertEqual(future_sweep, snapshot_sweep)
+
 
 if __name__ == "__main__":
     unittest.main()

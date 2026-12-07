@@ -124,36 +124,49 @@ RESOLVE_ENTITY_12315_TYPE_DESC = (
 )
 
 
+PRE_12312_ADVISORY_SWEEP_QUERY_KEYS = frozenset({
+    "advisory_id",
+    "after_advisory_key",
+    "cve_id",
+    "limit",
+    "package_id",
+    "repository_id",
+    "service_id",
+    "source",
+    "workload_id",
+})
+
+
 def apply_contract_parity_12319(definitions):
     """Re-apply post-21101490ed #12312/#12314/#12315 tool schema parity.
 
     Runs ahead of apply_edge_contract so the #61 selector sentence appends
-    after the #12312 detail/limit sentence on list_advisory_evidence.
+    after the #12312 detail/limit sentence on list_advisory_evidence. Every
+    overlay is gated strictly on the exact pre-#12319 seed text so future
+    upstream rewordings pass through untouched.
     """
     applied = []
     by_name = {tool["name"]: tool for tool in definitions["registry_tools"]}
 
     advisory = by_name.get("list_advisory_evidence")
     if advisory is not None:
-        if ADVISORY_EVIDENCE_12312_SENTENCE not in advisory["description"]:
-            if ADVISORY_EVIDENCE_PRE_12312_DESC in advisory["description"]:
-                advisory["description"] = advisory["description"].replace(
-                    ADVISORY_EVIDENCE_PRE_12312_DESC,
-                    ADVISORY_EVIDENCE_PRE_12312_DESC + " " + ADVISORY_EVIDENCE_12312_SENTENCE,
-                    1,
-                )
-            else:
-                advisory["description"] = (
-                    advisory["description"].rstrip() + " " + ADVISORY_EVIDENCE_12312_SENTENCE
-                )
+        if (
+            ADVISORY_EVIDENCE_12312_SENTENCE not in advisory["description"]
+            and ADVISORY_EVIDENCE_PRE_12312_DESC in advisory["description"]
+        ):
+            advisory["description"] = advisory["description"].replace(
+                ADVISORY_EVIDENCE_PRE_12312_DESC,
+                ADVISORY_EVIDENCE_PRE_12312_DESC + " " + ADVISORY_EVIDENCE_12312_SENTENCE,
+                1,
+            )
             applied.append(("list_advisory_evidence", "description", "detail=summary"))
-        props = advisory["inputSchema"].setdefault("properties", {})
-        if "detail" not in props:
-            props["detail"] = copy.deepcopy(ADVISORY_EVIDENCE_DETAIL_PROPERTY)
-            applied.append(("list_advisory_evidence", "property", "detail"))
-        if isinstance(props.get("limit"), dict) and props["limit"].get("default") == 50:
-            props["limit"]["default"] = 10
-            applied.append(("list_advisory_evidence", "default", "limit=10"))
+            props = advisory["inputSchema"].setdefault("properties", {})
+            if "detail" not in props:
+                props["detail"] = copy.deepcopy(ADVISORY_EVIDENCE_DETAIL_PROPERTY)
+                applied.append(("list_advisory_evidence", "property", "detail"))
+            if isinstance(props.get("limit"), dict) and props["limit"].get("default") == 50:
+                props["limit"]["default"] = 10
+                applied.append(("list_advisory_evidence", "default", "limit=10"))
 
     search = by_name.get("search_file_content")
     if search is not None:
@@ -163,13 +176,13 @@ def apply_contract_parity_12319(definitions):
                 + search["description"][len(SEARCH_FILE_CONTENT_PRE_12314_PREFIX):]
             )
             applied.append(("search_file_content", "description", "group_by/order"))
-        props = search["inputSchema"].setdefault("properties", {})
-        if "group_by" not in props:
-            props["group_by"] = copy.deepcopy(SEARCH_FILE_CONTENT_GROUP_BY_PROPERTY)
-            applied.append(("search_file_content", "property", "group_by"))
-        if "order" not in props:
-            props["order"] = copy.deepcopy(SEARCH_FILE_CONTENT_ORDER_PROPERTY)
-            applied.append(("search_file_content", "property", "order"))
+            props = search["inputSchema"].setdefault("properties", {})
+            if "group_by" not in props:
+                props["group_by"] = copy.deepcopy(SEARCH_FILE_CONTENT_GROUP_BY_PROPERTY)
+                applied.append(("search_file_content", "property", "group_by"))
+            if "order" not in props:
+                props["order"] = copy.deepcopy(SEARCH_FILE_CONTENT_ORDER_PROPERTY)
+                applied.append(("search_file_content", "property", "order"))
 
     resolve = by_name.get("resolve_entity")
     if resolve is not None:
@@ -189,11 +202,15 @@ def apply_contract_parity_12319(definitions):
 
 
 def apply_sweep_parity_12319(resolutions):
-    """Re-apply #12312 detail=summary default onto list_advisory_evidence sweep rows."""
+    """Re-apply #12312 detail=summary default onto exact pre-#12312 advisory sweep rows."""
     applied = []
     for row in resolutions.get("list_advisory_evidence", []):
         query = row.get("query")
-        if isinstance(query, dict) and "detail" not in query:
+        if (
+            row.get("path") == "/api/v0/supply-chain/advisories/evidence"
+            and isinstance(query, dict)
+            and set(query.keys()) == PRE_12312_ADVISORY_SWEEP_QUERY_KEYS
+        ):
             query["detail"] = "summary"
             applied.append(("list_advisory_evidence", "query", "detail=summary"))
     return applied
