@@ -4,6 +4,7 @@
 """Unit tests for scripts/seed/render.py (idempotency and edge contracts)."""
 
 import copy
+import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -32,6 +33,36 @@ EXPECTED_SOURCE_NOTE = (
 
 def _load_pre_12319_fixture():
     return json.loads(PRE_12319_FIXTURE_PATH.read_text(encoding="utf-8"))
+
+
+def _canonical_json_sha256(value):
+    canonical = json.dumps(value, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
+def _untouched_definitions_sha256(defs_doc):
+    """SHA-256 of every tool_definitions.json region outside the 3 #12319 tools and source.note."""
+    untouched = copy.deepcopy(defs_doc)
+    source = untouched.get("source")
+    if isinstance(source, dict):
+        source.pop("note", None)
+    untouched["registry_tools"] = [
+        {"name": tool["name"]}
+        if isinstance(tool, dict) and tool.get("name") in AFFECTED_12319_TOOLS
+        else tool
+        for tool in untouched.get("registry_tools", [])
+    ]
+    return _canonical_json_sha256(untouched)
+
+
+def _untouched_sweep_sha256(sweep_doc):
+    """SHA-256 of every sweep_resolutions.json entry other than list_advisory_evidence."""
+    untouched = {
+        name: value
+        for name, value in sweep_doc.items()
+        if name != "list_advisory_evidence"
+    }
+    return _canonical_json_sha256(untouched)
 
 
 def _build_pre_12319_seed_facts(defs_doc, sweep_doc, fixture, strip_advisory_edge_sentence=False):
@@ -83,9 +114,37 @@ def _build_pre_12319_seed_facts(defs_doc, sweep_doc, fixture, strip_advisory_edg
     }
 
 
-def _compare_affected_parity(rendered_defs, served_defs, rendered_sweep, served_sweep):
-    """Compare source.note and all 3 #12319 tools between rendered and served artifacts."""
+def _compare_affected_parity(rendered_defs, served_defs, rendered_sweep, served_sweep, fixture):
+    """Compare source.note, all 3 #12319 tools, and untouched ef32760 regions."""
     mismatches = []
+
+    expected_defs_sha = fixture["untouched_definitions_sha256"]
+    served_defs_sha = _untouched_definitions_sha256(served_defs)
+    rendered_defs_sha = _untouched_definitions_sha256(rendered_defs)
+    if served_defs_sha != expected_defs_sha:
+        mismatches.append(
+            f"served tool_definitions.json untouched_definitions_sha256 mismatch: "
+            f"{served_defs_sha} != {expected_defs_sha}"
+        )
+    if rendered_defs_sha != expected_defs_sha:
+        mismatches.append(
+            f"rendered tool_definitions.json untouched_definitions_sha256 mismatch: "
+            f"{rendered_defs_sha} != {expected_defs_sha}"
+        )
+
+    expected_sweep_sha = fixture["untouched_sweep_sha256"]
+    served_sweep_sha = _untouched_sweep_sha256(served_sweep)
+    rendered_sweep_sha = _untouched_sweep_sha256(rendered_sweep)
+    if served_sweep_sha != expected_sweep_sha:
+        mismatches.append(
+            f"served sweep_resolutions.json untouched_sweep_sha256 mismatch: "
+            f"{served_sweep_sha} != {expected_sweep_sha}"
+        )
+    if rendered_sweep_sha != expected_sweep_sha:
+        mismatches.append(
+            f"rendered sweep_resolutions.json untouched_sweep_sha256 mismatch: "
+            f"{rendered_sweep_sha} != {expected_sweep_sha}"
+        )
 
     rendered_note = rendered_defs.get("source", {}).get("note")
     served_note = served_defs.get("source", {}).get("note")
@@ -278,6 +337,8 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(fixture["source_commit"], "ef32760")
         self.assertEqual(set(fixture["registry_tools"].keys()), set(AFFECTED_12319_TOOLS))
         self.assertEqual(set(fixture["sweep_resolutions"].keys()), set(AFFECTED_12319_TOOLS))
+        self.assertEqual(len(fixture["untouched_definitions_sha256"]), 64)
+        self.assertEqual(len(fixture["untouched_sweep_sha256"]), 64)
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -288,7 +349,9 @@ class RenderTest(unittest.TestCase):
             parsed_defs = json.loads(rendered_defs)
             parsed_sweep = json.loads(rendered_sweep)
 
-            mismatches = _compare_affected_parity(parsed_defs, defs_doc, parsed_sweep, sweep_doc)
+            mismatches = _compare_affected_parity(
+                parsed_defs, defs_doc, parsed_sweep, sweep_doc, fixture
+            )
             self.assertEqual(mismatches, [], f"affected parity mismatches: {mismatches}")
 
             self.assertEqual(rendered_tools, tools_src.read_bytes(), "tools.json drifted from committed copy")
@@ -363,7 +426,7 @@ class RenderTest(unittest.TestCase):
 
         # GREEN: committed served artifacts match rendered output from independent ef32760 fixture.
         self.assertEqual(
-            _compare_affected_parity(rendered_defs, defs_doc, rendered_sweep, sweep_doc),
+            _compare_affected_parity(rendered_defs, defs_doc, rendered_sweep, sweep_doc, fixture),
             [],
         )
 
@@ -373,7 +436,9 @@ class RenderTest(unittest.TestCase):
             if tool["name"] == "search_file_content":
                 tool["description"] += " HAND-EDITED-TAIL-SENTENCE."
                 break
-        mismatches = _compare_affected_parity(rendered_defs, mutated_defs, rendered_sweep, sweep_doc)
+        mismatches = _compare_affected_parity(
+            rendered_defs, mutated_defs, rendered_sweep, sweep_doc, fixture
+        )
         self.assertTrue(
             any("search_file_content" in item for item in mismatches),
             f"expected search_file_content mismatch, got {mismatches!r}",
@@ -383,7 +448,7 @@ class RenderTest(unittest.TestCase):
         mutated_note_defs = copy.deepcopy(defs_doc)
         mutated_note_defs["source"]["note"] = "Served definitions are verbatim source facts."
         note_mismatches = _compare_affected_parity(
-            rendered_defs, mutated_note_defs, rendered_sweep, sweep_doc
+            rendered_defs, mutated_note_defs, rendered_sweep, sweep_doc, fixture
         )
         self.assertTrue(
             any("source.note" in item for item in note_mismatches),
@@ -394,11 +459,38 @@ class RenderTest(unittest.TestCase):
         mutated_sweep = copy.deepcopy(sweep_doc)
         mutated_sweep["list_advisory_evidence"][0]["query"]["limit"] = "99"
         sweep_mismatches = _compare_affected_parity(
-            rendered_defs, defs_doc, rendered_sweep, mutated_sweep
+            rendered_defs, defs_doc, rendered_sweep, mutated_sweep, fixture
         )
         self.assertTrue(
             any("list_advisory_evidence" in item for item in sweep_mismatches),
             f"expected list_advisory_evidence sweep mismatch, got {sweep_mismatches!r}",
+        )
+
+        # RED 4: hand-editing an untouched pass-through tool (search_entity_content) fails
+        # the independent ef32760 untouched_definitions_sha256 pin.
+        mutated_passthrough_defs = copy.deepcopy(defs_doc)
+        for tool in mutated_passthrough_defs["registry_tools"]:
+            if tool["name"] == "search_entity_content":
+                tool["description"] += " HAND-EDITED-PASSTHROUGH-SENTENCE."
+                break
+        passthrough_mismatches = _compare_affected_parity(
+            rendered_defs, mutated_passthrough_defs, rendered_sweep, sweep_doc, fixture
+        )
+        self.assertTrue(
+            any("untouched_definitions_sha256" in item for item in passthrough_mismatches),
+            f"expected untouched_definitions_sha256 mismatch, got {passthrough_mismatches!r}",
+        )
+
+        # RED 5: hand-editing an untouched pass-through sweep entry fails
+        # the independent ef32760 untouched_sweep_sha256 pin.
+        mutated_passthrough_sweep = copy.deepcopy(sweep_doc)
+        mutated_passthrough_sweep["search_entity_content"][0]["body"]["limit"] = 99
+        passthrough_sweep_mismatches = _compare_affected_parity(
+            rendered_defs, defs_doc, rendered_sweep, mutated_passthrough_sweep, fixture
+        )
+        self.assertTrue(
+            any("untouched_sweep_sha256" in item for item in passthrough_sweep_mismatches),
+            f"expected untouched_sweep_sha256 mismatch, got {passthrough_sweep_mismatches!r}",
         )
 
     def test_apply_parity_12319_overlays_are_idempotent(self):

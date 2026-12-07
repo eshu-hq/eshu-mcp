@@ -1,5 +1,5 @@
 {
-  "note": "Exact pre-#12319 (ef32760) tool_definitions.json and sweep_resolutions.json entries for list_advisory_evidence, search_file_content, and resolve_entity.",
+  "note": "Exact pre-#12319 (ef32760) tool_definitions.json and sweep_resolutions.json entries for list_advisory_evidence, search_file_content, and resolve_entity, plus canonical JSON SHA-256 digests of the untouched regions.",
   "registry_tools": {
     "list_advisory_evidence": {
       "description": "List source-only advisory evidence by CVE, advisory, package, repository, service, or workload. Repository/service/workload scopes derive advisory anchors from reducer-owned impact findings only; provider-alert-only rows are not promoted into owned vulnerability truth. Provide at least one of cve_id, advisory_id, package_id, repository_id, service_id, or workload_id; calls with none are rejected.",
@@ -217,5 +217,7 @@
         "path": "/api/v0/content/files/search"
       }
     ]
-  }
+  },
+  "untouched_definitions_sha256": "3cdacc01574a208bc757ca31b9548e321255c531118f549d1665a83e9de8d2c0",
+  "untouched_sweep_sha256": "18b9446e48227b24a2212e42e378f84a2d66f046c1a02d6570f749998cb74cf1"
 }
