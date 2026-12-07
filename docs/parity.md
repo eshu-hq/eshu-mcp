@@ -342,7 +342,9 @@ post-`21101490ed` overlays (`scripts/seed/parity_overlays.py`:
   and `go/internal/mcp/cloud/dns_record_tools.go` in `eshu-hq/eshu#12303`
   byte-for-byte. `internal/dispatch/testdata/sweep_args.json` and
   `internal/dispatch/testdata/sweep_resolutions.json` add Cloudflare provider
-  sweep cases (`provider=cloudflare&account_id=...`) for both routes;
+  sweep cases (`provider=cloudflare&account_id=cf-acct-1&limit=5` for
+  `list_cloud_resource_inventory` and `provider=cloudflare&limit=5` for
+  `list_dns_records`);
   `internal/router/testdata/catalog_seeding_goldens.json` records the single
   rank-4/rank-5 BM25 tie-order swap on `"get file content"` caused by the
   updated descriptions.
@@ -353,9 +355,9 @@ post-`21101490ed` overlays (`scripts/seed/parity_overlays.py`:
 - Runtime schema, route-forwarding, and direct/routed validation are pinned by
   `TestCloudflareProviderEnumContract`,
   `TestCloudflareProviderRouteResolution`,
-  `TestCloudflareProviderDispatchToCore`,
-  `TestDirectCallCloudflareProviderValid`, and
-  `TestCallCloudflareProviderValidAndInvalid`.
+  `TestCloudflareProviderDispatchToCore`, and the Cloudflare subtests in
+  `TestDirectCallDNSAndTerraformCatalogValid` and
+  `TestCallDNSAndTerraformCatalogValidAndInvalid`.
 
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
 
