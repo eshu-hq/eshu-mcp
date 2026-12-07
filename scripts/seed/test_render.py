@@ -115,10 +115,15 @@ class RenderTest(unittest.TestCase):
                 rendered_tools["source"]["ownership_map"],
                 "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md",
             )
-            self.assertEqual(rendered_tools["registry"]["tool_count"], 179)
+            self.assertEqual(rendered_tools["registry"]["tool_count"], 180)
             self.assertEqual(
-                rendered_tools["registry"]["tool_order"][-3:],
-                ["list_dns_records", "list_terraform_providers", "list_terraform_modules"],
+                rendered_tools["registry"]["tool_order"][-4:],
+                [
+                    "list_dns_records",
+                    "list_terraform_providers",
+                    "list_terraform_modules",
+                    "trace_repo_to_infrastructure",
+                ],
             )
             rendered_defs = json.loads(run1["contracts/tool-registry/v1/tool_definitions.json"])
             for tool in rendered_defs["router_tools"]:

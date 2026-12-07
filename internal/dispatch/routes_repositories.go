@@ -9,6 +9,36 @@ import (
 	"github.com/eshu-hq/eshu-mcp/internal/routecontract"
 )
 
+var deployedInfrastructureFilterKeys = []string{
+	"provider",
+	"account_id",
+	"region",
+	"resource_type",
+	"environment",
+	"include_dns",
+	"limit",
+	"cursor",
+}
+
+// traceRepoToInfrastructureRoute maps trace_repo_to_infrastructure to
+// GET /api/v0/repositories/{repo_id}/deployed-infrastructure. Absent, nil, and
+// empty/whitespace-only string filters are skipped via setVerbatimQueryArg
+// (matching ValidateArguments' null-is-not-set contract and
+// routes_cloud_inventory.go); present non-empty values reaching dispatch
+// directly are forwarded verbatim without silent dropping.
+func traceRepoToInfrastructureRoute(args map[string]any) *routecontract.Request {
+	repoID := str(args, "repo_id")
+	query := make(map[string]string, len(deployedInfrastructureFilterKeys))
+	for _, key := range deployedInfrastructureFilterKeys {
+		setVerbatimQueryArg(query, key, args)
+	}
+	return &routecontract.Request{
+		Method: "GET",
+		Path:   "/api/v0/repositories/" + url.PathEscape(repoID) + "/deployed-infrastructure",
+		Query:  query,
+	}
+}
+
 // repositorySummarySelector resolves the repository selector for
 // get_repo_summary. repo_id is the canonical field; repo_name is a documented
 // backward-compatibility alias for clients that predate repo_id and takes
@@ -158,6 +188,8 @@ func repositoryRoute(toolName string, args map[string]any) (*routecontract.Reque
 		return &routecontract.Request{Method: "GET", Path: "/api/v0/repositories/" + url.PathEscape(str(args, "repo_id")) + "/freshness", Query: map[string]string{
 			"expected_commit": str(args, "expected_commit"),
 		}}, true, nil
+	case "trace_repo_to_infrastructure":
+		return traceRepoToInfrastructureRoute(args), true, nil
 	default:
 		return nil, false, nil
 	}

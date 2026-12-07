@@ -26,17 +26,18 @@ func testClient(t *testing.T, baseURL string) *readcontract.Client {
 // stubCore serves canned answers and records what the dispatch sent. The
 // handler runs on server goroutines, so it reports failures with Errorf.
 type stubCore struct {
-	t          *testing.T
-	status     int
-	body       string
-	delay      time.Duration
-	seenAuth   string
-	seenAccept string
-	seenCT     string
-	seenMethod string
-	seenPath   string
-	seenQuery  string
-	seenBody   string
+	t               *testing.T
+	status          int
+	body            string
+	delay           time.Duration
+	seenAuth        string
+	seenAccept      string
+	seenCT          string
+	seenMethod      string
+	seenPath        string
+	seenEscapedPath string
+	seenQuery       string
+	seenBody        string
 }
 
 func (s *stubCore) handler(w http.ResponseWriter, r *http.Request) {
@@ -45,6 +46,7 @@ func (s *stubCore) handler(w http.ResponseWriter, r *http.Request) {
 	s.seenCT = r.Header.Get("Content-Type")
 	s.seenMethod = r.Method
 	s.seenPath = r.URL.Path
+	s.seenEscapedPath = r.URL.EscapedPath()
 	s.seenQuery = r.URL.RawQuery
 	raw, err := io.ReadAll(r.Body)
 	if err != nil {

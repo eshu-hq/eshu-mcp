@@ -162,6 +162,70 @@ func TestDNSAndTerraformCatalogToolsCoverRouteReadKeys(t *testing.T) {
 	}
 }
 
+// TestTraceRepoToInfrastructureCoversRouteReadKeys pins the audited 9 schema
+// properties, required ["repo_id"], additionalProperties: false, boolean
+// include_dns default=true, integer limit bounds (1..200, default 50), and
+// absence of top-level anyOf for trace_repo_to_infrastructure; live
+// dispatcher-to-schema parity is enforced by
+// internal/dispatch.TestTraceRepoToInfrastructureRouteForwardedKeysDeclaredInSchema.
+func TestTraceRepoToInfrastructureCoversRouteReadKeys(t *testing.T) {
+	t.Parallel()
+
+	const name = "trace_repo_to_infrastructure"
+	keys := []string{
+		"repo_id",
+		"provider",
+		"account_id",
+		"region",
+		"resource_type",
+		"environment",
+		"include_dns",
+		"limit",
+		"cursor",
+	}
+
+	tool, ok := Definition(name)
+	if !ok {
+		t.Fatalf("Definition(%s) missing", name)
+	}
+	assertNoAnyOf(t, tool)
+	assertRequired(t, name, []string{"repo_id"})
+
+	schema, ok := tool.InputSchema.(map[string]any)
+	if !ok {
+		t.Fatalf("Definition(%s) InputSchema is %T, want map[string]any", name, tool.InputSchema)
+	}
+	if extra, hasExtra := schema["additionalProperties"]; !hasExtra || extra != false {
+		t.Errorf("Definition(%s) additionalProperties = %#v (present=%v), want false", name, extra, hasExtra)
+	}
+
+	props := schemaProperties(t, tool)
+	if len(props) != len(keys) {
+		t.Errorf("Definition(%s) declares %d properties, want %d matching route reads", name, len(props), len(keys))
+	}
+	for _, key := range keys {
+		if _, ok := props[key]; !ok {
+			t.Errorf("Definition(%s) omits route-read key %q", name, key)
+		}
+	}
+
+	dnsProp, ok := props["include_dns"].(map[string]any)
+	if !ok {
+		t.Fatalf("Definition(%s) include_dns property is %T, want map[string]any", name, props["include_dns"])
+	}
+	if dnsProp["type"] != "boolean" || dnsProp["default"] != true {
+		t.Errorf("Definition(%s) include_dns schema = %#v, want boolean default=true", name, dnsProp)
+	}
+
+	limitProp, ok := props["limit"].(map[string]any)
+	if !ok {
+		t.Fatalf("Definition(%s) limit property is %T, want map[string]any", name, props["limit"])
+	}
+	if limitProp["type"] != "integer" || limitProp["default"] != float64(50) || limitProp["minimum"] != float64(1) || limitProp["maximum"] != float64(200) {
+		t.Errorf("Definition(%s) limit schema = %#v, want integer default=50 minimum=1 maximum=200", name, limitProp)
+	}
+}
+
 func schemaProperties(t *testing.T, tool ToolDefinition) map[string]any {
 	t.Helper()
 

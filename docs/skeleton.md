@@ -1,7 +1,7 @@
 # Walking skeleton (Refs `eshu-hq/eshu#9498`, part of `eshu-hq/eshu#6707`)
 
 The destination builds, tests, and ships as its own module. It serves the
-pinned 179-tool registry and reaches core truth only through versioned HTTP
+pinned 180-tool registry and reaches core truth only through versioned HTTP
 read contracts. Tool dispatch, the router, the HTTP/SSE transport, and edge
 credential handling are landed: this is the full read path, proven by the
 independent build, test, and image steps.
@@ -20,7 +20,7 @@ independent build, test, and image steps.
   by the budget on the wire, and client construction validates its bounds.
   The bearer token travels only in the Authorization header and is never
   logged.
-- `internal/dispatch/`: the 28 ported tool families plus the response
+- `internal/dispatch/`: the 29 ported tool families plus the response
   budget, envelope rendering, and sweep-verified route resolutions.
 - `internal/router/`: request validation, surface advertisement, and the
   `call_tool`/`find_tool` engine with the catalog-free lexical ranker
@@ -43,12 +43,13 @@ independent build, test, and image steps.
 ## Proof (local, this increment)
 
 - `go build ./...`, `go test ./... -count=1`, and the race suite pass.
-- `GET /healthz` answers the contract version, 179 tools, and the
+- `GET /healthz` answers the contract version, 180 tools, and the
   core origin from the built binary; unknown paths answer 404.
-- `python3 scripts/check-parity.py` passes: 179 tools, first `find_code`,
-  tail `list_dns_records` + `list_terraform_providers` +
+- `python3 scripts/check-parity.py` passes: 180 tools, first `find_code`,
+  tail `trace_repo_to_infrastructure` (`eshu-hq/eshu#12222`) appended after
+  `list_dns_records` + `list_terraform_providers` +
   `list_terraform_modules` (`eshu-hq/eshu#12224`, `eshu-hq/eshu#12225`)
-  appended after `list_cloud_resources` + `count_cloud_resources` +
+  and `list_cloud_resources` + `count_cloud_resources` +
   `list_iac_resources` (`eshu-hq/eshu#12223`), base source commit `21101490ed`.
 
 ## NOT_CHECKED

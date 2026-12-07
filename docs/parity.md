@@ -222,6 +222,66 @@ Reseed details:
   `TestCallDNSAndTerraformCatalogValidAndInvalid`, and
   `TestFindToolDiscoversDNSAndTerraformCatalog`.
 
+## Repository deployed-infrastructure trace tool reseed (`eshu-hq/eshu#12222`)
+
+Wave 4 reseed on top of Wave 3 (`eshu-hq/eshu#12224`, `eshu-hq/eshu#12225`)
+and `eshu` base commit `21101490edc904cc23f932a26ce32d2215a62ccd`
+(`eshu-hq/eshu#12223`), appending one read-only tool from pre-merge branch
+`eshu-hq/eshu#12222` (`2dd82cf213ee8e698f1e97802df207d290f442da`) at position
+179 (179 -> 180 tools; re-pin to the `eshu` `main` merge commit once `#12222`
+lands):
+
+- **`trace_repo_to_infrastructure`** ->
+  `GET /api/v0/repositories/{repo_id}/deployed-infrastructure` (bounded,
+  filterable, keyset-paged live deployed `CloudResource`,
+  `TerraformStateResource`, and `DNSRecord` infrastructure linked to a
+  repository via IaC ownership, container image provenance, workload usage,
+  and DNS hops; requires `repo_id`, optional `provider`, `account_id`,
+  `region`, `resource_type`, `environment`, `include_dns` default `true`,
+  `limit` 1..200 default `50`, and `cursor`).
+
+Reseed details:
+- `docs/source/CUTOVER_OWNERSHIP.md` adds
+  `GET /api/v0/repositories/{repo_id}/deployed-infrastructure`
+  (SHA-256 `fe3c66c9182ab34351b3e1a0ecd8a5b015f54ad7b90d73102e9072649f92f881`).
+- `contracts/tool-registry/v1/tools.json`,
+  `contracts/tool-registry/v1/tool_definitions.json`, and
+  `internal/dispatch/testdata/sweep_resolutions.json` re-rendered
+  deterministically via `scripts/seed/render.py` (byte-identical on re-run);
+  `internal/dispatch/testdata/sweep_args.json` gains the matching sweep row.
+- Edge validation (`internal/router/validate.go`, enforced on both direct
+  `tools/call` and routed `call_tool`) rejects missing `repo_id`, wrong-typed,
+  non-integral, out-of-range (`limit` outside `1..200`), and undeclared
+  arguments (`additionalProperties: false`) with `mcp_router_invalid_arguments`
+  before any request reaches core.
+- Optional `null` filter values are treated as absent and skipped by both the
+  edge validator and the dispatcher; empty or whitespace-only string filters are
+  also skipped by `setVerbatimQueryArg` (matching
+  `internal/dispatch/routes_cloud_inventory.go`).
+- `traceRepoToInfrastructureRoute` in
+  `internal/dispatch/routes_repositories.go` URL-escapes `{repo_id}` and uses
+  `setVerbatimQueryArg` so present non-empty string/scalar values that reach
+  dispatch directly (including `include_dns=false` and any wrong-typed or
+  non-integral values bypassing edge validation) are forwarded verbatim without
+  silent dropping or truncation.
+- `internal/router/testdata/catalog_seeding_goldens.json` keeps all 14 pinned
+  golden queries unchanged (`0` pinned-golden shifts across `catalog_free_top5`
+  and `seeded_top5`), while adding the 180th tool naturally shifts BM25
+  document frequencies across unpinned catalog-free intents.
+- All 9 route-read keys (`repo_id` path segment plus 8 query parameters) are
+  declared in the closed-world (`additionalProperties: false`) input schema
+  with zero undeclared reads
+  (`internal/dispatch.TestTraceRepoToInfrastructureRouteForwardedKeysDeclaredInSchema`
+  and `TestTraceRepoToInfrastructureCoversRouteReadKeys`).
+- Pinned by `TestRegistryReseedDeployedInfrastructure`,
+  `TestTraceRepoToInfrastructureRouteResolution`,
+  `TestTraceRepoToInfrastructureDispatchToCore`,
+  `TestDirectCallTraceRepoToInfrastructureValid`,
+  `TestDirectCallTraceRepoToInfrastructureRejectsInvalid`,
+  `TestTraceRepoToInfrastructureSkipsNilAndEmptyOptionalFilters`,
+  `TestCallTraceRepoToInfrastructureValidAndInvalid`, and
+  `TestFindToolDiscoversTraceRepoToInfrastructure`.
+
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
 
 The tool descriptions now state, per family, which selector wins and when to
@@ -453,18 +513,20 @@ Closed-world validation (eshu-hq/eshu-mcp#86) now honors an explicit
 `additionalProperties: false`: a key the schema does not declare is rejected
 with an `additionalProperties` field error naming it, so a `call_tool` wrapper
 typo fails validation instead of dispatching into a route refusal. The router
-pair (`find_tool`, `call_tool`) declares `additionalProperties: false`; the
-173 target tools keep the open-world tolerance (undeclared properties ignored)
-until the declare-or-remove follow-ups (#76, #78, #79, #80) landed in the
-reseed above; the three pass-through tools now declare
-`additionalProperties: true`, while the remaining target tools keep open-world
-tolerance until a follow-up adds `additionalProperties: false`, so a
-misspelled target selector such as `service` for `service_name` still reaches
-the route refusal for now. The per-tool route-read audit behind the eventual
-full close (the `resolve_entity` `name` alias, `incident_id`/`run_id`
-fallbacks, `dead_code` `exclude_decorated_with` filter, `search_*`
-`query`/`repo_id`/`rank_cursor` selectors, and the three whole-map
-pass-through routes) is recorded in `docs/route-read-census.md`.
+pair (`find_tool`, `call_tool`) and `trace_repo_to_infrastructure` (1 of the
+180 target tools) declare `additionalProperties: false`, so undeclared argument
+keys on those tools fail edge schema validation before reaching dispatch or
+core. Following the declare-or-remove follow-ups (#76, #78, #79, #80) landed in
+the reseed above, the 3 whole-map pass-through tools declare
+`additionalProperties: true`, while the remaining 176 target tools keep
+open-world tolerance (`additionalProperties` omitted) until a follow-up adds
+`additionalProperties: false`, so a misspelled target selector such as
+`service` for `service_name` still reaches the route refusal for now. The
+per-tool route-read audit behind the eventual full close (the `resolve_entity`
+`name` alias, `incident_id`/`run_id` fallbacks, `dead_code`
+`exclude_decorated_with` filter, `search_*` `query`/`repo_id`/`rank_cursor`
+selectors, and the three whole-map pass-through routes) is recorded in
+`docs/route-read-census.md`.
 
 The direct `tools/call` path now validates with the same `ValidateArguments`
 the router applies to a `call_tool` target, so a schema-invalid direct call

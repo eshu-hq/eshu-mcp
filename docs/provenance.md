@@ -10,13 +10,15 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   `eshu-hq/eshu#12224` (`0bff732b5fc47dce69f61eaa445d8220a3596cb6`, adding
   `list_dns_records`) and `eshu-hq/eshu#12225`
   (`5ce5003548383a6e7460e686dead9e5490fb515b`, adding `list_terraform_providers`
-  and `list_terraform_modules`), bringing the served registry from 176 to 179
-  tools. Landed ahead of `#12224` and `#12225` so core's B-7
+  and `list_terraform_modules`) plus Wave 4 pre-merge appendix branch
+  `eshu-hq/eshu#12222` (`2dd82cf213ee8e698f1e97802df207d290f442da`, adding
+  `trace_repo_to_infrastructure`), bringing the served registry from 179 to
+  180 tools. Landed ahead of `#12222` so core's B-7
   `golden-corpus-gate` can pin the released `eshu-mcp` tag (matching `#65`,
-  `#68`, `#81`, and `#96`); re-pin to the `eshu` `main` merge commit once
-  `#12224` and `#12225` land.
-  The prior seed used `21101490edc904cc23f932a26ce32d2215a62ccd` (176 tools,
-  `eshu-hq/eshu#12223`).
+  `#68`, `#81`, `#96`, and `#97`); re-pin to the `eshu` `main` merge commit
+  once `#12222`, `#12224`, and `#12225` land.
+  The prior seed served 179 tools (`21101490edc904cc23f932a26ce32d2215a62ccd`
+  plus Wave 3 `#12224`/`#12225`).
 - Ownership map: `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` (relocated from
   `go/cmd/api` in `eshu-hq/eshu#11578`, originally moved from
   `go/cmd/mcp-server` after `eshu-hq/eshu#9679`; the satellite keeps a
@@ -25,9 +27,10 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   `docs/internal/evidence/8873-eshu-mcp-destination-plan.md` in the source
   tree.
 
-Note: the served contract pins 179 tools (`census_count_constant = 179`,
-combining the 176 tools at `21101490ed` with the three Wave 3 tools from
-`eshu#12224` and `eshu#12225`).
+Note: the served contract pins 180 tools (`census_count_constant = 180`,
+combining the 176 tools at `21101490ed`, the three Wave 3 tools from
+`eshu#12224` and `eshu#12225`, and the Wave 4 tool `trace_repo_to_infrastructure`
+from `eshu#12222`).
 The former appendix tools (`search_php_configuration`,
 `list_ssm_host_inventory` from `#9670`; `list_service_api_endpoints`
 from `#10477`; `list_service_downstream_consumers` from `#10535`) are
@@ -79,8 +82,9 @@ count stay pinned at `9922b49`/171 while the served registry is 173.
 ## Hashes (source commit)
 
 - `CUTOVER_OWNERSHIP.md`:
-  `0eecc859d466d4d362c7f2ec9e63f167d21c142165ab0a582ab61359c9dbce99`
-  (prior seeds: `665648e782190674e29ad4c7112fec99f6c56b9c6cdd4951fe5b880a37a3f968`
+  `fe3c66c9182ab34351b3e1a0ecd8a5b015f54ad7b90d73102e9072649f92f881`
+  (prior seeds: `0eecc859d466d4d362c7f2ec9e63f167d21c142165ab0a582ab61359c9dbce99`
+  at Wave 3 `#12224`/`#12225`, `665648e782190674e29ad4c7112fec99f6c56b9c6cdd4951fe5b880a37a3f968`
   at `21101490ed`, `db5add882ff86aeb2e23c913eabe71982e33848025bc2d845bf9022b8720b3e1`
   at `f4b9d8b903`, `ed6909ca4169804a120a14674842c11c111176a32d4ae92a832d9b88a874cf72`
   at `dd63fcfe4d`/`93f481e3d2`, `1daf8a6d7637981a8db8d08485fad77561c4749bbd794d3c9671d79bfe7a85df`
