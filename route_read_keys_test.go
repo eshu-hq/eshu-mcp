@@ -3,7 +3,11 @@
 
 package registry
 
-import "testing"
+import (
+	"reflect"
+	"strings"
+	"testing"
+)
 
 // TestResolveEntityDeclaresNameFallback pins the eshu-hq/eshu-mcp#76
 // declare decision: resolve_entity declares optional string property name
@@ -287,5 +291,124 @@ func assertNoAnyOf(t *testing.T, tool ToolDefinition) {
 	}
 	if _, hasAnyOf := schema["anyOf"]; hasAnyOf {
 		t.Errorf("Definition(%s) declares top-level anyOf, want none", tool.Name)
+	}
+}
+
+// TestAdvisoryEvidenceDeclaresDetailAndLimit10 pins eshu-hq/eshu#12312 parity:
+// list_advisory_evidence declares optional detail (summary|handles|full,
+// default summary) and defaults limit to 10 while keeping the #61 selector
+// contract sentence intact.
+func TestAdvisoryEvidenceDeclaresDetailAndLimit10(t *testing.T) {
+	t.Parallel()
+
+	tool, ok := Definition("list_advisory_evidence")
+	if !ok {
+		t.Fatal("Definition(list_advisory_evidence) missing")
+	}
+	assertNoAnyOf(t, tool)
+	assertDeclaresOptionalString(t, tool, "detail")
+
+	for _, fragment := range []string{
+		"detail=summary",
+		"limit=10",
+		"detail=handles",
+		"detail=full",
+		"Provide at least one of cve_id, advisory_id, package_id, repository_id, service_id, or workload_id; calls with none are rejected.",
+	} {
+		if !strings.Contains(tool.Description, fragment) {
+			t.Errorf("list_advisory_evidence description missing %q", fragment)
+		}
+	}
+
+	props := schemaProperties(t, tool)
+	detailProp, ok := props["detail"].(map[string]any)
+	if !ok {
+		t.Fatalf("detail property is %T, want map[string]any", props["detail"])
+	}
+	if detailProp["default"] != "summary" {
+		t.Errorf("detail.default = %#v, want \"summary\"", detailProp["default"])
+	}
+	if !reflect.DeepEqual(detailProp["enum"], []any{"summary", "handles", "full"}) {
+		t.Errorf("detail.enum = %#v, want [summary handles full]", detailProp["enum"])
+	}
+
+	limitProp, ok := props["limit"].(map[string]any)
+	if !ok {
+		t.Fatalf("limit property is %T, want map[string]any", props["limit"])
+	}
+	if limitProp["type"] != "integer" || limitProp["default"] != float64(10) || limitProp["minimum"] != float64(1) || limitProp["maximum"] != float64(200) {
+		t.Errorf("limit schema = %#v, want integer default=10 minimum=1 maximum=200", limitProp)
+	}
+}
+
+// TestSearchFileContentDeclaresGroupByAndOrder pins eshu-hq/eshu#12314 parity:
+// search_file_content declares optional group_by ("repo_id") and order
+// ("ordered"|"unordered", default "ordered"), keeps required ["pattern"], and
+// keeps rank_cursor omitted.
+func TestSearchFileContentDeclaresGroupByAndOrder(t *testing.T) {
+	t.Parallel()
+
+	tool, ok := Definition("search_file_content")
+	if !ok {
+		t.Fatal("Definition(search_file_content) missing")
+	}
+	assertNoAnyOf(t, tool)
+	assertRequired(t, "search_file_content", []string{"pattern"})
+	assertDeclaresOptionalString(t, tool, "group_by")
+	assertDeclaresOptionalString(t, tool, "order")
+
+	for _, fragment := range []string{`group_by="repo_id"`, `order="unordered"`} {
+		if !strings.Contains(tool.Description, fragment) {
+			t.Errorf("search_file_content description missing %q", fragment)
+		}
+	}
+
+	props := schemaProperties(t, tool)
+	groupByProp, ok := props["group_by"].(map[string]any)
+	if !ok {
+		t.Fatalf("group_by property is %T, want map[string]any", props["group_by"])
+	}
+	if !reflect.DeepEqual(groupByProp["enum"], []any{"repo_id"}) {
+		t.Errorf("group_by.enum = %#v, want [repo_id]", groupByProp["enum"])
+	}
+
+	orderProp, ok := props["order"].(map[string]any)
+	if !ok {
+		t.Fatalf("order property is %T, want map[string]any", props["order"])
+	}
+	if orderProp["default"] != "ordered" {
+		t.Errorf("order.default = %#v, want \"ordered\"", orderProp["default"])
+	}
+	if !reflect.DeepEqual(orderProp["enum"], []any{"ordered", "unordered"}) {
+		t.Errorf("order.enum = %#v, want [ordered unordered]", orderProp["enum"])
+	}
+}
+
+// TestResolveEntitySchemaDocumentsCloudResource pins eshu-hq/eshu#12315
+// parity: resolve_entity documents cloud_resource in both the tool description
+// and the type property description while keeping required ["query"].
+func TestResolveEntitySchemaDocumentsCloudResource(t *testing.T) {
+	t.Parallel()
+
+	tool, ok := Definition("resolve_entity")
+	if !ok {
+		t.Fatal("Definition(resolve_entity) missing")
+	}
+	assertNoAnyOf(t, tool)
+	assertRequired(t, "resolve_entity", []string{"query"})
+
+	for _, fragment := range []string{"cloud_resource", "find_infra_resources"} {
+		if !strings.Contains(tool.Description, fragment) {
+			t.Errorf("resolve_entity description missing %q", fragment)
+		}
+	}
+	props := schemaProperties(t, tool)
+	typeProp, ok := props["type"].(map[string]any)
+	if !ok {
+		t.Fatalf("type property is %T, want map[string]any", props["type"])
+	}
+	desc, ok := typeProp["description"].(string)
+	if !ok || !strings.Contains(desc, "cloud_resource") {
+		t.Errorf("resolve_entity type description = %#v, want string documenting cloud_resource", typeProp["description"])
 	}
 }

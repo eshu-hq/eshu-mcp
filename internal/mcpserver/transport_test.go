@@ -58,6 +58,7 @@ type stubCore struct {
 	seenPath        string
 	seenEscapedPath string
 	seenQuery       string
+	seenBody        []byte
 	calls           int
 }
 
@@ -69,6 +70,13 @@ func (s *stubCore) handler(w http.ResponseWriter, r *http.Request) {
 	s.seenQuery = r.URL.RawQuery
 	s.seenAuth = r.Header.Get("Authorization")
 	s.seenAccept = r.Header.Get("Accept")
+	if r.Body != nil {
+		raw, err := io.ReadAll(r.Body)
+		if err != nil {
+			s.t.Errorf("read stub request body: %v", err)
+		}
+		s.seenBody = raw
+	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(s.status)
 	if _, err := io.WriteString(w, s.body); err != nil {

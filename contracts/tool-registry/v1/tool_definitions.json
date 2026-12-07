@@ -4624,7 +4624,7 @@
       "name": "list_supply_chain_impact_findings"
     },
     {
-      "description": "List source-only advisory evidence by CVE, advisory, package, repository, service, or workload. Repository/service/workload scopes derive advisory anchors from reducer-owned impact findings only; provider-alert-only rows are not promoted into owned vulnerability truth. Provide at least one of cve_id, advisory_id, package_id, repository_id, service_id, or workload_id; calls with none are rejected.",
+      "description": "List source-only advisory evidence by CVE, advisory, package, repository, service, or workload. Repository/service/workload scopes derive advisory anchors from reducer-owned impact findings only; provider-alert-only rows are not promoted into owned vulnerability truth. Defaults to detail=summary (canonical IDs, counts, source/EPSS/KEV rollups, and disagreements) and limit=10; request detail=handles for bounded projected lists or detail=full for complete source records. Provide at least one of cve_id, advisory_id, package_id, repository_id, service_id, or workload_id; calls with none are rejected.",
       "inputSchema": {
         "properties": {
           "advisory_id": {
@@ -4639,8 +4639,18 @@
             "description": "CVE identifier to inspect across advisory sources.",
             "type": "string"
           },
+          "detail": {
+            "default": "summary",
+            "description": "Response detail projection: summary (default) returns canonical IDs, counts, source/EPSS/KEV rollups, and disagreements without bulky nested arrays; handles adds full EPSS/KEV, projected source handles, and 20-item-capped package/product/reference/fact handles; full returns complete EvidenceRow payloads.",
+            "enum": [
+              "summary",
+              "handles",
+              "full"
+            ],
+            "type": "string"
+          },
           "limit": {
-            "default": 50,
+            "default": 10,
             "description": "Maximum canonical advisory rows to return.",
             "maximum": 200,
             "minimum": 1,
@@ -5710,7 +5720,7 @@
       "name": "get_service_changed_since"
     },
     {
-      "description": "Resolve an exact case-sensitive entity name. Omitting type (and repo_id) runs a global search across every kind by exact name (repository, workload, package, and content entity) and returns one ranked list where each match carries its kind, canonical id, and next selector; names under 3 characters are refused. A supplied type narrows the global lookup to that index. Repository, directory, and file types require repo_id. Canonical content-entity IDs keep their dedicated exact path.",
+      "description": "Resolve an exact case-sensitive entity name (or exact/prefix cloud_resource identifier such as name, resource_id, ARN, or UID). Omitting type (and repo_id) runs a global search across every kind (repository, workload, package, cloud_resource, and content entity) and returns one ranked list where each match carries its kind, canonical id, and next selector; names under 3 characters are refused. A supplied type narrows the global lookup to that index (workload and cloud_resource use their authoritative graph paths). Use resolve_entity to turn a known name, ARN, or ID into a canonical handle; use find_infra_resources for broader free-text or filtered cloud/IaC inventory searches. Repository, directory, and file types require repo_id. Canonical content-entity IDs keep their dedicated exact path.",
       "inputSchema": {
         "properties": {
           "limit": {
@@ -5733,7 +5743,7 @@
             "type": "string"
           },
           "type": {
-            "description": "Single entity type. Optional: omit it (with no repo_id) to search every kind by exact name; workload keeps its authoritative graph path.",
+            "description": "Single entity type (for example function, class, workload, or cloud_resource). Optional: omit it (with no repo_id) to search every kind; workload and cloud_resource use their authoritative graph paths.",
             "type": "string"
           },
           "types": {
@@ -6221,7 +6231,7 @@
       "name": "build_evidence_citation_packet"
     },
     {
-      "description": "Search indexed file content across repositories (substring match, ordered by repository then path). A call with no repo_ids runs inside a work budget (2000 ms by default): when the budget ends before the page is proven complete, the reply is still a success with truncated=true, truth.level=partial, and a partial object (reason, rows_scanned_in_order, rows_matched, cursor, budget_ms, elapsed_ms, overrun_ms, progressed, hint). The rows returned are an ordered prefix of the exact answer. To continue, pass partial.cursor as cursor and offset = max(0, offset - rows_matched), but only while partial.progressed is true: progressed=false means the call scanned nothing inside the budget and resuming repeats the same request, so scope with repo_ids, raise budget_ms for this request (100..10000), or stop, and bound any resume loop. Omitted budget_ms uses the configured server budget; budget_ms on scoped searches is refused. To get an exact answer, add repo_ids to scope the search; find candidate repositories first with `list_indexed_repositories` (`name` filter). Search rows carry match_snippet (a bounded excerpt around the first match; it may start or end mid-token) and match_line (the 1-based line: exact or absent, never approximate); either field is absent when its derivation does not apply. Use get_file_lines for wider context. documents_not_searched names how many documents no completed statement read on an unscoped reply (0 on an exact page; -1 when the count itself was cancelled and the number is unknown, never zero); documents_not_searched_state labels it in-band as exact, partial, or unknown. Scoped searches and search_entity_content carry neither field. A file is indexed only if it matched a parser-registry name, prefix, extension, or documentation format, or is a .gitmodules or CODEOWNERS file. Dotfiles are not hidden: .eslintrc.js and .github/workflows/ci.yml are indexed; extensionless names with no registry entry, such as .env, are not. A file not found may simply not be indexed, or may be gitignored, in .eshuignore, in a default-pruned directory (for example node_modules, vendor, dist, or build; the full set is under Default skips in the .eshuignore reference, eshuignore.md#default-skips), have an ignored extension, be generated, or be a symlink whose target fails admission (it leaves the repository, sits in a skipped path, dangles or loops, or is a different file kind).",
+      "description": "Search indexed file content across repositories (substring match, ordered by repository then path by default). Pass group_by=\"repo_id\" (default limit 50, requires a trigram when unscoped) to prefilter and rank matching repositories by match_count before drilling into specific repo_ids, or pass order=\"unordered\" for a fast bounded trigram scan when deterministic order and cursor pagination are not needed. A call with no repo_ids runs inside a work budget (2000 ms by default): when the budget ends before the page is proven complete, the reply is still a success with truncated=true, truth.level=partial, and a partial object (reason, rows_scanned_in_order, rows_matched, cursor, budget_ms, elapsed_ms, overrun_ms, progressed, hint). The rows returned are an ordered prefix of the exact answer. To continue, pass partial.cursor as cursor and offset = max(0, offset - rows_matched), but only while partial.progressed is true: progressed=false means the call scanned nothing inside the budget and resuming repeats the same request, so scope with repo_ids, raise budget_ms for this request (100..10000), or stop, and bound any resume loop. Omitted budget_ms uses the configured server budget; budget_ms on scoped searches is refused. To get an exact answer, add repo_ids to scope the search; find candidate repositories first with `list_indexed_repositories` (`name` filter). Search rows carry match_snippet (a bounded excerpt around the first match; it may start or end mid-token) and match_line (the 1-based line: exact or absent, never approximate); either field is absent when its derivation does not apply. Use get_file_lines for wider context. documents_not_searched names how many documents no completed statement read on an unscoped reply (0 on an exact page; -1 when the count itself was cancelled and the number is unknown, never zero); documents_not_searched_state labels it in-band as exact, partial, or unknown. Scoped searches and search_entity_content carry neither field. A file is indexed only if it matched a parser-registry name, prefix, extension, or documentation format, or is a .gitmodules or CODEOWNERS file. Dotfiles are not hidden: .eslintrc.js and .github/workflows/ci.yml are indexed; extensionless names with no registry entry, such as .env, are not. A file not found may simply not be indexed, or may be gitignored, in .eshuignore, in a default-pruned directory (for example node_modules, vendor, dist, or build; the full set is under Default skips in the .eshuignore reference, eshuignore.md#default-skips), have an ignored extension, be generated, or be a symlink whose target fails admission (it leaves the repository, sits in a skipped path, dangles or loops, or is a different file kind).",
       "inputSchema": {
         "properties": {
           "budget_ms": {
@@ -6242,6 +6252,13 @@
             },
             "type": "object"
           },
+          "group_by": {
+            "description": "Optional aggregation mode. Use \"repo_id\" to prefilter matching repositories ordered by match_count DESC, repo_id ASC (default limit 50) without returning file rows. Refused with cursor, order=\"unordered\", or unscoped non-trigram patterns.",
+            "enum": [
+              "repo_id"
+            ],
+            "type": "string"
+          },
           "limit": {
             "default": 10,
             "description": "Maximum search results to return",
@@ -6255,6 +6272,15 @@
             "maximum": 10000,
             "minimum": 0,
             "type": "integer"
+          },
+          "order": {
+            "default": "ordered",
+            "description": "Result ordering mode. \"ordered\" (default) keeps deterministic repo_id, relative_path order and cursor resume. \"unordered\" uses a fast bounded trigram scan with unspecified order; refused with cursor, offset > 0, or group_by=\"repo_id\".",
+            "enum": [
+              "ordered",
+              "unordered"
+            ],
+            "type": "string"
           },
           "pattern": {
             "description": "Case-insensitive substring to find in file content. Matched literally: `%`, `_`, and `\\` are ordinary characters, not wildcards or regular expression syntax.",

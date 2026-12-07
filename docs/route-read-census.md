@@ -80,7 +80,11 @@ is the intended behavior, while `search_entity_content` keeps `rank_cursor`
 declared.
 
 With `#76`, `#77`, `#78`, `#79`, and `#80` landed, every working route read is
-schema-declared and the 3 pass-through tools explicitly declare
+schema-declared (including the `#12312` `detail` key on `list_advisory_evidence`
+and `#12314` `group_by`/`order` keys on `search_file_content`, pinned by
+`TestAdvisoryEvidenceDeclaresDetailAndLimit10` and
+`TestSearchFileContentDeclaresGroupByAndOrder`) and the 3 pass-through tools
+explicitly declare
 `additionalProperties: true`. Among the 180 target tools,
 `trace_repo_to_infrastructure` already declares `additionalProperties: false`
 (rejecting undeclared keys at edge schema validation before reaching core),
