@@ -36,18 +36,21 @@ tolerance ahead of the follow-up closure), while the three pass-through tools
 
 Pinned by `TestRouterPairCoversRouteReadKeys` in `closed_world_schema_test.go`.
 
-## Route-read audit (179/179, from eshu-hq/eshu-mcp#73 + eshu-hq/eshu#12223 + #12224 + #12225)
+## Route-read audit (180/180, from eshu-hq/eshu-mcp#73 + eshu-hq/eshu#12223 + #12224 + #12225 + #12222)
 
-Every one of the 179 registered tools was read against its route (the 173
+Every one of the 180 registered tools was read against its route (the 173
 from the `#73` audit, the three cloud/IaC resource tools added in
-`eshu-hq/eshu#12223` at `21101490ed`, and the three DNS/Terraform catalog
-tools added in `eshu-hq/eshu#12224` and `eshu-hq/eshu#12225`, which introduce
+`eshu-hq/eshu#12223` at `21101490ed`, the three DNS/Terraform catalog
+tools added in `eshu-hq/eshu#12224` and `eshu-hq/eshu#12225`, and
+`trace_repo_to_infrastructure` added in `eshu-hq/eshu#12222`, which introduce
 zero undeclared route reads — pinned directly against the dispatcher filter
 lists and resolved query maps by
 `internal/dispatch.TestCloudAndIaCResourceRouteForwardedKeysDeclaredInSchema`,
 `TestCloudAndIaCResourceToolsCoverRouteReadKeys`,
 `internal/dispatch.TestDNSAndTerraformCatalogRouteForwardedKeysDeclaredInSchema`,
-and `TestDNSAndTerraformCatalogToolsCoverRouteReadKeys`). Five
+`TestDNSAndTerraformCatalogToolsCoverRouteReadKeys`,
+`internal/dispatch.TestTraceRepoToInfrastructureRouteForwardedKeysDeclaredInSchema`,
+and `TestTraceRepoToInfrastructureCoversRouteReadKeys`). Five
 categories in the original 173 read a key the served schema did not declare;
 each was split into a declare-or-remove follow-up. Status after the
 consolidated reseed (`f4b9d8b903`, `eshu-hq/eshu#12242` + `d93a18781c`):

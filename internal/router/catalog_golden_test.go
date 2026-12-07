@@ -208,3 +208,42 @@ func TestFindToolDiscoversDNSAndTerraformCatalog(t *testing.T) {
 		})
 	}
 }
+
+// TestFindToolDiscoversTraceRepoToInfrastructure proves the seeded
+// router_catalog ranks trace_repo_to_infrastructure into the top results for
+// its repository deployed-infrastructure discovery intents.
+func TestFindToolDiscoversTraceRepoToInfrastructure(t *testing.T) {
+	t.Parallel()
+
+	tools := registry.Definitions()
+	r := rank.New(tools, registry.RouterCatalog())
+	allow := func(string) bool { return true }
+
+	cases := []string{
+		"deployed infrastructure for repo",
+		"what cloud resources does this repo deploy",
+		"trace repo to cloud resources and dns",
+		"terraform state cloud resources for repo",
+	}
+
+	for _, intent := range cases {
+		t.Run(intent, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := r.Rank(context.Background(), router.Query{Intent: intent, Limit: 5}, tools, allow)
+			if err != nil {
+				t.Fatalf("Rank(%q) error = %v", intent, err)
+			}
+			for _, cand := range got {
+				if cand.Name == "trace_repo_to_infrastructure" {
+					return
+				}
+			}
+			names := make([]string, 0, len(got))
+			for _, cand := range got {
+				names = append(names, cand.Name)
+			}
+			t.Errorf("Rank(%q) top-5 = %v, want %q included", intent, names, "trace_repo_to_infrastructure")
+		})
+	}
+}

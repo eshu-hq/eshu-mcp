@@ -1,13 +1,68 @@
 package dispatch
 
 import (
+	"encoding/json"
+	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
 
 	runtimedeclarationtools "github.com/eshu-hq/eshu-mcp/internal/dispatch/runtime/declaration"
 	terraformtools "github.com/eshu-hq/eshu-mcp/internal/dispatch/terraform"
 	"github.com/eshu-hq/eshu-mcp/internal/routecontract"
 )
+
+var deployedInfrastructureFilterKeys = []string{
+	"provider",
+	"account_id",
+	"region",
+	"resource_type",
+	"environment",
+	"include_dns",
+	"limit",
+	"cursor",
+}
+
+func traceRepoToInfrastructureRoute(args map[string]any) *routecontract.Request {
+	repoID := str(args, "repo_id")
+	query := make(map[string]string, len(deployedInfrastructureFilterKeys))
+	for _, key := range deployedInfrastructureFilterKeys {
+		raw, present := args[key]
+		if !present {
+			continue
+		}
+		query[key] = formatDeployedInfraArgVerbatim(raw)
+	}
+	return &routecontract.Request{
+		Method: "GET",
+		Path:   "/api/v0/repositories/" + url.PathEscape(repoID) + "/deployed-infrastructure",
+		Query:  query,
+	}
+}
+
+func formatDeployedInfraArgVerbatim(raw any) string {
+	switch v := raw.(type) {
+	case nil:
+		return "null"
+	case string:
+		return v
+	case bool:
+		return strconv.FormatBool(v)
+	case int:
+		return strconv.Itoa(v)
+	case int64:
+		return strconv.FormatInt(v, 10)
+	case float64:
+		return strconv.FormatFloat(v, 'f', -1, 64)
+	case float32:
+		return strconv.FormatFloat(float64(v), 'f', -1, 32)
+	default:
+		if encoded, err := json.Marshal(v); err == nil {
+			return string(encoded)
+		}
+		return fmt.Sprint(v)
+	}
+}
 
 // repositorySummarySelector resolves the repository selector for
 // get_repo_summary. repo_id is the canonical field; repo_name is a documented
@@ -158,6 +213,8 @@ func repositoryRoute(toolName string, args map[string]any) (*routecontract.Reque
 		return &routecontract.Request{Method: "GET", Path: "/api/v0/repositories/" + url.PathEscape(str(args, "repo_id")) + "/freshness", Query: map[string]string{
 			"expected_commit": str(args, "expected_commit"),
 		}}, true, nil
+	case "trace_repo_to_infrastructure":
+		return traceRepoToInfrastructureRoute(args), true, nil
 	default:
 		return nil, false, nil
 	}

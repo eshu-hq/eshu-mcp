@@ -49,21 +49,23 @@ func mustJSON(t *testing.T, value any) []byte {
 // stubCore answers read-contract routes with a canned envelope and records
 // the request it received.
 type stubCore struct {
-	t          *testing.T
-	status     int
-	body       string
-	seenAuth   string
-	seenAccept string
-	seenMethod string
-	seenPath   string
-	seenQuery  string
-	calls      int
+	t               *testing.T
+	status          int
+	body            string
+	seenAuth        string
+	seenAccept      string
+	seenMethod      string
+	seenPath        string
+	seenEscapedPath string
+	seenQuery       string
+	calls           int
 }
 
 func (s *stubCore) handler(w http.ResponseWriter, r *http.Request) {
 	s.calls++
 	s.seenMethod = r.Method
 	s.seenPath = r.URL.Path
+	s.seenEscapedPath = r.URL.EscapedPath()
 	s.seenQuery = r.URL.RawQuery
 	s.seenAuth = r.Header.Get("Authorization")
 	s.seenAccept = r.Header.Get("Accept")
@@ -190,7 +192,7 @@ func TestTransportEnvelope401(t *testing.T) {
 }
 
 // TestToolsListServesRegistry proves an authenticated tools/list serves the
-// full 179-tool registry in contract order with descriptions and schemas.
+// full 180-tool registry in contract order with descriptions and schemas.
 func TestToolsListServesRegistry(t *testing.T) {
 	t.Parallel()
 
@@ -201,12 +203,12 @@ func TestToolsListServesRegistry(t *testing.T) {
 	_, decoded := postMessage(t, mcp.Handler(nil), `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, "Bearer caller-key")
 	result := mustMap(t, decoded["result"])
 	tools := mustSlice(t, result["tools"])
-	if len(tools) != 179 {
-		t.Fatalf("tools/list serves %d tools, want the 179-tool registry", len(tools))
+	if len(tools) != 180 {
+		t.Fatalf("tools/list serves %d tools, want the 180-tool registry", len(tools))
 	}
 	first := mustMap(t, tools[0])
-	last := mustMap(t, tools[178])
-	if first["name"] != "find_code" || last["name"] != "list_terraform_modules" {
+	last := mustMap(t, tools[179])
+	if first["name"] != "find_code" || last["name"] != "trace_repo_to_infrastructure" {
 		t.Errorf("tools/list boundaries = %v/%v, want the registry order", first["name"], last["name"])
 	}
 	schema := mustMap(t, first["inputSchema"])

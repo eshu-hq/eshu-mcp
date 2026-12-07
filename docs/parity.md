@@ -222,6 +222,51 @@ Reseed details:
   `TestCallDNSAndTerraformCatalogValidAndInvalid`, and
   `TestFindToolDiscoversDNSAndTerraformCatalog`.
 
+## Repository deployed-infrastructure trace tool reseed (`eshu-hq/eshu#12222`)
+
+Wave 4 reseed on top of Wave 3 (`eshu-hq/eshu#12224`, `eshu-hq/eshu#12225`)
+and `eshu` base commit `21101490edc904cc23f932a26ce32d2215a62ccd`
+(`eshu-hq/eshu#12223`), appending one read-only tool from pre-merge branch
+`eshu-hq/eshu#12222` (`2dd82cf213ee8e698f1e97802df207d290f442da`) at position
+179 (179 -> 180 tools; re-pin to the `eshu` `main` merge commit once `#12222`
+lands):
+
+- **`trace_repo_to_infrastructure`** ->
+  `GET /api/v0/repositories/{repo_id}/deployed-infrastructure` (bounded,
+  filterable, keyset-paged live deployed `CloudResource`,
+  `TerraformStateResource`, and `DNSRecord` infrastructure linked to a
+  repository via IaC ownership, container image provenance, workload usage,
+  and DNS hops; requires `repo_id`, optional `provider`, `account_id`,
+  `region`, `resource_type`, `environment`, `include_dns` default `true`,
+  `limit` 1..200 default `50`, and `cursor`).
+
+Reseed details:
+- `docs/source/CUTOVER_OWNERSHIP.md` adds
+  `GET /api/v0/repositories/{repo_id}/deployed-infrastructure`
+  (SHA-256 `fe3c66c9182ab34351b3e1a0ecd8a5b015f54ad7b90d73102e9072649f92f881`).
+- `contracts/tool-registry/v1/tools.json`,
+  `contracts/tool-registry/v1/tool_definitions.json`, and
+  `internal/dispatch/testdata/sweep_resolutions.json` re-rendered
+  deterministically via `scripts/seed/render.py` (byte-identical on re-run);
+  `internal/dispatch/testdata/sweep_args.json` gains the matching sweep row.
+- `traceRepoToInfrastructureRoute` in
+  `internal/dispatch/routes_repositories.go` URL-escapes `{repo_id}` and
+  forwards every present filter argument verbatim (including `include_dns=false`,
+  wrong-typed, non-integral, empty, and `null` values) so invalid filters fail
+  loudly at core with HTTP 400 instead of being silently dropped.
+- All 9 route-read keys (`repo_id` path segment plus 8 query parameters) are
+  declared in the closed-world (`additionalProperties: false`) input schema
+  with zero undeclared reads
+  (`internal/dispatch.TestTraceRepoToInfrastructureRouteForwardedKeysDeclaredInSchema`
+  and `TestTraceRepoToInfrastructureCoversRouteReadKeys`).
+- Pinned by `TestRegistryReseedDeployedInfrastructure`,
+  `TestTraceRepoToInfrastructureRouteResolution`,
+  `TestTraceRepoToInfrastructureDispatchToCore`,
+  `TestDirectCallTraceRepoToInfrastructureValid`,
+  `TestDirectCallTraceRepoToInfrastructureRejectsInvalid`,
+  `TestCallTraceRepoToInfrastructureValidAndInvalid`, and
+  `TestFindToolDiscoversTraceRepoToInfrastructure`.
+
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
 
 The tool descriptions now state, per family, which selector wins and when to

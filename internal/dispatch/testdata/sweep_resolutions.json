@@ -3191,6 +3191,21 @@
       "path": "/api/v0/impact/trace-exposure-path"
     }
   ],
+  "trace_repo_to_infrastructure": [
+    {
+      "arguments": {
+        "limit": 10,
+        "repo_id": "$REPO"
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/repositories/$REPO/deployed-infrastructure",
+      "query": {
+        "limit": "10"
+      }
+    }
+  ],
   "trace_resource_to_code": [
     {
       "arguments": {

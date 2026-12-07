@@ -364,6 +364,9 @@
       "service_name": "<service_name>"
     },
     "trace_exposure_path": {},
+    "trace_repo_to_infrastructure": {
+      "repo_id": "<repo_id>"
+    },
     "trace_resource_to_code": {
       "start": "<start>"
     },
@@ -8177,6 +8180,59 @@
         "type": "object"
       },
       "name": "list_terraform_modules"
+    },
+    {
+      "description": "Trace live deployed CloudResource, TerraformStateResource, and DNSRecord infrastructure owned by, provisioned by, built from, or consumed by a repository via GET /api/v0/repositories/{repo_id}/deployed-infrastructure. Covers IaC ownership (MATCHES_STATE, TRACKS_STATE, APPLIED_AS, owning_repo_id), runtime container image provenance (BUILT_FROM, RUNS_IMAGE, AWS_lambda_function_uses_image, USES), workload instance usage (DEFINES, INSTANCE_OF, USES), and DNS hops (ROUTES_TO, IN_ZONE, owning_repo_id). Supports provider, account_id, region, resource_type, environment, include_dns (default true), limit (1..200, default 50), and keyset cursor pagination.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "description": "Optional cloud account identifier filter.",
+            "type": "string"
+          },
+          "cursor": {
+            "description": "Opaque keyset pagination cursor returned by next_cursor.",
+            "type": "string"
+          },
+          "environment": {
+            "description": "Optional deployment environment filter.",
+            "type": "string"
+          },
+          "include_dns": {
+            "default": true,
+            "description": "Whether to include linked DNSRecord nodes via ROUTES_TO, IN_ZONE, or owning_repo_id. Defaults to true.",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum number of deployed-infrastructure items returned per page.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "provider": {
+            "description": "Optional cloud provider filter (for example aws, gcp, azure).",
+            "type": "string"
+          },
+          "region": {
+            "description": "Optional cloud region filter.",
+            "type": "string"
+          },
+          "repo_id": {
+            "description": "Repository selector: canonical ID, name, repo slug, or indexed path.",
+            "type": "string"
+          },
+          "resource_type": {
+            "description": "Optional resource or DNS record type filter (for example aws_lb, A).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo_id"
+        ],
+        "type": "object"
+      },
+      "name": "trace_repo_to_infrastructure"
     }
   ],
   "router_catalog": {
@@ -10006,6 +10062,16 @@
         "reachability to privileged iam action",
         "handler to sql table path",
         "attack surface reachability"
+      ]
+    },
+    "trace_repo_to_infrastructure": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "deployed infrastructure for repo",
+        "what cloud resources does this repo deploy",
+        "trace repo to cloud resources and dns",
+        "terraform state cloud resources for repo"
       ]
     },
     "trace_resource_to_code": {
