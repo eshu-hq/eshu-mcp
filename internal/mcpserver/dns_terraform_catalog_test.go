@@ -11,9 +11,9 @@ import (
 )
 
 // TestDirectCallDNSAndTerraformCatalogValid proves direct tools/call dispatches
-// list_dns_records, list_terraform_providers, and list_terraform_modules to
-// their expected core HTTP routes with query parameters intact and passes
-// through upstream structured responses verbatim.
+// list_dns_records, list_cloud_resource_inventory, list_terraform_providers,
+// and list_terraform_modules to their expected core HTTP routes with query
+// parameters intact and passes through upstream structured responses verbatim.
 func TestDirectCallDNSAndTerraformCatalogValid(t *testing.T) {
 	t.Parallel()
 

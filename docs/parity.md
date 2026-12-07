@@ -291,7 +291,8 @@ unchanged). Because `tools.json` and `tool_definitions.json` remain pinned to
 the `21101490ed` seed commit, `scripts/seed/render.py` re-applies these four
 post-`21101490ed` overlays (`scripts/seed/parity_overlays.py`:
 `apply_contract_parity_12319` and `apply_contract_parity_12303` ahead of
-`apply_edge_contract`, plus `apply_sweep_parity_12319`) so re-rendering from
+`apply_edge_contract`, plus `apply_sweep_parity_12319` and
+`apply_sweep_parity_12303`) so re-rendering from
 `21101490ed` seed facts reproduces `tool_definitions.json` and
 `sweep_resolutions.json` byte-for-byte (pinned by `scripts/seed/test_render.py`):
 

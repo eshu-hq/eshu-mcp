@@ -39,6 +39,7 @@ import sys
 from parity_overlays import (
     apply_contract_parity_12303,
     apply_contract_parity_12319,
+    apply_sweep_parity_12303,
     apply_sweep_parity_12319,
 )
 
@@ -444,6 +445,7 @@ def main():
         for name, rows in sorted(facts["resolutions"].items())
     }
     sweep_parity_applied = apply_sweep_parity_12319(resolutions)
+    sweep_parity_12303_applied = apply_sweep_parity_12303(resolutions)
     dump(
         f"{args.root}/internal/dispatch/testdata/sweep_resolutions.json",
         sort_deep(resolutions),
@@ -458,6 +460,7 @@ def main():
     print(f"contract parity (#12319) applications: {len(parity_applied)}")
     print(f"contract parity (#12303) applications: {len(parity_12303_applied)}")
     print(f"sweep parity (#12319) applications: {len(sweep_parity_applied)}")
+    print(f"sweep parity (#12303) applications: {len(sweep_parity_12303_applied)}")
     print(f"edge contract applications: {len(applied)}")
     print(f"selector contract applications: {len(selector_applied)}")
     print(f"router closed-world applications: {len(router_applied)}")

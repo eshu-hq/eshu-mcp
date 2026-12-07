@@ -11,10 +11,11 @@ import (
 )
 
 // TestCallDNSAndTerraformCatalogValidAndInvalid proves routed call_tool accepts
-// valid filter shapes for the three Wave 3 tools (eshu-hq/eshu#12224 and
-// eshu-hq/eshu#12225), rejects invalid enums/bounds/types with
-// mcp_router_invalid_arguments before dispatch, and rejects undeclared
-// call_tool wrapper keys under additionalProperties: false.
+// valid filter shapes for the DNS, Terraform catalog, and cloud inventory tools
+// (eshu-hq/eshu#12224, #12225, and #12303, including list_cloud_resource_inventory),
+// rejects invalid enums/bounds/types with mcp_router_invalid_arguments before
+// dispatch, and rejects undeclared call_tool wrapper keys under
+// additionalProperties: false.
 func TestCallDNSAndTerraformCatalogValidAndInvalid(t *testing.T) {
 	t.Parallel()
 

@@ -1,5 +1,5 @@
 {
-  "note": "Exact pre-#12303 (b3f62e2) tool_definitions.json entries for list_cloud_resource_inventory and list_dns_records, frozen independently of parity_overlays.py constants so render.py reproduction catches any overlay constant drift or dropped call.",
+  "note": "Exact pre-#12303 (b3f62e2) tool_definitions.json and sweep_resolutions.json entries for list_cloud_resource_inventory and list_dns_records, frozen independently of parity_overlays.py constants so render.py reproduction catches any overlay drift or dropped call.",
   "registry_tools": {
     "list_cloud_resource_inventory": {
       "description": "List canonical multi-cloud resource identities (reducer_cloud_resource_identity) by bounded provider, scope, and management_origin filters. Returns provider, normalized identity, management_origin, per-layer evidence flags, provider-neutral source state, optional keyed tag fingerprints, optional bounded identity-policy evidence, and optional sanitized freshness evidence. Unsupported on lightweight local runtime. account_id/project_id/subscription_id are provider-SPECIFIC aliases (account_id->aws, project_id->gcp, subscription_id->azure): all three resolve against one shared canonical key with no per-provider disambiguation, so a numeric value (an AWS account id and a GCP project number can be the identical decimal string) could otherwise match the wrong provider's resource. Each alias REQUIRES its matching provider exactly; omitting provider, or supplying a mismatched provider (e.g. provider=gcp with account_id), is rejected as invalid_argument. When an account_id/project_id/subscription_id-filtered call returns zero resources, check the response's warning_flags array before concluding the account does not exist: account_alias_rollout_gap means a canonical row in the same provider/access scope predates the account_id rollout (it will resolve once that scope's next collector sync re-admits it, so zero rows does NOT prove no such account), and account_alias_rollout_gap_check_failed means that disambiguation check itself could not run. warning_flags is absent when the check ran and found no such gap -- a genuine no-such-account result -- and is never present for a scope_id-filtered or unfiltered call, or any call that already returned resources.",
@@ -113,5 +113,37 @@
       "name": "list_dns_records"
     }
   },
-  "source_commit": "b3f62e2"
+  "source_commit": "b3f62e2",
+  "sweep_resolutions": {
+    "list_cloud_resource_inventory": [
+      {
+        "arguments": {
+          "limit": 5,
+          "provider": "aws"
+        },
+        "body": null,
+        "label": "default",
+        "method": "GET",
+        "path": "/api/v0/cloud/inventory",
+        "query": {
+          "limit": "5",
+          "provider": "aws"
+        }
+      }
+    ],
+    "list_dns_records": [
+      {
+        "arguments": {
+          "limit": 5
+        },
+        "body": null,
+        "label": "default",
+        "method": "GET",
+        "path": "/api/v0/cloud/dns-records",
+        "query": {
+          "limit": "5"
+        }
+      }
+    ]
+  }
 }

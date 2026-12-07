@@ -401,3 +401,53 @@ def apply_contract_parity_12303(definitions):
             applied.append(("list_dns_records", "field", "account_id"))
 
     return applied
+
+
+SWEEP_PARITY_12303_ROWS = {
+    "list_cloud_resource_inventory": {
+        "arguments": {
+            "account_id": "cf-acct-1",
+            "limit": 5,
+            "provider": "cloudflare",
+        },
+        "body": None,
+        "label": "cloudflare_account",
+        "method": "GET",
+        "path": "/api/v0/cloud/inventory",
+        "query": {
+            "account_id": "cf-acct-1",
+            "limit": "5",
+            "provider": "cloudflare",
+        },
+    },
+    "list_dns_records": {
+        "arguments": {
+            "limit": 5,
+            "provider": "cloudflare",
+        },
+        "body": None,
+        "label": "cloudflare",
+        "method": "GET",
+        "path": "/api/v0/cloud/dns-records",
+        "query": {
+            "limit": "5",
+            "provider": "cloudflare",
+        },
+    },
+}
+
+
+def apply_sweep_parity_12303(resolutions):
+    """Re-apply #12303 Cloudflare sweep rows when missing from pre-#12303 resolutions."""
+    applied = []
+    for tool_name, expected_row in SWEEP_PARITY_12303_ROWS.items():
+        rows = resolutions.get(tool_name)
+        if not isinstance(rows, list) or not rows:
+            continue
+        if not any(isinstance(r, dict) and r.get("path") == expected_row["path"] for r in rows):
+            continue
+        if any(isinstance(r, dict) and r.get("label") == expected_row["label"] for r in rows):
+            continue
+        rows.append(copy.deepcopy(expected_row))
+        applied.append((tool_name, "sweep", expected_row["label"]))
+    return applied

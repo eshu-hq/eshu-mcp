@@ -620,9 +620,10 @@ class RenderTest(unittest.TestCase):
 
         self.assertEqual(fixture_12303["source_commit"], "b3f62e2")
         self.assertEqual(set(fixture_12303["registry_tools"].keys()), set(AFFECTED_12303_TOOLS))
+        self.assertEqual(set(fixture_12303["sweep_resolutions"].keys()), set(AFFECTED_12303_TOOLS))
 
         # Build pre-#12303 seed facts from the independent frozen b3f62e2 entries (plus pre-#12319 entries)
-        # so render.py must apply BOTH #12319 and #12303 overlays to reproduce the committed file.
+        # so render.py must apply BOTH #12319 and #12303 contract + sweep overlays to reproduce the committed files.
         facts = _build_pre_12319_seed_facts(defs_doc, sweep_doc, fixture_12319)
         pre_12303_tools = fixture_12303["registry_tools"]
         for entry in facts["registry"]:
@@ -631,6 +632,8 @@ class RenderTest(unittest.TestCase):
                 src = pre_12303_tools[name]
                 entry["description"] = src["description"]
                 entry["input_schema"] = copy.deepcopy(src["inputSchema"])
+        for name, pre_rows in fixture_12303["sweep_resolutions"].items():
+            facts["resolutions"][name] = copy.deepcopy(pre_rows)
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -659,10 +662,16 @@ class RenderTest(unittest.TestCase):
             subprocess.run(cmd, check=True, capture_output=True, text=True)
 
             rendered_defs = (contract_dir / "tool_definitions.json").read_bytes()
+            rendered_sweep = (dispatch_dir / "sweep_resolutions.json").read_bytes()
             self.assertEqual(
                 rendered_defs,
                 defs_src.read_bytes(),
                 "tool_definitions.json drifted when re-rendered from independent pre-#12303 (b3f62e2) facts",
+            )
+            self.assertEqual(
+                rendered_sweep,
+                sweep_src.read_bytes(),
+                "sweep_resolutions.json drifted when re-rendered from independent pre-#12303 (b3f62e2) facts",
             )
             parsed = json.loads(rendered_defs)
             by_name = {tool["name"]: tool for tool in parsed["registry_tools"]}
@@ -672,7 +681,7 @@ class RenderTest(unittest.TestCase):
                 self.assertIn("Cloudflare", props["account_id"]["description"])
 
     def test_apply_parity_12303_overlays_are_idempotent_and_passthrough_future(self):
-        """apply_contract_parity_12303 upgrades frozen b3f62e2 tools once and leaves future wording untouched."""
+        """apply_contract_parity_12303 and apply_sweep_parity_12303 upgrade frozen b3f62e2 data once and leave future data untouched."""
         fixture = _load_pre_12303_fixture()
         defs = {
             "registry_tools": [
@@ -683,6 +692,11 @@ class RenderTest(unittest.TestCase):
         applied = render.apply_contract_parity_12303(defs)
         self.assertEqual(len(applied), 8)
         self.assertEqual(render.apply_contract_parity_12303(defs), [])
+
+        sweep = copy.deepcopy(fixture["sweep_resolutions"])
+        sweep_applied = render.apply_sweep_parity_12303(sweep)
+        self.assertEqual(len(sweep_applied), 2)
+        self.assertEqual(render.apply_sweep_parity_12303(sweep), [])
 
         future_defs = {
             "registry_tools": [
