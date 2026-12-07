@@ -286,9 +286,15 @@ Reseed details:
 
 Contract and dispatcher parity updates across three existing tools (tool count
 stays 180; `tools.json`, `CUTOVER_OWNERSHIP.md`, and `router_catalog` are
-unchanged):
+unchanged). Because `tools.json` and `tool_definitions.json` remain pinned to
+the `21101490ed` seed commit, `scripts/seed/render.py` re-applies these three
+post-`21101490ed` overlays (`scripts/seed/parity_overlays.py`:
+`apply_contract_parity_12319` ahead of `apply_edge_contract`, plus
+`apply_sweep_parity_12319`) so re-rendering from `21101490ed` seed facts
+reproduces `tool_definitions.json` and `sweep_resolutions.json` byte-for-byte
+(pinned by `scripts/seed/test_render.py`):
 
-- **`#12312` (`list_advisory_evidence`, `eshu` `origin/main` `7962545e5c`)**:
+- **`#12312` (`list_advisory_evidence`, `eshu` `main` `7962545e5c`, PR `#12331`)**:
   `internal/dispatch/supply/chain/evidence/routes.go` forwards `detail`
   (`summary` | `handles` | `full`, defaulting to `summary` when absent, empty,
   whitespace-only, or non-string, and forwarding any non-blank value verbatim
@@ -298,7 +304,7 @@ unchanged):
   retaining the `#61` selector sentence via `scripts/seed/render.py`.
   `internal/dispatch/testdata/sweep_resolutions.json` carries
   `"detail": "summary"` on the `list_advisory_evidence` row.
-- **`#12314` (`search_file_content`, `eshu` `fa149cce6b`)**:
+- **`#12314` (`search_file_content`, `eshu` `main` `a6962da317`, PR `#12337`)**:
   `internal/dispatch/content/routes.go` forwards non-empty `group_by` and
   `order` verbatim in the `POST /api/v0/content/files/search` body and applies
   MCP default `limit=50` when `group_by == "repo_id"` and `limit` is omitted
@@ -307,7 +313,7 @@ unchanged):
   `group_by` (`enum: ["repo_id"]`) and `order`
   (`enum: ["ordered", "unordered"]`, `default: "ordered"`) and updates the
   description while keeping `required: ["pattern"]` and `rank_cursor` omitted.
-- **`#12315` (`resolve_entity`, `eshu` `78c36fac6e`)**:
+- **`#12315` (`resolve_entity`, `eshu` `main` `b0ace498de`, PR `#12334`)**:
   `internal/dispatch/entity/resolution/routes.go` keeps forwarding explicit
   `type` (including `type="cloud_resource"`) and omitting `type` for global
   multi-kind lookups. `contracts/tool-registry/v1/tool_definitions.json`

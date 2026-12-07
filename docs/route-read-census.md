@@ -60,14 +60,16 @@ lists and resolved query maps by
 and `TestTraceRepoToInfrastructureCoversRouteReadKeys`). Five
 categories in the original 173 read a key the served schema did not declare;
 each was split into a declare-or-remove follow-up. Status after the
-consolidated reseed (`f4b9d8b903`, `eshu-hq/eshu#12242` + `d93a18781c`):
+consolidated reseed (`f4b9d8b903`, `eshu-hq/eshu#12242` + `d93a18781c`) and the
+`#12312`/`#12314` contract parity updates (`eshu-hq/eshu#12319`):
 
 | Category | Tools | Route-read keys | Follow-up | Status |
 | --- | --- | --- | --- | --- |
 | `resolve_entity` deprecated alias | `resolve_entity` | `name` | eshu-hq/eshu-mcp#76 | merged |
 | incident/run fallbacks | `get_incident_context`, `list_ci_cd_run_correlations` | `incident_id`, `run_id` | eshu-hq/eshu-mcp#77 | merged |
 | dead-code decorator filter | `analyze_code_relationships` | `exclude_decorated_with` | eshu-hq/eshu-mcp#78 | merged |
-| search selectors | `search_file_content`, `search_entity_content` | `query`, `repo_id` (plus `rank_cursor` on `search_entity_content`) | eshu-hq/eshu-mcp#79 | merged |
+| search selectors | `search_file_content`, `search_entity_content` | `query`, `repo_id` (plus `group_by`, `order` on `search_file_content`; `rank_cursor` on `search_entity_content`) | eshu-hq/eshu-mcp#79, eshu-hq/eshu#12314 | merged (#79); declared (#12314) |
+| advisory evidence detail projection | `list_advisory_evidence` | `detail` (`limit` default 10) | eshu-hq/eshu#12312 | declared |
 | whole-map pass-throughs | `explain_dependency_path`, `get_file_lines`, `list_runtime_version_declarations` | (every key, verbatim; `additionalProperties: true`) | eshu-hq/eshu-mcp#80 | merged |
 
 Note on `rank_cursor`: on `search_file_content`, `rank_cursor` is
