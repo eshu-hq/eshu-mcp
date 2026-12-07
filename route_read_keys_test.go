@@ -230,6 +230,65 @@ func TestTraceRepoToInfrastructureCoversRouteReadKeys(t *testing.T) {
 	}
 }
 
+// TestCloudflareProviderEnumContract pins eshu-hq/eshu#12303 parity for
+// list_cloud_resource_inventory and list_dns_records: both accept cloudflare in
+// provider.enum and carry the exact core tool and parameter descriptions.
+func TestCloudflareProviderEnumContract(t *testing.T) {
+	t.Parallel()
+
+	wantEnum := []any{"aws", "gcp", "azure", "cloudflare"}
+
+	inv, ok := Definition("list_cloud_resource_inventory")
+	if !ok {
+		t.Fatal("Definition(list_cloud_resource_inventory) missing")
+	}
+	wantInvDesc := "List canonical multi-cloud resource identities (reducer_cloud_resource_identity) by bounded provider, scope, and management_origin filters. Returns provider, normalized identity, management_origin, per-layer evidence flags, provider-neutral source state, optional keyed tag fingerprints, optional bounded identity-policy evidence, and optional sanitized freshness evidence. Unsupported on lightweight local runtime. account_id/project_id/subscription_id are provider-SPECIFIC aliases (account_id->aws or cloudflare, project_id->gcp, subscription_id->azure): all three resolve against one shared canonical key with no per-provider disambiguation, so a numeric value could otherwise match the wrong provider's resource. Each alias REQUIRES its matching provider; omitting provider, or supplying a mismatched provider (e.g. provider=gcp with account_id), is rejected as invalid_argument. When an account_id/project_id/subscription_id-filtered call returns zero resources, check the response's warning_flags array before concluding the account does not exist."
+	if inv.Description != wantInvDesc {
+		t.Errorf("list_cloud_resource_inventory description mismatch:\n got: %q\nwant: %q", inv.Description, wantInvDesc)
+	}
+	invProps := schemaProperties(t, inv)
+	invProvider, ok := invProps["provider"].(map[string]any)
+	if !ok {
+		t.Fatalf("list_cloud_resource_inventory provider property = %T, want map[string]any", invProps["provider"])
+	}
+	if !reflect.DeepEqual(invProvider["enum"], wantEnum) {
+		t.Errorf("list_cloud_resource_inventory provider.enum = %#v, want %#v", invProvider["enum"], wantEnum)
+	}
+	wantInvProviderDesc := "Cloud provider filter: aws, gcp, azure, or cloudflare. REQUIRED alongside account_id/project_id/subscription_id, and must match the alias used (account_id->aws or cloudflare, project_id->gcp, subscription_id->azure)."
+	if invProvider["description"] != wantInvProviderDesc {
+		t.Errorf("list_cloud_resource_inventory provider.description = %q, want %q", invProvider["description"], wantInvProviderDesc)
+	}
+	invAccount, ok := invProps["account_id"].(map[string]any)
+	if !ok {
+		t.Fatalf("list_cloud_resource_inventory account_id property = %T, want map[string]any", invProps["account_id"])
+	}
+	wantInvAccountDesc := "Raw AWS or Cloudflare account identifier. Requires provider=aws or provider=cloudflare (rejected with any other provider value). Matches every canonical resource whose admitting source fact carried this account_id."
+	if invAccount["description"] != wantInvAccountDesc {
+		t.Errorf("list_cloud_resource_inventory account_id.description = %q, want %q", invAccount["description"], wantInvAccountDesc)
+	}
+
+	dns, ok := Definition("list_dns_records")
+	if !ok {
+		t.Fatal("Definition(list_dns_records) missing")
+	}
+	wantDNSDesc := "List materialized active-generation multi-cloud DNS records across AWS Route53 (raw), GCP Cloud DNS (fingerprinted), Azure DNS (fingerprinted), and Cloudflare DNS (raw or redacted) from dns_records_current. Filterable by provider (aws, gcp, azure, cloudflare), account_id, hosted_zone_id, hosted_zone_name, record_name, record_type, target, or owning_repo_id. Results are deterministically ordered by normalized_record_name, record_type, hosted_zone_id, record_uid with bounded keyset pagination (default limit 50, max 200; pass next_cursor as cursor). Includes zone_cloud_resource_uid and exact unique target_cloud_resource_uid when uniquely resolved (omitted when unresolved or ambiguous). Use for DNS-to-cloud routing discovery rather than raw zone-wide dumps when filters are known."
+	if dns.Description != wantDNSDesc {
+		t.Errorf("list_dns_records description mismatch:\n got: %q\nwant: %q", dns.Description, wantDNSDesc)
+	}
+	dnsProps := schemaProperties(t, dns)
+	dnsProvider, ok := dnsProps["provider"].(map[string]any)
+	if !ok {
+		t.Fatalf("list_dns_records provider property = %T, want map[string]any", dnsProps["provider"])
+	}
+	if !reflect.DeepEqual(dnsProvider["enum"], wantEnum) {
+		t.Errorf("list_dns_records provider.enum = %#v, want %#v", dnsProvider["enum"], wantEnum)
+	}
+	wantDNSProviderDesc := "Filter by cloud provider: aws, gcp, azure, or cloudflare."
+	if dnsProvider["description"] != wantDNSProviderDesc {
+		t.Errorf("list_dns_records provider.description = %q, want %q", dnsProvider["description"], wantDNSProviderDesc)
+	}
+}
+
 func schemaProperties(t *testing.T, tool ToolDefinition) map[string]any {
 	t.Helper()
 

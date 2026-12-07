@@ -37,6 +37,7 @@ import json
 import sys
 
 from parity_overlays import (
+    apply_contract_parity_12303,
     apply_contract_parity_12319,
     apply_sweep_parity_12319,
 )
@@ -395,7 +396,7 @@ def main():
             "commit": args.commit,
             "census_test": "go/internal/mcp/tool_registry_census_test.go",
             "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go",
-            "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315 overlays; tools/list serves registry_tools in order.",
+            "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303 overlays; tools/list serves registry_tools in order.",
             "bounds": {
                 "content_search_max_offset": consts["content_search_max_offset"],
                 "envelope_mime": consts["envelope_mime"],
@@ -426,6 +427,7 @@ def main():
         },
     }
     parity_applied = apply_contract_parity_12319(definitions)
+    parity_12303_applied = apply_contract_parity_12303(definitions)
     applied = apply_edge_contract(definitions)
     selector_applied = apply_selector_contract(definitions)
     router_applied = apply_router_closed_world(definitions)
@@ -454,6 +456,7 @@ def main():
     print(f"production hidden: {sorted(facts['production_hidden'])}")
     print(f"router catalog rows: {len(definitions['router_catalog'])}")
     print(f"contract parity (#12319) applications: {len(parity_applied)}")
+    print(f"contract parity (#12303) applications: {len(parity_12303_applied)}")
     print(f"sweep parity (#12319) applications: {len(sweep_parity_applied)}")
     print(f"edge contract applications: {len(applied)}")
     print(f"selector contract applications: {len(selector_applied)}")

@@ -21,10 +21,12 @@ func TestCallDNSAndTerraformCatalogValidAndInvalid(t *testing.T) {
 	engine := testEngine()
 
 	validCases := []struct {
+		name string
 		tool string
 		args map[string]any
 	}{
 		{
+			name: "list_dns_records_aws",
 			tool: "list_dns_records",
 			args: map[string]any{
 				"provider":    "aws",
@@ -34,6 +36,27 @@ func TestCallDNSAndTerraformCatalogValidAndInvalid(t *testing.T) {
 			},
 		},
 		{
+			name: "list_dns_records_cloudflare",
+			tool: "list_dns_records",
+			args: map[string]any{
+				"provider":    "cloudflare",
+				"account_id":  "cf-acct-123",
+				"record_name": "edge.example.com",
+				"record_type": "CNAME",
+				"limit":       50,
+			},
+		},
+		{
+			name: "list_cloud_resource_inventory_cloudflare",
+			tool: "list_cloud_resource_inventory",
+			args: map[string]any{
+				"provider":   "cloudflare",
+				"account_id": "cf-acct-123",
+				"limit":      50,
+			},
+		},
+		{
+			name: "list_terraform_providers",
 			tool: "list_terraform_providers",
 			args: map[string]any{
 				"provider_source": "hashicorp/aws",
@@ -44,6 +67,7 @@ func TestCallDNSAndTerraformCatalogValidAndInvalid(t *testing.T) {
 			},
 		},
 		{
+			name: "list_terraform_modules",
 			tool: "list_terraform_modules",
 			args: map[string]any{
 				"source":        "terraform-aws-modules/vpc/aws",
@@ -56,7 +80,7 @@ func TestCallDNSAndTerraformCatalogValidAndInvalid(t *testing.T) {
 	}
 
 	for _, tc := range validCases {
-		t.Run("valid/"+tc.tool, func(t *testing.T) {
+		t.Run("valid/"+tc.name, func(t *testing.T) {
 			t.Parallel()
 
 			out := engine.Call(context.Background(), Request{Dispatch: testDispatch(nil)},
@@ -80,6 +104,12 @@ func TestCallDNSAndTerraformCatalogValidAndInvalid(t *testing.T) {
 		{
 			name:      "list_dns_records bad provider",
 			tool:      "list_dns_records",
+			args:      map[string]any{"provider": "oracle"},
+			wantField: "provider",
+		},
+		{
+			name:      "list_cloud_resource_inventory bad provider",
+			tool:      "list_cloud_resource_inventory",
 			args:      map[string]any{"provider": "oracle"},
 			wantField: "provider",
 		},

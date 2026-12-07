@@ -2091,6 +2091,22 @@
         "limit": "5",
         "provider": "aws"
       }
+    },
+    {
+      "arguments": {
+        "account_id": "cf-acct-1",
+        "limit": 5,
+        "provider": "cloudflare"
+      },
+      "body": null,
+      "label": "cloudflare_account",
+      "method": "GET",
+      "path": "/api/v0/cloud/inventory",
+      "query": {
+        "account_id": "cf-acct-1",
+        "limit": "5",
+        "provider": "cloudflare"
+      }
     }
   ],
   "list_cloud_resources": [
@@ -2255,6 +2271,20 @@
       "path": "/api/v0/cloud/dns-records",
       "query": {
         "limit": "5"
+      }
+    },
+    {
+      "arguments": {
+        "limit": 5,
+        "provider": "cloudflare"
+      },
+      "body": null,
+      "label": "cloudflare",
+      "method": "GET",
+      "path": "/api/v0/cloud/dns-records",
+      "query": {
+        "limit": "5",
+        "provider": "cloudflare"
       }
     }
   ],

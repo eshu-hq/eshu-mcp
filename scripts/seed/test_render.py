@@ -27,7 +27,7 @@ AFFECTED_12319_TOOLS = (
 )
 EXPECTED_SOURCE_NOTE = (
     "Served definitions are 21101490ed seed facts plus documented post-pin "
-    "#12312/#12314/#12315 overlays; tools/list serves registry_tools in order."
+    "#12312/#12314/#12315/#12303 overlays; tools/list serves registry_tools in order."
 )
 
 
@@ -595,6 +595,57 @@ class RenderTest(unittest.TestCase):
         snapshot_edge_tail = copy.deepcopy(future_defs_with_edge_tail)
         self.assertEqual(render.apply_contract_parity_12319(future_defs_with_edge_tail), [])
         self.assertEqual(future_defs_with_edge_tail, snapshot_edge_tail)
+
+    def test_apply_parity_12303_overlays_add_cloudflare_and_are_idempotent(self):
+        """#12303 overlay upgrades pre-#12303 cloud inventory and DNS tools and is idempotent."""
+        import parity_overlays
+
+        defs = {
+            "registry_tools": [
+                {
+                    "name": "list_cloud_resource_inventory",
+                    "description": parity_overlays.CLOUD_INVENTORY_PRE_12303_DESC,
+                    "inputSchema": {
+                        "properties": {
+                            "provider": {
+                                "type": "string",
+                                "enum": ["aws", "gcp", "azure"],
+                                "description": parity_overlays.CLOUD_INVENTORY_PRE_12303_PROVIDER_DESC,
+                            },
+                            "account_id": {
+                                "type": "string",
+                                "description": parity_overlays.CLOUD_INVENTORY_PRE_12303_ACCOUNT_DESC,
+                            },
+                        }
+                    },
+                },
+                {
+                    "name": "list_dns_records",
+                    "description": parity_overlays.DNS_RECORDS_PRE_12303_DESC,
+                    "inputSchema": {
+                        "properties": {
+                            "provider": {
+                                "type": "string",
+                                "enum": ["aws", "gcp", "azure"],
+                                "description": parity_overlays.DNS_RECORDS_PRE_12303_PROVIDER_DESC,
+                            }
+                        }
+                    },
+                },
+            ]
+        }
+        applied = render.apply_contract_parity_12303(defs)
+        self.assertEqual(len(applied), 7)
+        self.assertEqual(
+            defs["registry_tools"][0]["inputSchema"]["properties"]["provider"]["enum"],
+            ["aws", "gcp", "azure", "cloudflare"],
+        )
+        self.assertEqual(
+            defs["registry_tools"][1]["inputSchema"]["properties"]["provider"]["enum"],
+            ["aws", "gcp", "azure", "cloudflare"],
+        )
+        # Re-running is a strict no-op.
+        self.assertEqual(render.apply_contract_parity_12303(defs), [])
 
 
 if __name__ == "__main__":

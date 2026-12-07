@@ -272,3 +272,126 @@ def apply_sweep_parity_12319(resolutions):
             query["detail"] = "summary"
             applied.append(("list_advisory_evidence", "query", "detail=summary"))
     return applied
+
+
+CLOUD_INVENTORY_PRE_12303_DESC = (
+    "List canonical multi-cloud resource identities (reducer_cloud_resource_identity) by bounded provider, "
+    "scope, and management_origin filters. Returns provider, normalized identity, management_origin, "
+    "per-layer evidence flags, provider-neutral source state, optional keyed tag fingerprints, optional "
+    "bounded identity-policy evidence, and optional sanitized freshness evidence. Unsupported on lightweight "
+    "local runtime. account_id/project_id/subscription_id are provider-SPECIFIC aliases (account_id->aws, "
+    "project_id->gcp, subscription_id->azure): all three resolve against one shared canonical key with no "
+    "per-provider disambiguation, so a numeric value (an AWS account id and a GCP project number can be the "
+    "identical decimal string) could otherwise match the wrong provider's resource. Each alias REQUIRES its "
+    "matching provider exactly; omitting provider, or supplying a mismatched provider (e.g. provider=gcp "
+    "with account_id), is rejected as invalid_argument. When an account_id/project_id/subscription_id-filtered "
+    "call returns zero resources, check the response's warning_flags array before concluding the account does "
+    "not exist: account_alias_rollout_gap means a canonical row in the same provider/access scope predates "
+    "the account_id rollout (it will resolve once that scope's next collector sync re-admits it, so zero rows "
+    "does NOT prove no such account), and account_alias_rollout_gap_check_failed means that disambiguation "
+    "check itself could not run. warning_flags is absent when the check ran and found no such gap -- a genuine "
+    "no-such-account result -- and is never present for a scope_id-filtered or unfiltered call, or any call "
+    "that already returned resources."
+)
+
+CLOUD_INVENTORY_12303_DESC = (
+    "List canonical multi-cloud resource identities (reducer_cloud_resource_identity) by bounded provider, "
+    "scope, and management_origin filters. Returns provider, normalized identity, management_origin, "
+    "per-layer evidence flags, provider-neutral source state, optional keyed tag fingerprints, optional "
+    "bounded identity-policy evidence, and optional sanitized freshness evidence. Unsupported on lightweight "
+    "local runtime. account_id/project_id/subscription_id are provider-SPECIFIC aliases (account_id->aws or "
+    "cloudflare, project_id->gcp, subscription_id->azure): all three resolve against one shared canonical key "
+    "with no per-provider disambiguation, so a numeric value could otherwise match the wrong provider's "
+    "resource. Each alias REQUIRES its matching provider; omitting provider, or supplying a mismatched provider "
+    "(e.g. provider=gcp with account_id), is rejected as invalid_argument. When an "
+    "account_id/project_id/subscription_id-filtered call returns zero resources, check the response's "
+    "warning_flags array before concluding the account does not exist."
+)
+
+CLOUD_INVENTORY_PRE_12303_PROVIDER_DESC = (
+    "Cloud provider filter: aws, gcp, or azure. REQUIRED alongside account_id/project_id/subscription_id, "
+    "and must match the alias used (account_id->aws, project_id->gcp, subscription_id->azure)."
+)
+
+CLOUD_INVENTORY_12303_PROVIDER_DESC = (
+    "Cloud provider filter: aws, gcp, azure, or cloudflare. REQUIRED alongside "
+    "account_id/project_id/subscription_id, and must match the alias used (account_id->aws or cloudflare, "
+    "project_id->gcp, subscription_id->azure)."
+)
+
+CLOUD_INVENTORY_PRE_12303_ACCOUNT_DESC = (
+    "Raw AWS account number. Requires provider=aws exactly (rejected with any other provider value). Matches "
+    "every canonical resource whose admitting source fact carried this account_id, which can span multiple "
+    "region/service partitions (scope ids)."
+)
+
+CLOUD_INVENTORY_12303_ACCOUNT_DESC = (
+    "Raw AWS or Cloudflare account identifier. Requires provider=aws or provider=cloudflare (rejected with "
+    "any other provider value). Matches every canonical resource whose admitting source fact carried this "
+    "account_id."
+)
+
+DNS_RECORDS_PRE_12303_DESC = (
+    "List materialized active-generation multi-cloud DNS records across AWS Route53 (raw), GCP Cloud DNS "
+    "(fingerprinted), and Azure DNS (fingerprinted) from dns_records_current. Filterable by provider (aws, "
+    "gcp, azure), account_id, hosted_zone_id, hosted_zone_name, record_name, record_type, target, or "
+    "owning_repo_id. Results are deterministically ordered by normalized_record_name, record_type, "
+    "hosted_zone_id, record_uid with bounded keyset pagination (default limit 50, max 200; pass next_cursor "
+    "as cursor). Includes zone_cloud_resource_uid and exact unique target_cloud_resource_uid when uniquely "
+    "resolved (omitted when unresolved or ambiguous). Use for DNS-to-cloud routing discovery rather than raw "
+    "zone-wide dumps when filters are known."
+)
+
+DNS_RECORDS_12303_DESC = (
+    "List materialized active-generation multi-cloud DNS records across AWS Route53 (raw), GCP Cloud DNS "
+    "(fingerprinted), Azure DNS (fingerprinted), and Cloudflare DNS (raw or redacted) from "
+    "dns_records_current. Filterable by provider (aws, gcp, azure, cloudflare), account_id, hosted_zone_id, "
+    "hosted_zone_name, record_name, record_type, target, or owning_repo_id. Results are deterministically "
+    "ordered by normalized_record_name, record_type, hosted_zone_id, record_uid with bounded keyset "
+    "pagination (default limit 50, max 200; pass next_cursor as cursor). Includes zone_cloud_resource_uid "
+    "and exact unique target_cloud_resource_uid when uniquely resolved (omitted when unresolved or ambiguous). "
+    "Use for DNS-to-cloud routing discovery rather than raw zone-wide dumps when filters are known."
+)
+
+DNS_RECORDS_PRE_12303_PROVIDER_DESC = "Filter by cloud provider: aws, gcp, or azure."
+DNS_RECORDS_12303_PROVIDER_DESC = "Filter by cloud provider: aws, gcp, azure, or cloudflare."
+
+
+def apply_contract_parity_12303(definitions):
+    """Re-apply post-21101490ed #12303 Cloudflare provider enum & description parity."""
+    applied = []
+    by_name = {tool["name"]: tool for tool in definitions["registry_tools"]}
+
+    inv = by_name.get("list_cloud_resource_inventory")
+    if inv is not None:
+        if inv.get("description") == CLOUD_INVENTORY_PRE_12303_DESC:
+            inv["description"] = CLOUD_INVENTORY_12303_DESC
+            applied.append(("list_cloud_resource_inventory", "description", "cloudflare"))
+        props = inv.get("inputSchema", {}).get("properties", {})
+        provider_prop = props.get("provider")
+        if isinstance(provider_prop, dict) and provider_prop.get("enum") == ["aws", "gcp", "azure"]:
+            provider_prop["enum"] = ["aws", "gcp", "azure", "cloudflare"]
+            applied.append(("list_cloud_resource_inventory", "enum", "cloudflare"))
+        if isinstance(provider_prop, dict) and provider_prop.get("description") == CLOUD_INVENTORY_PRE_12303_PROVIDER_DESC:
+            provider_prop["description"] = CLOUD_INVENTORY_12303_PROVIDER_DESC
+            applied.append(("list_cloud_resource_inventory", "field", "provider"))
+        acct_prop = props.get("account_id")
+        if isinstance(acct_prop, dict) and acct_prop.get("description") == CLOUD_INVENTORY_PRE_12303_ACCOUNT_DESC:
+            acct_prop["description"] = CLOUD_INVENTORY_12303_ACCOUNT_DESC
+            applied.append(("list_cloud_resource_inventory", "field", "account_id"))
+
+    dns = by_name.get("list_dns_records")
+    if dns is not None:
+        if dns.get("description") == DNS_RECORDS_PRE_12303_DESC:
+            dns["description"] = DNS_RECORDS_12303_DESC
+            applied.append(("list_dns_records", "description", "cloudflare"))
+        props = dns.get("inputSchema", {}).get("properties", {})
+        provider_prop = props.get("provider")
+        if isinstance(provider_prop, dict) and provider_prop.get("enum") == ["aws", "gcp", "azure"]:
+            provider_prop["enum"] = ["aws", "gcp", "azure", "cloudflare"]
+            applied.append(("list_dns_records", "enum", "cloudflare"))
+        if isinstance(provider_prop, dict) and provider_prop.get("description") == DNS_RECORDS_PRE_12303_PROVIDER_DESC:
+            provider_prop["description"] = DNS_RECORDS_12303_PROVIDER_DESC
+            applied.append(("list_dns_records", "field", "provider"))
+
+    return applied
