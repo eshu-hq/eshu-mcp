@@ -16,9 +16,11 @@ import (
 
 // TestTraceRepoToInfrastructureRouteResolution pins route resolution for the
 // Wave 4 read-only tool trace_repo_to_infrastructure (eshu-hq/eshu#12222):
-// path escaping of repo_id, optional filter forwarding, verbatim forwarding of
-// wrong-typed/non-integral/false/empty/nil values, dropping undeclared keys,
-// and structured refusal when repo_id is missing or empty.
+// path escaping of repo_id, optional filter forwarding, skipping nil and
+// empty/whitespace-only optional filters (matching setVerbatimQueryArg in
+// routes_cloud_inventory.go), verbatim forwarding of present non-empty scalar
+// and wrong-typed/non-integral values, dropping undeclared keys, and
+// structured refusal when repo_id is missing or empty.
 func TestTraceRepoToInfrastructureRouteResolution(t *testing.T) {
 	t.Parallel()
 
@@ -32,6 +34,22 @@ func TestTraceRepoToInfrastructureRouteResolution(t *testing.T) {
 			name:      "repo_id only with URL path escaping",
 			args:      map[string]any{"repo_id": "org/payments-api"},
 			wantPath:  "/api/v0/repositories/org%2Fpayments-api/deployed-infrastructure",
+			wantQuery: map[string]string{},
+		},
+		{
+			name: "skips nil, empty, and whitespace-only optional filters",
+			args: map[string]any{
+				"repo_id":       "repo-1",
+				"provider":      nil,
+				"account_id":    "",
+				"region":        "   ",
+				"resource_type": nil,
+				"environment":   "",
+				"include_dns":   nil,
+				"limit":         nil,
+				"cursor":        nil,
+			},
+			wantPath:  "/api/v0/repositories/repo-1/deployed-infrastructure",
 			wantQuery: map[string]string{},
 		},
 		{
@@ -61,7 +79,7 @@ func TestTraceRepoToInfrastructureRouteResolution(t *testing.T) {
 			},
 		},
 		{
-			name: "forwards wrong-typed, non-integral, empty, nil, and non-scalar args verbatim",
+			name: "forwards wrong-typed, non-integral, and non-scalar args verbatim while skipping nil and empty strings",
 			args: map[string]any{
 				"repo_id":       "repo-1",
 				"limit":         12.5,
@@ -80,9 +98,7 @@ func TestTraceRepoToInfrastructureRouteResolution(t *testing.T) {
 				"provider":      "42",
 				"account_id":    "99",
 				"region":        "1.25",
-				"resource_type": `["aws_lb"]`,
-				"environment":   "null",
-				"cursor":        "",
+				"resource_type": "[aws_lb]",
 			},
 		},
 		{

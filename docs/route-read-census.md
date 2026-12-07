@@ -21,20 +21,27 @@ whole argument map verbatim (a pass-through).
 
 `#86` honors `additionalProperties: false` in the validator and declares it on
 the router pair, so this claim is the compatibility proof that closing those
-schemas cannot refuse a key the route needs. The non-pass-through target
-tools do not yet declare `additionalProperties: false` (they keep open-world
-tolerance ahead of the follow-up closure), while the three pass-through tools
-(`#80`) carry explicit `additionalProperties: true` and all route-read gaps
-(`#76`–`#80`) are now resolved in the table below.
+schemas cannot refuse a key the route needs. Among the 180 target tools,
+`trace_repo_to_infrastructure` (`eshu-hq/eshu#12222`) also declares
+`additionalProperties: false` (so undeclared argument keys fail edge schema
+validation before reaching core), the 3 pass-through tools (`#80`) carry
+explicit `additionalProperties: true`, and the remaining 176 target tools do
+not yet declare `additionalProperties: false` (they keep open-world tolerance
+ahead of the follow-up closure); all route-read gaps (`#76`–`#80`) are now
+resolved in the table below.
 
-## Closed schemas (this change)
+## Closed schemas
 
 | Tool | Route-read keys | Declared |
 | --- | --- | --- |
 | `find_tool` | `intent`, `anchors`, `limit` | yes |
 | `call_tool` | `name`, `arguments` | yes |
+| `trace_repo_to_infrastructure` | `repo_id`, `provider`, `account_id`, `region`, `resource_type`, `environment`, `include_dns`, `limit`, `cursor` | yes |
 
-Pinned by `TestRouterPairCoversRouteReadKeys` in `closed_world_schema_test.go`.
+Pinned by `TestRouterPairCoversRouteReadKeys` in `closed_world_schema_test.go`,
+`TestTraceRepoToInfrastructureCoversRouteReadKeys` in
+`route_read_keys_test.go`, and
+`internal/dispatch.TestTraceRepoToInfrastructureRouteForwardedKeysDeclaredInSchema`.
 
 ## Route-read audit (180/180, from eshu-hq/eshu-mcp#73 + eshu-hq/eshu#12223 + #12224 + #12225 + #12222)
 
@@ -73,8 +80,11 @@ is the intended behavior, while `search_entity_content` keeps `rank_cursor`
 declared.
 
 With `#76`, `#77`, `#78`, `#79`, and `#80` landed, every working route read is
-schema-declared and the three pass-through tools explicitly declare
-`additionalProperties: true`. The non-pass-through target tools still stay
-open-world (`additionalProperties` omitted) until the follow-up closure adds
+schema-declared and the 3 pass-through tools explicitly declare
+`additionalProperties: true`. Among the 180 target tools,
+`trace_repo_to_infrastructure` already declares `additionalProperties: false`
+(rejecting undeclared keys at edge schema validation before reaching core),
+while the remaining 176 non-pass-through target tools still stay open-world
+(`additionalProperties` omitted) until the follow-up closure adds
 `additionalProperties: false` to them, so a misspelled selector such as
 `service` for `service_name` still reaches the route refusal until then.

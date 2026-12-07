@@ -1,10 +1,7 @@
 package dispatch
 
 import (
-	"encoding/json"
-	"fmt"
 	"net/url"
-	"strconv"
 	"strings"
 
 	runtimedeclarationtools "github.com/eshu-hq/eshu-mcp/internal/dispatch/runtime/declaration"
@@ -23,44 +20,22 @@ var deployedInfrastructureFilterKeys = []string{
 	"cursor",
 }
 
+// traceRepoToInfrastructureRoute maps trace_repo_to_infrastructure to
+// GET /api/v0/repositories/{repo_id}/deployed-infrastructure. Absent, nil, and
+// empty/whitespace-only string filters are skipped via setVerbatimQueryArg
+// (matching ValidateArguments' null-is-not-set contract and
+// routes_cloud_inventory.go); present non-empty values reaching dispatch
+// directly are forwarded verbatim without silent dropping.
 func traceRepoToInfrastructureRoute(args map[string]any) *routecontract.Request {
 	repoID := str(args, "repo_id")
 	query := make(map[string]string, len(deployedInfrastructureFilterKeys))
 	for _, key := range deployedInfrastructureFilterKeys {
-		raw, present := args[key]
-		if !present {
-			continue
-		}
-		query[key] = formatDeployedInfraArgVerbatim(raw)
+		setVerbatimQueryArg(query, key, args)
 	}
 	return &routecontract.Request{
 		Method: "GET",
 		Path:   "/api/v0/repositories/" + url.PathEscape(repoID) + "/deployed-infrastructure",
 		Query:  query,
-	}
-}
-
-func formatDeployedInfraArgVerbatim(raw any) string {
-	switch v := raw.(type) {
-	case nil:
-		return "null"
-	case string:
-		return v
-	case bool:
-		return strconv.FormatBool(v)
-	case int:
-		return strconv.Itoa(v)
-	case int64:
-		return strconv.FormatInt(v, 10)
-	case float64:
-		return strconv.FormatFloat(v, 'f', -1, 64)
-	case float32:
-		return strconv.FormatFloat(float64(v), 'f', -1, 32)
-	default:
-		if encoded, err := json.Marshal(v); err == nil {
-			return string(encoded)
-		}
-		return fmt.Sprint(v)
 	}
 }
 

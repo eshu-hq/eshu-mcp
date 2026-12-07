@@ -241,3 +241,108 @@ func TestDirectCallTraceRepoToInfrastructureRejectsInvalid(t *testing.T) {
 		})
 	}
 }
+
+// TestTraceRepoToInfrastructureSkipsNilAndEmptyOptionalFilters proves both
+// direct tools/call and routed call_tool treat nil optional filter values and
+// empty/whitespace-only string filters as absent, dispatching with zero query
+// parameters (matching ValidateArguments and setVerbatimQueryArg).
+func TestTraceRepoToInfrastructureSkipsNilAndEmptyOptionalFilters(t *testing.T) {
+	t.Parallel()
+
+	const okBody = `{"data":{"items":[],"count":0,"limit":50,"truncated":false},"truth":null,"error":null}`
+
+	argCases := []struct {
+		name string
+		args map[string]any
+	}{
+		{
+			name: "nil optional filters",
+			args: map[string]any{
+				"repo_id":     "r",
+				"provider":    nil,
+				"limit":       nil,
+				"include_dns": nil,
+				"cursor":      nil,
+			},
+		},
+		{
+			name: "empty and whitespace string filters",
+			args: map[string]any{
+				"repo_id":       "r",
+				"provider":      "",
+				"account_id":    "   ",
+				"region":        "",
+				"resource_type": "",
+				"environment":   "  ",
+				"cursor":        "",
+			},
+		},
+	}
+
+	paths := []struct {
+		name   string
+		params func(args map[string]any) map[string]any
+	}{
+		{
+			name: "direct_tools_call",
+			params: func(args map[string]any) map[string]any {
+				return map[string]any{
+					"name":      "trace_repo_to_infrastructure",
+					"arguments": args,
+				}
+			},
+		},
+		{
+			name: "routed_call_tool",
+			params: func(args map[string]any) map[string]any {
+				return map[string]any{
+					"name": "call_tool",
+					"arguments": map[string]any{
+						"name":      "trace_repo_to_infrastructure",
+						"arguments": args,
+					},
+				}
+			},
+		},
+	}
+
+	for _, p := range paths {
+		for _, ac := range argCases {
+			t.Run(p.name+"/"+ac.name, func(t *testing.T) {
+				t.Parallel()
+
+				core := &stubCore{t: t, status: 200, body: okBody}
+				mcp, cleanup := testServer(core, registry.Definitions())
+				defer cleanup()
+
+				payload, err := json.Marshal(map[string]any{
+					"jsonrpc": "2.0",
+					"id":      3,
+					"method":  "tools/call",
+					"params":  p.params(ac.args),
+				})
+				if err != nil {
+					t.Fatalf("marshal request: %v", err)
+				}
+
+				_, decoded := postMessage(t, mcp.Handler(nil), string(payload), "Bearer k")
+				result := mustMap(t, decoded["result"])
+				if result["isError"] == true {
+					t.Fatalf("isError = true, want false: %v", result)
+				}
+				if core.calls != 1 {
+					t.Fatalf("core calls = %d, want 1", core.calls)
+				}
+				if core.seenMethod != "GET" {
+					t.Errorf("method = %q, want GET", core.seenMethod)
+				}
+				if core.seenEscapedPath != "/api/v0/repositories/r/deployed-infrastructure" {
+					t.Errorf("escaped path = %q, want /api/v0/repositories/r/deployed-infrastructure", core.seenEscapedPath)
+				}
+				if core.seenQuery != "" {
+					t.Errorf("query = %q, want empty (zero query params)", core.seenQuery)
+				}
+			})
+		}
+	}
+}

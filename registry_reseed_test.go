@@ -5,8 +5,78 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 )
+
+type toolsContractSnapshot struct {
+	Source struct {
+		Commit              string `json:"commit"`
+		CensusCountConstant int    `json:"census_count_constant"`
+		OwnershipMap        string `json:"ownership_map"`
+		OwnershipMapSHA256  string `json:"ownership_map_sha256"`
+	} `json:"source"`
+	Registry struct {
+		ToolCount int      `json:"tool_count"`
+		ToolOrder []string `json:"tool_order"`
+	} `json:"registry"`
+}
+
+func loadToolsContract(t *testing.T) (toolsContractSnapshot, string) {
+	t.Helper()
+
+	_, thisFile, _, ok := runtime.Caller(0)
+	if !ok {
+		t.Fatal("runtime.Caller(0) failed")
+	}
+	repoRoot := filepath.Dir(thisFile)
+	raw, err := os.ReadFile(filepath.Join(repoRoot, "contracts", "tool-registry", "v1", "tools.json"))
+	if err != nil {
+		t.Fatalf("os.ReadFile(tools.json) failed: %v", err)
+	}
+	var decoded toolsContractSnapshot
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatalf("json.Unmarshal(tools.json) failed: %v", err)
+	}
+	return decoded, repoRoot
+}
+
+// TestRegistryReseedDNSAndTerraformCatalog pins the Wave 3 reseed invariants
+// (eshu-hq/eshu#12224 and eshu-hq/eshu#12225 on top of eshu#12223 commit
+// 21101490ed): list_dns_records, list_terraform_providers, and
+// list_terraform_modules remain pinned at registration positions 176..178 and
+// their three GET routes remain in docs/source/CUTOVER_OWNERSHIP.md.
+func TestRegistryReseedDNSAndTerraformCatalog(t *testing.T) {
+	t.Parallel()
+
+	decoded, repoRoot := loadToolsContract(t)
+	if decoded.Source.Commit != "21101490edc904cc23f932a26ce32d2215a62ccd" {
+		t.Errorf("source.commit = %q, want eshu#12223 base commit 21101490ed", decoded.Source.Commit)
+	}
+	if decoded.Source.OwnershipMap != "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md" {
+		t.Errorf("source.ownership_map = %q, want go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMap)
+	}
+	if len(decoded.Registry.ToolOrder) < 179 {
+		t.Fatalf("len(tool_order) = %d, want >= 179", len(decoded.Registry.ToolOrder))
+	}
+	if wave3Tail := decoded.Registry.ToolOrder[176:179]; len(wave3Tail) != 3 || wave3Tail[0] != "list_dns_records" || wave3Tail[1] != "list_terraform_providers" || wave3Tail[2] != "list_terraform_modules" {
+		t.Errorf("tool_order[176:179] = %q, want the #12224/#12225 DNS and Terraform catalog tail", wave3Tail)
+	}
+	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "source", "CUTOVER_OWNERSHIP.md"))
+	if err != nil {
+		t.Fatalf("os.ReadFile(CUTOVER_OWNERSHIP.md) failed: %v", err)
+	}
+	ownershipText := string(ownershipRaw)
+	for _, route := range []string{
+		"/api/v0/cloud/dns-records",
+		"/api/v0/terraform/modules",
+		"/api/v0/terraform/providers",
+	} {
+		if !strings.Contains(ownershipText, route) {
+			t.Errorf("CUTOVER_OWNERSHIP.md missing Wave 3 route %q", route)
+		}
+	}
+}
 
 // TestRegistryReseedDeployedInfrastructure pins the Wave 4 reseed
 // (eshu-hq/eshu#12222 on top of Wave 3 #12224/#12225 and eshu#12223 base
@@ -19,29 +89,7 @@ import (
 func TestRegistryReseedDeployedInfrastructure(t *testing.T) {
 	t.Parallel()
 
-	_, thisFile, _, ok := runtime.Caller(0)
-	if !ok {
-		t.Fatal("runtime.Caller(0) failed")
-	}
-	raw, err := os.ReadFile(filepath.Join(filepath.Dir(thisFile), "contracts", "tool-registry", "v1", "tools.json"))
-	if err != nil {
-		t.Fatalf("os.ReadFile(tools.json) failed: %v", err)
-	}
-	var decoded struct {
-		Source struct {
-			Commit              string `json:"commit"`
-			CensusCountConstant int    `json:"census_count_constant"`
-			OwnershipMap        string `json:"ownership_map"`
-			OwnershipMapSHA256  string `json:"ownership_map_sha256"`
-		} `json:"source"`
-		Registry struct {
-			ToolCount int      `json:"tool_count"`
-			ToolOrder []string `json:"tool_order"`
-		} `json:"registry"`
-	}
-	if err := json.Unmarshal(raw, &decoded); err != nil {
-		t.Fatalf("json.Unmarshal(tools.json) failed: %v", err)
-	}
+	decoded, _ := loadToolsContract(t)
 	if decoded.Source.Commit != "21101490edc904cc23f932a26ce32d2215a62ccd" {
 		t.Errorf("source.commit = %q, want eshu#12223 base commit 21101490ed", decoded.Source.Commit)
 	}

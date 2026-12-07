@@ -202,6 +202,8 @@ func setVerbatimQueryArg(q map[string]string, key string, args map[string]any) {
 		if trimmed := strings.TrimSpace(v); trimmed != "" {
 			q[key] = trimmed
 		}
+	case bool:
+		q[key] = strconv.FormatBool(v)
 	case int:
 		q[key] = strconv.Itoa(v)
 	case int64:
