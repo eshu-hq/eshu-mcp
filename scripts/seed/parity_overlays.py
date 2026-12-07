@@ -31,10 +31,27 @@ ADVISORY_EVIDENCE_PRE_12312_DESC = (
     "are not promoted into owned vulnerability truth."
 )
 
+ADVISORY_EVIDENCE_EDGE_SENTENCE = (
+    "Provide at least one of cve_id, advisory_id, package_id, repository_id, "
+    "service_id, or workload_id; calls with none are rejected."
+)
+
+ADVISORY_EVIDENCE_PRE_12312_DESC_WITH_EDGE = (
+    ADVISORY_EVIDENCE_PRE_12312_DESC + " " + ADVISORY_EVIDENCE_EDGE_SENTENCE
+)
+
 ADVISORY_EVIDENCE_12312_SENTENCE = (
     "Defaults to detail=summary (canonical IDs, counts, source/EPSS/KEV "
     "rollups, and disagreements) and limit=10; request detail=handles for "
     "bounded projected lists or detail=full for complete source records."
+)
+
+ADVISORY_EVIDENCE_12312_DESC = (
+    ADVISORY_EVIDENCE_PRE_12312_DESC + " " + ADVISORY_EVIDENCE_12312_SENTENCE
+)
+
+ADVISORY_EVIDENCE_12312_DESC_WITH_EDGE = (
+    ADVISORY_EVIDENCE_12312_DESC + " " + ADVISORY_EVIDENCE_EDGE_SENTENCE
 )
 
 ADVISORY_EVIDENCE_DETAIL_PROPERTY = {
@@ -62,6 +79,49 @@ SEARCH_FILE_CONTENT_12314_PREFIX = (
     "rank matching repositories by match_count before drilling into specific "
     "repo_ids, or pass order=\"unordered\" for a fast bounded trigram scan "
     "when deterministic order and cursor pagination are not needed."
+)
+
+SEARCH_FILE_CONTENT_PRE_12314_TAIL = (
+    " A call with no repo_ids runs inside a work budget (2000 ms by default): "
+    "when the budget ends before the page is proven complete, the reply is still "
+    "a success with truncated=true, truth.level=partial, and a partial object "
+    "(reason, rows_scanned_in_order, rows_matched, cursor, budget_ms, elapsed_ms, "
+    "overrun_ms, progressed, hint). The rows returned are an ordered prefix of "
+    "the exact answer. To continue, pass partial.cursor as cursor and offset = "
+    "max(0, offset - rows_matched), but only while partial.progressed is true: "
+    "progressed=false means the call scanned nothing inside the budget and "
+    "resuming repeats the same request, so scope with repo_ids, raise budget_ms "
+    "for this request (100..10000), or stop, and bound any resume loop. Omitted "
+    "budget_ms uses the configured server budget; budget_ms on scoped searches "
+    "is refused. To get an exact answer, add repo_ids to scope the search; find "
+    "candidate repositories first with `list_indexed_repositories` (`name` filter). "
+    "Search rows carry match_snippet (a bounded excerpt around the first match; "
+    "it may start or end mid-token) and match_line (the 1-based line: exact or "
+    "absent, never approximate); either field is absent when its derivation does "
+    "not apply. Use get_file_lines for wider context. documents_not_searched "
+    "names how many documents no completed statement read on an unscoped reply "
+    "(0 on an exact page; -1 when the count itself was cancelled and the number "
+    "is unknown, never zero); documents_not_searched_state labels it in-band as "
+    "exact, partial, or unknown. Scoped searches and search_entity_content carry "
+    "neither field. A file is indexed only if it matched a parser-registry name, "
+    "prefix, extension, or documentation format, or is a .gitmodules or "
+    "CODEOWNERS file. Dotfiles are not hidden: .eslintrc.js and "
+    ".github/workflows/ci.yml are indexed; extensionless names with no registry "
+    "entry, such as .env, are not. A file not found may simply not be indexed, "
+    "or may be gitignored, in .eshuignore, in a default-pruned directory (for "
+    "example node_modules, vendor, dist, or build; the full set is under Default "
+    "skips in the .eshuignore reference, eshuignore.md#default-skips), have an "
+    "ignored extension, be generated, or be a symlink whose target fails "
+    "admission (it leaves the repository, sits in a skipped path, dangles or "
+    "loops, or is a different file kind)."
+)
+
+SEARCH_FILE_CONTENT_PRE_12314_DESC = (
+    SEARCH_FILE_CONTENT_PRE_12314_PREFIX + SEARCH_FILE_CONTENT_PRE_12314_TAIL
+)
+
+SEARCH_FILE_CONTENT_12314_DESC = (
+    SEARCH_FILE_CONTENT_12314_PREFIX + SEARCH_FILE_CONTENT_PRE_12314_TAIL
 )
 
 SEARCH_FILE_CONTENT_GROUP_BY_PROPERTY = {
@@ -150,15 +210,16 @@ def apply_contract_parity_12319(definitions):
 
     advisory = by_name.get("list_advisory_evidence")
     if advisory is not None:
-        if (
-            ADVISORY_EVIDENCE_12312_SENTENCE not in advisory["description"]
-            and ADVISORY_EVIDENCE_PRE_12312_DESC in advisory["description"]
-        ):
-            advisory["description"] = advisory["description"].replace(
-                ADVISORY_EVIDENCE_PRE_12312_DESC,
-                ADVISORY_EVIDENCE_PRE_12312_DESC + " " + ADVISORY_EVIDENCE_12312_SENTENCE,
-                1,
-            )
+        advisory_desc = advisory["description"]
+        if advisory_desc == ADVISORY_EVIDENCE_PRE_12312_DESC:
+            advisory["description"] = ADVISORY_EVIDENCE_12312_DESC
+            matched_advisory = True
+        elif advisory_desc == ADVISORY_EVIDENCE_PRE_12312_DESC_WITH_EDGE:
+            advisory["description"] = ADVISORY_EVIDENCE_12312_DESC_WITH_EDGE
+            matched_advisory = True
+        else:
+            matched_advisory = False
+        if matched_advisory:
             applied.append(("list_advisory_evidence", "description", "detail=summary"))
             props = advisory["inputSchema"].setdefault("properties", {})
             if "detail" not in props:
@@ -170,11 +231,8 @@ def apply_contract_parity_12319(definitions):
 
     search = by_name.get("search_file_content")
     if search is not None:
-        if search["description"].startswith(SEARCH_FILE_CONTENT_PRE_12314_PREFIX):
-            search["description"] = (
-                SEARCH_FILE_CONTENT_12314_PREFIX
-                + search["description"][len(SEARCH_FILE_CONTENT_PRE_12314_PREFIX):]
-            )
+        if search["description"] == SEARCH_FILE_CONTENT_PRE_12314_DESC:
+            search["description"] = SEARCH_FILE_CONTENT_12314_DESC
             applied.append(("search_file_content", "description", "group_by/order"))
             props = search["inputSchema"].setdefault("properties", {})
             if "group_by" not in props:

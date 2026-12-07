@@ -547,6 +547,55 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(render.apply_sweep_parity_12319(future_sweep), [])
         self.assertEqual(future_sweep, snapshot_sweep)
 
+    def test_apply_parity_12319_overlays_leave_marker_retained_future_facts_untouched(self):
+        """Future rewordings that keep the pre-#12319 opening/marker text must pass through untouched."""
+        fixture = _load_pre_12319_fixture()
+        advisory_pre_raw = fixture["registry_tools"]["list_advisory_evidence"]["description"].replace(
+            " " + render.EDGE_CONTRACT_SENTENCES["list_advisory_evidence"][0], ""
+        )
+        search_pre_opening = (
+            "Search indexed file content across repositories (substring match, "
+            "ordered by repository then path)."
+        )
+        future_defs = {
+            "registry_tools": [
+                {
+                    "name": "list_advisory_evidence",
+                    "description": advisory_pre_raw + " Future upstream sentence defaulting to detail=brief and limit=25.",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "detail": {"type": "string", "enum": ["brief"]},
+                            "limit": {"type": "integer", "default": 25},
+                        },
+                    },
+                },
+                {
+                    "name": "search_file_content",
+                    "description": search_pre_opening + " Future upstream search wording with a new tail.",
+                    "inputSchema": {"type": "object", "properties": {}},
+                },
+            ]
+        }
+        # Also test a second case where list_advisory_evidence retains the full edge-appended
+        # pre-#12319 description plus an extra future sentence.
+        future_defs_with_edge_tail = {
+            "registry_tools": [
+                {
+                    "name": "list_advisory_evidence",
+                    "description": fixture["registry_tools"]["list_advisory_evidence"]["description"] + " Extra future note.",
+                    "inputSchema": {"type": "object", "properties": {"limit": {"type": "integer", "default": 50}}},
+                },
+            ]
+        }
+        snapshot_defs = copy.deepcopy(future_defs)
+        self.assertEqual(render.apply_contract_parity_12319(future_defs), [])
+        self.assertEqual(future_defs, snapshot_defs)
+
+        snapshot_edge_tail = copy.deepcopy(future_defs_with_edge_tail)
+        self.assertEqual(render.apply_contract_parity_12319(future_defs_with_edge_tail), [])
+        self.assertEqual(future_defs_with_edge_tail, snapshot_edge_tail)
+
 
 if __name__ == "__main__":
     unittest.main()
