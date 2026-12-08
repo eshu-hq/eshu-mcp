@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2025-2026 eshu-hq
-"""Post-21101490ed contract parity overlays (eshu-hq/eshu#12319).
+"""Post-21101490ed contract parity overlays (#12319, #12303, #12308).
 
 Re-applies the upstream eshu main contract updates that landed after the
-pinned 21101490ed seed commit so re-rendering from 21101490ed seed facts
-reproduces the committed tool_definitions.json and sweep_resolutions.json
-byte-for-byte without dropping them:
+pinned 21101490ed seed commit so re-rendering from pre-overlay seed facts
+reproduces the committed tools.json, tool_definitions.json, and
+sweep_resolutions.json byte-for-byte without dropping them:
 
 - #12312 (list_advisory_evidence, eshu main 7962545e5c, PR #12331):
   declares detail (summary|handles|full), sets limit.default=10, appends
@@ -17,8 +17,12 @@ byte-for-byte without dropping them:
 - #12315 (resolve_entity, eshu main b0ace498de, PR #12334):
   updates the tool description and type field description to document
   cloud_resource and find_infra_resources.
+- #12303 (list_cloud_resource_inventory, list_dns_records, eshu-mcp#100):
+  adds "cloudflare" to the provider enum and mirrors descriptions/sweeps.
+- #12308 (list_deployment_config_inventory, eshu main 961e790315, PR #12357):
+  appends tool 181, its definition/router_catalog, and its default sweep row.
 
-Every entry is conditional on the pre-#12319 state, so re-running over
+Every entry is conditional on its pre-overlay state, so re-running over
 already-updated or future upstream seed facts is a no-op.
 """
 

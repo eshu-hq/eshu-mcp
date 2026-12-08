@@ -36,9 +36,17 @@ The former appendix tools (`search_php_configuration`,
 from `#10477`; `list_service_downstream_consumers` from `#10535`) are
 now in-census rows; the `#10477`/`#10535` pair sits at positions
 117-118 in source registration order, and `tool_order` follows the
-source census byte-for-byte. A set/order move is a contract-version
-matter — reported on `eshu-hq/eshu#10609`, not conflated with this
-reseed. The part-C reseed additionally renders the `router_catalog`
+source census byte-for-byte through index 178 (`#12224`/`#12225`). At
+the tail (`[179..180]`), `eshu` `main` at `fe7412f880ed` registers
+`list_deployment_config_inventory` at 179 before
+`trace_repo_to_infrastructure` at 180 (because `#12308` merged before
+`#12222` in core), whereas this pre-reseed appendix keeps shipped
+`v0.2.18` position 179 (`trace_repo_to_infrastructure`) stable and
+appends `list_deployment_config_inventory` at 180 until the next full
+reseed from `eshu` `main` reconciles `tool_order`. A set/order move is
+a contract-version matter — reported on `eshu-hq/eshu#10609`, not
+conflated with this reseed. The part-C reseed additionally renders the
+`router_catalog`
 section from the part-B seed facts (`TestZZEmitSeedFacts` in
 `go/internal/mcp/emit_seed_test.go`).
 
@@ -89,9 +97,15 @@ Appendix (#12308): `eshu` `main` `961e790315` (PR `#12357`, verified at
 `POST /api/v0/deployment-config/query`). It is mirrored here verbatim and
 re-applied over pre-`#12308` seed facts via `apply_contract_parity_12308` and
 `apply_sweep_parity_12308` in `scripts/seed/parity_overlays.py` as entry 181
-(appended after `trace_repo_to_infrastructure`), so the source base commit
-stays pinned at `21101490ed` while `tools.json` and `tool_definitions.json`
-serve 181 tools and `CUTOVER_OWNERSHIP.md` adds `POST /api/v0/deployment-config/query`.
+(0-based index 180, appended after `trace_repo_to_infrastructure` at 179).
+In `eshu` `main` (`fe7412f880ed`), `list_deployment_config_inventory` sits at
+179 before `trace_repo_to_infrastructure` at 180 because `#12308` merged
+before `#12222`; this appendix keeps the shipped `v0.2.18` position 179
+stable until the next full `fe7412f880ed` reseed reconciles `tool_order`
+(`apply_contract_parity_12308` passes upstream order through untouched on
+future reseeds). The source base commit stays pinned at `21101490ed` while
+`tools.json` and `tool_definitions.json` serve 181 tools and
+`CUTOVER_OWNERSHIP.md` adds `POST /api/v0/deployment-config/query`.
 Byte-for-byte re-render from independent frozen pre-`#12308` (`cf112b8`) seed
 facts is pinned in `scripts/seed/test_render.py`.
 

@@ -363,8 +363,13 @@ post-`21101490ed` overlays (`scripts/seed/parity_overlays.py`:
 ## Deployment config inventory reseed (`eshu-hq/eshu#12308`)
 
 Appendix reseed from `eshu` `main` `961e790315` (PR `#12357`, checked at
-`fe7412f880ed`), appending one read-only tool at position 180 (`180 -> 181`
-tools while preserving `trace_repo_to_infrastructure` at position 179):
+`fe7412f880ed`), appending one read-only tool at 0-based position 180
+(`180 -> 181` tools while preserving shipped `v0.2.18`
+`trace_repo_to_infrastructure` at position 179; note that `eshu` `main`
+at `fe7412f880ed` orders `[179]=list_deployment_config_inventory` and
+`[180]=trace_repo_to_infrastructure` because `#12308` merged before
+`#12222` in core, and this `[179..180]` appendix order delta will
+reconcile automatically on the next full `fe7412f880ed` reseed):
 
 - **`list_deployment_config_inventory`** ->
   `POST /api/v0/deployment-config/query` (metadata-only structural inventory
@@ -401,7 +406,8 @@ Reseed details:
   sweep row (`limit: 5`).
 - `internal/dispatch/deploy/config/routes.go` (wired into
   `internal/dispatch/routes_repositories.go` via `deployConfigRoute`) mirrors
-  `go/internal/mcp/deploy/config/routes.go` byte-for-byte, copying the
+  `go/internal/mcp/deploy/config/routes.go` byte-for-byte (modulo package name
+  and import path), copying the
   argument map untouched to `POST /api/v0/deployment-config/query` so core's
   strict JSON decoder (`DisallowUnknownFields`) validates filters, while edge
   validation (`internal/router/validate.go`, enforced on both direct
