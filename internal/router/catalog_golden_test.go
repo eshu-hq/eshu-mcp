@@ -286,3 +286,49 @@ func TestFindToolDiscoversDeploymentConfigInventory(t *testing.T) {
 		})
 	}
 }
+
+// TestFindToolDiscoversToxicCombinationsAndHostBlastRadius proves the seeded
+// router_catalog ranks list_toxic_exposure_combinations and
+// investigate_host_blast_radius into the top results for their intents.
+func TestFindToolDiscoversToxicCombinationsAndHostBlastRadius(t *testing.T) {
+	t.Parallel()
+
+	tools := registry.Definitions()
+	r := rank.New(tools, registry.RouterCatalog())
+	allow := func(string) bool { return true }
+
+	cases := []struct {
+		intent   string
+		wantTool string
+	}{
+		{intent: "toxic exposure combinations", wantTool: "list_toxic_exposure_combinations"},
+		{intent: "ec2 internet exposed imds wildcard findings", wantTool: "list_toxic_exposure_combinations"},
+		{intent: "host security risk findings", wantTool: "list_toxic_exposure_combinations"},
+		{intent: "toxic combination attack paths", wantTool: "list_toxic_exposure_combinations"},
+		{intent: "host blast radius dossier", wantTool: "investigate_host_blast_radius"},
+		{intent: "ec2 host security triage", wantTool: "investigate_host_blast_radius"},
+		{intent: "iam escalation and lateral reachability for instance", wantTool: "investigate_host_blast_radius"},
+		{intent: "forensic log locations for ec2 host", wantTool: "investigate_host_blast_radius"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.intent, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := r.Rank(context.Background(), router.Query{Intent: tc.intent, Limit: 5}, tools, allow)
+			if err != nil {
+				t.Fatalf("Rank(%q) error = %v", tc.intent, err)
+			}
+			for _, cand := range got {
+				if cand.Name == tc.wantTool {
+					return
+				}
+			}
+			names := make([]string, 0, len(got))
+			for _, cand := range got {
+				names = append(names, cand.Name)
+			}
+			t.Errorf("Rank(%q) top-5 = %v, want %q included", tc.intent, names, tc.wantTool)
+		})
+	}
+}

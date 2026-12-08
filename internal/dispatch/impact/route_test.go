@@ -106,3 +106,64 @@ func wireEqual(got, want map[string]any) bool {
 	}
 	return reflect.DeepEqual(gotNorm, wantNorm)
 }
+
+func TestRouteOwnsInvestigateHostBlastRadius(t *testing.T) {
+	t.Parallel()
+
+	req, handled := Route("investigate_host_blast_radius", routecontract.Arguments{
+		"uid":          "host-uid-1",
+		"arn":          "arn:aws:ec2:us-east-1:111:instance/i-1",
+		"instance_id":  "i-1",
+		"hostname":     "edge-1",
+		"limit":        float64(7),
+		"unused_decoy": "ignored",
+	})
+	if !handled {
+		t.Fatal("Route(investigate_host_blast_radius) handled = false, want true")
+	}
+	want := routecontract.Request{
+		Method: "POST",
+		Path:   "/api/v0/impact/host-blast-radius",
+		Body: map[string]any{
+			"uid":         "host-uid-1",
+			"arn":         "arn:aws:ec2:us-east-1:111:instance/i-1",
+			"instance_id": "i-1",
+			"hostname":    "edge-1",
+			"limit":       7,
+		},
+	}
+	if !reflect.DeepEqual(req, want) {
+		t.Fatalf("Route(investigate_host_blast_radius) = %#v, want %#v", req, want)
+	}
+
+	emptyReq, handled := Route("investigate_host_blast_radius", nil)
+	if !handled {
+		t.Fatal("Route(investigate_host_blast_radius, nil) handled = false")
+	}
+	if !reflect.DeepEqual(emptyReq.Body, map[string]any{}) {
+		t.Fatalf("Route(investigate_host_blast_radius, nil).Body = %#v, want empty map", emptyReq.Body)
+	}
+
+	for _, tc := range []struct {
+		name      string
+		limit     any
+		wantLimit any
+	}{
+		{name: "int", limit: int(5), wantLimit: int(5)},
+		{name: "int64", limit: int64(8), wantLimit: int(8)},
+		{name: "fractional float64", limit: float64(12.5), wantLimit: float64(12.5)},
+		{name: "string", limit: "bad", wantLimit: "bad"},
+	} {
+		r, ok := Route("investigate_host_blast_radius", routecontract.Arguments{"instance_id": "i-1", "limit": tc.limit})
+		if !ok {
+			t.Fatalf("%s: Route handled = false", tc.name)
+		}
+		body, ok := r.Body.(map[string]any)
+		if !ok {
+			t.Fatalf("%s: Body = %T, want map[string]any", tc.name, r.Body)
+		}
+		if !reflect.DeepEqual(body["limit"], tc.wantLimit) {
+			t.Errorf("%s: body[limit] = %#v (%T), want %#v (%T)", tc.name, body["limit"], body["limit"], tc.wantLimit, tc.wantLimit)
+		}
+	}
+}

@@ -236,6 +236,9 @@ func selectRoute(toolName string, args map[string]any) (*routecontract.Request, 
 		}}, nil
 
 	default:
+		if r, ok := securityRoute(toolName, args); ok {
+			return r, nil
+		}
 		// Impact-analysis request selection lives in internal/mcp/impact and
 		// reaches dispatch through the impactRoute adapter in
 		// dispatch_impact.go, consulted here in the default case — the same

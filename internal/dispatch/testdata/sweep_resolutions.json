@@ -1907,6 +1907,21 @@
       "path": "/api/v0/code/security/secrets/investigate"
     }
   ],
+  "investigate_host_blast_radius": [
+    {
+      "arguments": {
+        "instance_id": "$RESOURCE",
+        "limit": 5
+      },
+      "body": {
+        "instance_id": "$RESOURCE",
+        "limit": 5
+      },
+      "label": "default",
+      "method": "POST",
+      "path": "/api/v0/impact/host-blast-radius"
+    }
+  ],
   "investigate_import_dependencies": [
     {
       "arguments": {
@@ -2934,6 +2949,20 @@
       "query": {
         "limit": "5",
         "provider_source": "hashicorp/aws"
+      }
+    }
+  ],
+  "list_toxic_exposure_combinations": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/security/toxic-combinations",
+      "query": {
+        "limit": "5"
       }
     }
   ],

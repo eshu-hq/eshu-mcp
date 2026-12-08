@@ -74,6 +74,7 @@ func TestDeliberateSelectorContractText(t *testing.T) {
 		"explain_iac_management_status":     "scope_id or account_id plus arn or resource_id",
 		"list_aws_runtime_drift_findings":   "scope_id or account_id",
 		"find_unmanaged_resource_owners":    "scope_id or account_id",
+		"investigate_host_blast_radius":     "Provide at least one selector (uid, arn, instance_id, or hostname)",
 	}
 	defs := map[string]ToolDefinition{}
 	for _, tool := range Definitions() {
