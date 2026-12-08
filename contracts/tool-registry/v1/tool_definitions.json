@@ -313,6 +313,7 @@
     "list_secrets_iam_privilege_posture_observations": {},
     "list_secrets_iam_secret_access_paths": {},
     "list_security_alert_reconciliations": {},
+    "list_security_findings": {},
     "list_semantic_code_hints": {},
     "list_semantic_documentation_observations": {},
     "list_service_api_endpoints": {
@@ -8369,7 +8370,7 @@
       "name": "list_toxic_exposure_combinations"
     },
     {
-      "description": "Investigate a bounded six-domain security blast radius for an EC2 host via POST /api/v0/impact/host-blast-radius. Provide at least one selector (uid, arn, instance_id, or hostname). Covers ingress_edge, host_posture_and_cves (IMDS, SSM, EOL, CVEs, toxic findings), iam_blast_radius, vpc_lateral_reachability, code_and_iac_ownership (authoritative separated from heuristic_tag_candidates), and forensic_log_locations.",
+      "description": "Investigate a bounded seven-domain security blast radius for an EC2 host via POST /api/v0/impact/host-blast-radius. Provide at least one selector (uid, arn, instance_id, or hostname). Covers ingress_edge, host_posture_and_cves (IMDS, SSM, EOL, CVEs, toxic findings), iam_blast_radius, vpc_lateral_reachability, code_and_iac_ownership (authoritative separated from heuristic_tag_candidates), forensic_log_locations, and active_security_findings.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -8401,6 +8402,71 @@
         "type": "object"
       },
       "name": "investigate_host_blast_radius"
+    },
+    {
+      "description": "List materialized cloud security findings coalesced across GuardDuty, Security Hub, Inspector2, and AWS Config via GET /api/v0/security/findings. Supports optional filters account_id, region, source_service, category (threat|posture|vulnerability|health), severity (CRITICAL|HIGH|MEDIUM|LOW|INFORMATIONAL), status (ACTIVE|ARCHIVED|ALL, default ACTIVE), resource (linked CloudResource ARN, resource ID, or UID), limit (1..200, default 50), and offset pagination. Returns deterministic findings sorted by severity rank, recency, and UID with linked affected_resources and truth.omissions for absent or truncated results.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "description": "Optional AWS account ID filter.",
+            "type": "string"
+          },
+          "category": {
+            "description": "Optional finding category filter (threat, posture, vulnerability, health).",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum findings returned per page (1..200, default 50).",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based pagination offset.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "region": {
+            "description": "Optional AWS region filter (e.g. us-east-1).",
+            "type": "string"
+          },
+          "resource": {
+            "description": "Optional affected resource filter matching linked CloudResource ARN, resource ID, or UID.",
+            "type": "string"
+          },
+          "severity": {
+            "description": "Optional uppercase severity filter.",
+            "enum": [
+              "CRITICAL",
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              "INFORMATIONAL"
+            ],
+            "type": "string"
+          },
+          "source_service": {
+            "description": "Optional source service filter (e.g. guardduty, securityhub, inspector2, config), matched against primary and coalesced sources.",
+            "type": "string"
+          },
+          "status": {
+            "default": "ACTIVE",
+            "description": "Optional finding record state filter (defaults to ACTIVE).",
+            "enum": [
+              "ACTIVE",
+              "ARCHIVED",
+              "ALL"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "list_security_findings"
     }
   ],
   "router_catalog": {
@@ -9993,6 +10059,16 @@
         "alert state for cve"
       ]
     },
+    "list_security_findings": {
+      "canonical": true,
+      "cost": "moderate",
+      "intents": [
+        "list cloud security findings",
+        "guardduty securityhub inspector2 config findings",
+        "active cloud security threats and vulnerabilities",
+        "security findings affecting aws resource or account"
+      ]
+    },
     "list_semantic_code_hints": {
       "canonical": false,
       "cost": "moderate",
@@ -10383,7 +10459,7 @@
     },
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
     "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
-    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306 overlays; tools/list serves registry_tools in order.",
+    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405 overlays; tools/list serves registry_tools in order.",
     "repo": "github.com/eshu-hq/eshu",
     "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go"
   }

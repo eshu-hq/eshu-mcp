@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2025-2026 eshu-hq
-"""Post-21101490ed contract parity overlays (#12319, #12303, #12308, #12306).
+"""Post-21101490ed contract parity overlays (#12319, #12303, #12308, #12306, #12405).
 
 Re-applies the upstream eshu main contract updates that landed after the
 pinned 21101490ed seed commit so re-rendering from pre-overlay seed facts
@@ -24,6 +24,10 @@ sweep_resolutions.json byte-for-byte without dropping them:
 - #12306 (list_toxic_exposure_combinations, investigate_host_blast_radius,
   eshu main b6c9244e4a, PR #12396): appends tools 182-183, their
   definitions/router_catalog entries, and their default sweep rows.
+- #12405 (list_security_findings and seven-domain investigate_host_blast_radius,
+  eshu-hq/eshu#12406 at 9759df51a618): appends tool 184 (list_security_findings),
+  its definition/router_catalog entry and default sweep row, and updates
+  investigate_host_blast_radius description to include active_security_findings.
 
 Every entry is conditional on its pre-overlay state, so re-running over
 already-updated or future upstream seed facts is a no-op.
@@ -771,3 +775,152 @@ def apply_sweep_parity_12306(resolutions):
         resolutions[name] = [copy.deepcopy(entry["sweep"])]
         applied.append((name, "sweep", entry["sweep"]["label"]))
     return applied
+
+
+SECURITY_FINDINGS_TOOL_NAME = "list_security_findings"
+
+HOST_BLAST_RADIUS_PRE_12405_DESC = (
+    "Investigate a bounded six-domain security blast radius for an EC2 host via "
+    "POST /api/v0/impact/host-blast-radius. Provide at least one selector (uid, arn, "
+    "instance_id, or hostname). Covers ingress_edge, host_posture_and_cves (IMDS, SSM, "
+    "EOL, CVEs, toxic findings), iam_blast_radius, vpc_lateral_reachability, "
+    "code_and_iac_ownership (authoritative separated from heuristic_tag_candidates), and "
+    "forensic_log_locations."
+)
+
+HOST_BLAST_RADIUS_12405_DESC = (
+    "Investigate a bounded seven-domain security blast radius for an EC2 host via "
+    "POST /api/v0/impact/host-blast-radius. Provide at least one selector (uid, arn, "
+    "instance_id, or hostname). Covers ingress_edge, host_posture_and_cves (IMDS, SSM, "
+    "EOL, CVEs, toxic findings), iam_blast_radius, vpc_lateral_reachability, "
+    "code_and_iac_ownership (authoritative separated from heuristic_tag_candidates), "
+    "forensic_log_locations, and active_security_findings."
+)
+
+SECURITY_FINDINGS_DEFINITION = {
+    "description": (
+        "List materialized cloud security findings coalesced across GuardDuty, Security Hub, "
+        "Inspector2, and AWS Config via GET /api/v0/security/findings. Supports optional "
+        "filters account_id, region, source_service, category "
+        "(threat|posture|vulnerability|health), severity "
+        "(CRITICAL|HIGH|MEDIUM|LOW|INFORMATIONAL), status (ACTIVE|ARCHIVED|ALL, default "
+        "ACTIVE), resource (linked CloudResource ARN, resource ID, or UID), limit (1..200, "
+        "default 50), and offset pagination. Returns deterministic findings sorted by "
+        "severity rank, recency, and UID with linked affected_resources and truth.omissions "
+        "for absent or truncated results."
+    ),
+    "inputSchema": {
+        "additionalProperties": False,
+        "properties": {
+            "account_id": {
+                "description": "Optional AWS account ID filter.",
+                "type": "string",
+            },
+            "category": {
+                "description": "Optional finding category filter (threat, posture, vulnerability, health).",
+                "type": "string",
+            },
+            "limit": {
+                "default": 50,
+                "description": "Maximum findings returned per page (1..200, default 50).",
+                "maximum": 200,
+                "minimum": 1,
+                "type": "integer",
+            },
+            "offset": {
+                "default": 0,
+                "description": "Zero-based pagination offset.",
+                "minimum": 0,
+                "type": "integer",
+            },
+            "region": {
+                "description": "Optional AWS region filter (e.g. us-east-1).",
+                "type": "string",
+            },
+            "resource": {
+                "description": "Optional affected resource filter matching linked CloudResource ARN, resource ID, or UID.",
+                "type": "string",
+            },
+            "severity": {
+                "description": "Optional uppercase severity filter.",
+                "enum": ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFORMATIONAL"],
+                "type": "string",
+            },
+            "source_service": {
+                "description": "Optional source service filter (e.g. guardduty, securityhub, inspector2, config), matched against primary and coalesced sources.",
+                "type": "string",
+            },
+            "status": {
+                "default": "ACTIVE",
+                "description": "Optional finding record state filter (defaults to ACTIVE).",
+                "enum": ["ACTIVE", "ARCHIVED", "ALL"],
+                "type": "string",
+            },
+        },
+        "required": [],
+        "type": "object",
+    },
+    "name": SECURITY_FINDINGS_TOOL_NAME,
+}
+
+SECURITY_FINDINGS_EXAMPLE = {}
+
+SECURITY_FINDINGS_ROUTER_CATALOG = {
+    "canonical": True,
+    "cost": "moderate",
+    "intents": [
+        "list cloud security findings",
+        "guardduty securityhub inspector2 config findings",
+        "active cloud security threats and vulnerabilities",
+        "security findings affecting aws resource or account",
+    ],
+}
+
+SWEEP_PARITY_12405_ROW = {
+    "arguments": {"limit": 5},
+    "body": None,
+    "label": "default",
+    "method": "GET",
+    "path": "/api/v0/security/findings",
+    "query": {"limit": "5"},
+}
+
+
+def apply_contract_parity_12405(definitions):
+    """Apply #12405 list_security_findings append and seven-domain host blast-radius wording."""
+    applied = []
+    registry_tools = definitions.get("registry_tools", [])
+    by_name = {
+        tool["name"]: tool
+        for tool in registry_tools
+        if isinstance(tool, dict) and isinstance(tool.get("name"), str)
+    }
+
+    host = by_name.get(HOST_BLAST_RADIUS_TOOL_NAME)
+    if host is not None and host.get("description") == HOST_BLAST_RADIUS_PRE_12405_DESC:
+        host["description"] = HOST_BLAST_RADIUS_12405_DESC
+        applied.append((HOST_BLAST_RADIUS_TOOL_NAME, "description", "active_security_findings"))
+
+    if SECURITY_FINDINGS_TOOL_NAME not in by_name:
+        registry_tools.append(copy.deepcopy(SECURITY_FINDINGS_DEFINITION))
+        applied.append((SECURITY_FINDINGS_TOOL_NAME, "registry_tool", "appended"))
+        examples = definitions.setdefault("examples", {})
+        if SECURITY_FINDINGS_TOOL_NAME not in examples:
+            examples[SECURITY_FINDINGS_TOOL_NAME] = copy.deepcopy(SECURITY_FINDINGS_EXAMPLE)
+            applied.append((SECURITY_FINDINGS_TOOL_NAME, "example", "added"))
+        router_catalog = definitions.setdefault("router_catalog", {})
+        if SECURITY_FINDINGS_TOOL_NAME not in router_catalog:
+            router_catalog[SECURITY_FINDINGS_TOOL_NAME] = copy.deepcopy(
+                SECURITY_FINDINGS_ROUTER_CATALOG
+            )
+            applied.append((SECURITY_FINDINGS_TOOL_NAME, "router_catalog", "added"))
+    return applied
+
+
+def apply_sweep_parity_12405(resolutions):
+    """Add the #12405 list_security_findings sweep row when absent."""
+    rows = resolutions.get(SECURITY_FINDINGS_TOOL_NAME)
+    if isinstance(rows, list) and rows:
+        return []
+    resolutions[SECURITY_FINDINGS_TOOL_NAME] = [copy.deepcopy(SWEEP_PARITY_12405_ROW)]
+    return [(SECURITY_FINDINGS_TOOL_NAME, "sweep", SWEEP_PARITY_12405_ROW["label"])]

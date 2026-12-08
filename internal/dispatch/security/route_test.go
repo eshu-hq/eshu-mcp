@@ -50,6 +50,61 @@ func TestRouteOwnsListToxicExposureCombinations(t *testing.T) {
 	}
 }
 
+func TestRouteOwnsListSecurityFindings(t *testing.T) {
+	t.Parallel()
+
+	args := routecontract.Arguments{
+		"account_id":      "111122223333",
+		"region":          "us-east-1",
+		"source_service":  "guardduty",
+		"category":        "threat",
+		"severity":        "CRITICAL",
+		"status":          "ACTIVE",
+		"resource":        "arn:aws:ec2:us-east-1:111122223333:instance/i-0123",
+		"limit":           float64(50),
+		"offset":          float64(10),
+		"scope_ids":       "must-not-forward",
+		"source_services": "must-not-forward",
+	}
+	req, handled := Route(FindingsToolName, args)
+	if !handled {
+		t.Fatal("Route(list_security_findings) handled = false, want true")
+	}
+	if req.Method != "GET" || req.Path != "/api/v0/security/findings" {
+		t.Fatalf("req = %s %s, want GET /api/v0/security/findings", req.Method, req.Path)
+	}
+	wantQuery := map[string]string{
+		"account_id":     "111122223333",
+		"region":         "us-east-1",
+		"source_service": "guardduty",
+		"category":       "threat",
+		"severity":       "CRITICAL",
+		"status":         "ACTIVE",
+		"resource":       "arn:aws:ec2:us-east-1:111122223333:instance/i-0123",
+		"limit":          "50",
+		"offset":         "10",
+	}
+	if !reflect.DeepEqual(req.Query, wantQuery) {
+		t.Fatalf("Query = %#v, want %#v", req.Query, wantQuery)
+	}
+
+	nilReq, handled := Route(FindingsToolName, routecontract.Arguments{
+		"account_id": nil,
+		"severity":   "HIGH",
+		"limit":      "not-an-int",
+	})
+	if !handled {
+		t.Fatal("Route(list_security_findings) handled = false")
+	}
+	wantNilQuery := map[string]string{
+		"severity": "HIGH",
+		"limit":    "not-an-int",
+	}
+	if !reflect.DeepEqual(nilReq.Query, wantNilQuery) {
+		t.Fatalf("nil-filtered Query = %#v, want %#v", nilReq.Query, wantNilQuery)
+	}
+}
+
 func TestRouteForwardsBadValuesVerbatimAndSkipsNil(t *testing.T) {
 	t.Parallel()
 
@@ -167,8 +222,8 @@ func TestRouteMatchesSeed(t *testing.T) {
 			}
 		}
 	}
-	if claimed == 0 {
-		t.Errorf("family claims no sweep case; the family moved or the table changed")
+	if claimed < 2 {
+		t.Errorf("family claims %d sweep cases, want at least 2 (toxic combinations and security findings)", claimed)
 	}
 }
 

@@ -2771,6 +2771,20 @@
       }
     }
   ],
+  "list_security_findings": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/security/findings",
+      "query": {
+        "limit": "5"
+      }
+    }
+  ],
   "list_semantic_code_hints": [
     {
       "arguments": {

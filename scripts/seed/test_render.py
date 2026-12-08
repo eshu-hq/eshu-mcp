@@ -29,6 +29,9 @@ PRE_12308_FIXTURE_PATH = (
 PRE_12306_FIXTURE_PATH = (
     Path(__file__).resolve().parent / "testdata" / "pre_12306_affected_tools.json"
 )
+PRE_12405_FIXTURE_PATH = (
+    Path(__file__).resolve().parent / "testdata" / "pre_12405_affected_tools.json"
+)
 AFFECTED_12319_TOOLS = (
     "list_advisory_evidence",
     "search_file_content",
@@ -42,9 +45,10 @@ AFFECTED_12306_TOOLS = (
     "list_toxic_exposure_combinations",
     "investigate_host_blast_radius",
 )
+AFFECTED_12405_NEW_TOOLS = ("list_security_findings",)
 EXPECTED_SOURCE_NOTE = (
     "Served definitions are 21101490ed seed facts plus documented post-pin "
-    "#12312/#12314/#12315/#12303/#12308/#12306 overlays; tools/list serves registry_tools in order."
+    "#12312/#12314/#12315/#12303/#12308/#12306/#12405 overlays; tools/list serves registry_tools in order."
 )
 
 
@@ -62,6 +66,10 @@ def _load_pre_12308_fixture():
 
 def _load_pre_12306_fixture():
     return json.loads(PRE_12306_FIXTURE_PATH.read_text(encoding="utf-8"))
+
+
+def _load_pre_12405_fixture():
+    return json.loads(PRE_12405_FIXTURE_PATH.read_text(encoding="utf-8"))
 
 
 def _canonical_json_sha256(value):
@@ -332,9 +340,9 @@ class RenderTest(unittest.TestCase):
                 rendered_tools["source"]["ownership_map"],
                 "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md",
             )
-            self.assertEqual(rendered_tools["registry"]["tool_count"], 183)
+            self.assertEqual(rendered_tools["registry"]["tool_count"], 184)
             self.assertEqual(
-                rendered_tools["registry"]["tool_order"][-7:],
+                rendered_tools["registry"]["tool_order"][-8:],
                 [
                     "list_dns_records",
                     "list_terraform_providers",
@@ -343,6 +351,7 @@ class RenderTest(unittest.TestCase):
                     "list_deployment_config_inventory",
                     "list_toxic_exposure_combinations",
                     "investigate_host_blast_radius",
+                    "list_security_findings",
                 ],
             )
             rendered_defs = json.loads(run1["contracts/tool-registry/v1/tool_definitions.json"])
@@ -770,7 +779,11 @@ class RenderTest(unittest.TestCase):
 
         pre_180_defs = copy.deepcopy(defs_doc)
         pre_180_defs["source"].pop("note", None)
-        excluded_post_180 = {"list_deployment_config_inventory", *AFFECTED_12306_TOOLS}
+        excluded_post_180 = {
+            "list_deployment_config_inventory",
+            *AFFECTED_12306_TOOLS,
+            *AFFECTED_12405_NEW_TOOLS,
+        }
         pre_180_defs["registry_tools"] = [
             t for t in pre_180_defs["registry_tools"] if t["name"] not in excluded_post_180
         ]
@@ -930,10 +943,11 @@ class RenderTest(unittest.TestCase):
 
         pre_181_defs = copy.deepcopy(defs_doc)
         pre_181_defs["source"].pop("note", None)
+        excluded_post_181 = {*AFFECTED_12306_TOOLS, *AFFECTED_12405_NEW_TOOLS}
         pre_181_defs["registry_tools"] = [
-            t for t in pre_181_defs["registry_tools"] if t["name"] not in AFFECTED_12306_TOOLS
+            t for t in pre_181_defs["registry_tools"] if t["name"] not in excluded_post_181
         ]
-        for name in AFFECTED_12306_TOOLS:
+        for name in excluded_post_181:
             pre_181_defs["examples"].pop(name, None)
             pre_181_defs["router_catalog"].pop(name, None)
         self.assertEqual(
@@ -942,7 +956,7 @@ class RenderTest(unittest.TestCase):
         )
 
         pre_181_sweep = copy.deepcopy(sweep_doc)
-        for name in AFFECTED_12306_TOOLS:
+        for name in excluded_post_181:
             pre_181_sweep.pop(name, None)
         self.assertEqual(
             _canonical_json_sha256(pre_181_sweep),
@@ -1060,6 +1074,174 @@ class RenderTest(unittest.TestCase):
         }
         snapshot_sweep = copy.deepcopy(future_sweep)
         self.assertEqual(render.apply_sweep_parity_12306(future_sweep), [])
+        self.assertEqual(future_sweep, snapshot_sweep)
+
+    def test_render_cli_reproduces_12405_parity_from_pre_12405_seed_facts(self):
+        """render.py reproduces committed tools.json, tool_definitions.json, and sweep_resolutions.json from independent pre-#12405 (b211ec8) facts."""
+        tools_src = REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tools.json"
+        defs_src = REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tool_definitions.json"
+        sweep_src = REPO_ROOT / "internal" / "dispatch" / "testdata" / "sweep_resolutions.json"
+        tools_doc = json.loads(tools_src.read_text(encoding="utf-8"))
+        defs_doc = json.loads(defs_src.read_text(encoding="utf-8"))
+        sweep_doc = json.loads(sweep_src.read_text(encoding="utf-8"))
+        fixture_12405 = _load_pre_12405_fixture()
+        fixture_12303 = _load_pre_12303_fixture()
+        fixture_12319 = _load_pre_12319_fixture()
+
+        self.assertEqual(fixture_12405["source_commit"], "b211ec8")
+        self.assertEqual(fixture_12405["tools_json"]["registry"]["tool_count"], 183)
+        self.assertEqual(
+            fixture_12405["tools_json"]["registry"]["tool_order"][-1],
+            "investigate_host_blast_radius",
+        )
+
+        untouched_183_defs = copy.deepcopy(defs_doc)
+        untouched_183_defs["source"].pop("note", None)
+        untouched_183_defs["registry_tools"] = [
+            {"name": t["name"]} if t["name"] == "investigate_host_blast_radius" else t
+            for t in untouched_183_defs["registry_tools"]
+            if t["name"] not in AFFECTED_12405_NEW_TOOLS
+        ]
+        for name in AFFECTED_12405_NEW_TOOLS:
+            untouched_183_defs["examples"].pop(name, None)
+            untouched_183_defs["router_catalog"].pop(name, None)
+        self.assertEqual(
+            _canonical_json_sha256(untouched_183_defs),
+            fixture_12405["untouched_183_definitions_sha256"],
+        )
+
+        pre_183_sweep = copy.deepcopy(sweep_doc)
+        for name in AFFECTED_12405_NEW_TOOLS:
+            pre_183_sweep.pop(name, None)
+        self.assertEqual(
+            _canonical_json_sha256(pre_183_sweep),
+            fixture_12405["untouched_183_sweep_sha256"],
+        )
+
+        pre_183_defs = copy.deepcopy(defs_doc)
+        pre_183_defs["source"].pop("note", None)
+        pre_host = fixture_12405["registry_tools"]["investigate_host_blast_radius"]
+        pre_183_defs["registry_tools"] = [
+            copy.deepcopy(pre_host) if t["name"] == "investigate_host_blast_radius" else t
+            for t in pre_183_defs["registry_tools"]
+            if t["name"] not in AFFECTED_12405_NEW_TOOLS
+        ]
+        for name in AFFECTED_12405_NEW_TOOLS:
+            pre_183_defs["examples"].pop(name, None)
+            pre_183_defs["router_catalog"].pop(name, None)
+
+        facts = _build_pre_12319_seed_facts(pre_183_defs, pre_183_sweep, fixture_12319)
+        pre_12303_tools = fixture_12303["registry_tools"]
+        for entry in facts["registry"]:
+            name = entry["name"]
+            if name in pre_12303_tools:
+                src = pre_12303_tools[name]
+                entry["description"] = src["description"]
+                entry["input_schema"] = copy.deepcopy(src["inputSchema"])
+        for name, pre_rows in fixture_12303["sweep_resolutions"].items():
+            facts["resolutions"][name] = copy.deepcopy(pre_rows)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            contract_dir = tmp_path / "contracts" / "tool-registry" / "v1"
+            dispatch_dir = tmp_path / "internal" / "dispatch" / "testdata"
+            contract_dir.mkdir(parents=True)
+            dispatch_dir.mkdir(parents=True)
+            (contract_dir / "tools.json").write_text(
+                json.dumps(fixture_12405["tools_json"], indent=2) + "\n",
+                encoding="utf-8",
+            )
+
+            facts_path = tmp_path / "pre-12405-seed-facts.json"
+            facts_path.write_text(json.dumps(facts), encoding="utf-8")
+
+            cmd = [
+                sys.executable,
+                "-B",
+                str(Path(__file__).resolve().parent / "render.py"),
+                "--facts",
+                str(facts_path),
+                "--commit",
+                tools_doc["source"]["commit"],
+                "--ownership-sha256",
+                tools_doc["source"]["ownership_map_sha256"],
+                "--root",
+                str(tmp_path),
+            ]
+            subprocess.run(cmd, check=True, capture_output=True, text=True)
+
+            rendered_tools = (contract_dir / "tools.json").read_bytes()
+            rendered_defs = (contract_dir / "tool_definitions.json").read_bytes()
+            rendered_sweep = (dispatch_dir / "sweep_resolutions.json").read_bytes()
+            self.assertEqual(rendered_tools, tools_src.read_bytes(), "tools.json drifted from committed copy")
+            self.assertEqual(rendered_defs, defs_src.read_bytes(), "tool_definitions.json drifted from committed copy")
+            self.assertEqual(rendered_sweep, sweep_src.read_bytes(), "sweep_resolutions.json drifted from committed copy")
+
+            subprocess.run(cmd, check=True, capture_output=True, text=True)
+            self.assertEqual((contract_dir / "tools.json").read_bytes(), rendered_tools)
+            self.assertEqual((contract_dir / "tool_definitions.json").read_bytes(), rendered_defs)
+            self.assertEqual((dispatch_dir / "sweep_resolutions.json").read_bytes(), rendered_sweep)
+
+    def test_apply_parity_12405_overlays_are_idempotent_and_passthrough_future(self):
+        """apply_contract_parity_12405 and apply_sweep_parity_12405 upgrade once and leave existing/future entries untouched."""
+        fixture = _load_pre_12405_fixture()
+        defs = {
+            "registry_tools": [
+                copy.deepcopy(fixture["registry_tools"]["investigate_host_blast_radius"])
+            ],
+            "examples": {"investigate_host_blast_radius": {}},
+            "router_catalog": {
+                "investigate_host_blast_radius": {
+                    "canonical": False,
+                    "cost": "high",
+                    "intents": ["host blast radius dossier"],
+                }
+            },
+        }
+        applied = render.apply_contract_parity_12405(defs)
+        self.assertEqual(len(applied), 4)
+        self.assertEqual(len(defs["registry_tools"]), 2)
+        self.assertIn("seven-domain", defs["registry_tools"][0]["description"])
+        self.assertIn("active_security_findings", defs["registry_tools"][0]["description"])
+        self.assertEqual(defs["registry_tools"][-1]["name"], "list_security_findings")
+        self.assertIs(defs["registry_tools"][-1]["inputSchema"]["additionalProperties"], False)
+        for prop_schema in defs["registry_tools"][-1]["inputSchema"]["properties"].values():
+            self.assertNotIn("maxLength", prop_schema)
+        self.assertEqual(render.apply_contract_parity_12405(defs), [])
+
+        sweep = {}
+        sweep_applied = render.apply_sweep_parity_12405(sweep)
+        self.assertEqual(len(sweep_applied), 1)
+        self.assertEqual(sweep["list_security_findings"][0]["path"], "/api/v0/security/findings")
+        self.assertEqual(render.apply_sweep_parity_12405(sweep), [])
+
+        future_defs = {
+            "registry_tools": [
+                {
+                    "name": "investigate_host_blast_radius",
+                    "description": "Future upstream eight-domain host blast radius wording.",
+                    "inputSchema": {"type": "object", "additionalProperties": False, "properties": {}},
+                },
+                {
+                    "name": "list_security_findings",
+                    "description": "Future upstream security findings wording.",
+                    "inputSchema": {"type": "object", "additionalProperties": False, "properties": {"future_filter": {"type": "string"}}},
+                },
+            ],
+            "examples": {"list_security_findings": {"future_filter": "x"}},
+            "router_catalog": {"list_security_findings": {"canonical": True, "cost": "low", "intents": ["future"]}},
+        }
+        snapshot_defs = copy.deepcopy(future_defs)
+        self.assertEqual(render.apply_contract_parity_12405(future_defs), [])
+        self.assertEqual(future_defs, snapshot_defs)
+
+        future_sweep = {
+            "list_security_findings": [
+                {"label": "default", "method": "GET", "path": "/api/v0/security/findings", "arguments": {"limit": 10}, "body": None, "query": {"limit": "10"}}
+            ],
+        }
+        snapshot_sweep = copy.deepcopy(future_sweep)
+        self.assertEqual(render.apply_sweep_parity_12405(future_sweep), [])
         self.assertEqual(future_sweep, snapshot_sweep)
 
 

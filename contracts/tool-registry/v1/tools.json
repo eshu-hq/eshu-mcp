@@ -4,13 +4,13 @@
     "repo": "github.com/eshu-hq/eshu",
     "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
-    "census_count_constant": 183,
+    "census_count_constant": 184,
     "ownership_map": "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md",
-    "ownership_map_sha256": "0773135b395079246e68881a33228b6975a0c97a73daad1834c223e3123f08bd",
+    "ownership_map_sha256": "5df6a854ef6bd5da6e22a13f001bc4e6a4fe40e4f4769c3dcefe63b26ea89933",
     "note": "Tool order is part of the contract and must stay byte-stable with the source census."
   },
   "registry": {
-    "tool_count": 183,
+    "tool_count": 184,
     "tool_order": [
       "find_code",
       "find_symbol",
@@ -194,7 +194,8 @@
       "trace_repo_to_infrastructure",
       "list_deployment_config_inventory",
       "list_toxic_exposure_combinations",
-      "investigate_host_blast_radius"
+      "investigate_host_blast_radius",
+      "list_security_findings"
     ]
   },
   "router_surface": {

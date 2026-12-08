@@ -16,13 +16,15 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   (`961e7903157d8d84823bf6ba94981e576566af8f`, checked at `fe7412f880ed`,
   adding `list_deployment_config_inventory`), plus the `#12306` appendix
   (`b6c9244e4a0b24addf8c15f62a288ac1d8c10c3b`, PR `#12396`, adding
-  `list_toxic_exposure_combinations` and `investigate_host_blast_radius`),
-  bringing the served registry from 181 to 183 tools. Landed ahead of a full
-  `b6c9244e4a0b` reseed so core parity stays isolated to Wave 2C
-  (`eshu-hq/eshu#12306`); re-pin to the `eshu` `main` merge commit on the
-  next full reseed.
-  Prior seeds served 181 tools (`#12308`), 180 tools (Wave 4 `#12222`), and
-  179 tools (Wave 3 `#12224`/`#12225`).
+  `list_toxic_exposure_combinations` and `investigate_host_blast_radius`), plus
+  the `#12405` appendix (`eshu-hq/eshu#12406`, `9759df51a618`, adding
+  `list_security_findings` and updating `investigate_host_blast_radius` to
+  seven domains with `active_security_findings`), bringing the served registry
+  from 183 to 184 tools. Landed ahead of a full core reseed so parity stays
+  isolated to Wave 2C (`eshu-hq/eshu-mcp#103`); re-pin to the `eshu` `main`
+  merge commit on the next full reseed.
+  Prior seeds served 183 tools (`#12306`), 181 tools (`#12308`), 180 tools
+  (Wave 4 `#12222`), and 179 tools (Wave 3 `#12224`/`#12225`).
 - Ownership map: `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` (relocated from
   `go/cmd/api` in `eshu-hq/eshu#11578`, originally moved from
   `go/cmd/mcp-server` after `eshu-hq/eshu#9679`; the satellite keeps a
@@ -31,12 +33,12 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   `docs/internal/evidence/8873-eshu-mcp-destination-plan.md` in the source
   tree.
 
-Note: the served contract pins 183 tools (`census_count_constant = 183`,
+Note: the served contract pins 184 tools (`census_count_constant = 184`,
 combining the 176 tools at `21101490ed`, the three Wave 3 tools from
 `eshu#12224` and `eshu#12225`, the Wave 4 tool `trace_repo_to_infrastructure`
-from `eshu#12222`, `list_deployment_config_inventory` from `eshu#12308`, and
+from `eshu#12222`, `list_deployment_config_inventory` from `eshu#12308`,
 `list_toxic_exposure_combinations` + `investigate_host_blast_radius` from
-`eshu#12306`).
+`eshu#12306`, and `list_security_findings` from `eshu#12406`).
 The former appendix tools (`search_php_configuration`,
 `list_ssm_host_inventory` from `#9670`; `list_service_api_endpoints`
 from `#10477`; `list_service_downstream_consumers` from `#10535`) are
@@ -131,6 +133,21 @@ The source base commit stays pinned at `21101490ed` while `tools.json` and
 independent frozen pre-`#12306` (`8555b1f`) seed facts is pinned in
 `scripts/seed/test_render.py`.
 
+Appendix (#12405, `eshu-hq/eshu-mcp#103`): `eshu-hq/eshu#12406` (`9759df51a618`)
+adds `GET /api/v0/security/findings` (`go/internal/query/security/findings_cypher.go`
+and `go/internal/query/openapi/paths/security/findings.go`) and expands
+`investigate_host_blast_radius` (`go/internal/mcp/impact/tools.go`) to a
+seven-domain dossier including `active_security_findings`. `eshu-mcp` serves
+`list_security_findings` via `apply_contract_parity_12405` and
+`apply_sweep_parity_12405` in `scripts/seed/parity_overlays.py` as entry 184
+(0-based index 183, appended after `investigate_host_blast_radius` at 182) and
+updates the `investigate_host_blast_radius` description verbatim. The source
+base commit stays pinned at `21101490ed` while `tools.json` and
+`tool_definitions.json` serve 184 tools and `CUTOVER_OWNERSHIP.md` adds
+`GET /api/v0/security/findings`. Byte-for-byte re-render from independent
+frozen pre-`#12405` (`b211ec8`) seed facts is pinned in
+`scripts/seed/test_render.py`.
+
 ## File mapping
 
 | This file | Source | Class |
@@ -142,8 +159,10 @@ independent frozen pre-`#12306` (`8555b1f`) seed facts is pinned in
 ## Hashes (source commit)
 
 - `CUTOVER_OWNERSHIP.md`:
-  `0773135b395079246e68881a33228b6975a0c97a73daad1834c223e3123f08bd`
-  (prior seeds: `d514bade14c52cf235c495f2c60b1545e5f2f4483ff98bcf6ff2a23abcdf96a1`
+  `5df6a854ef6bd5da6e22a13f001bc4e6a4fe40e4f4769c3dcefe63b26ea89933`
+  (prior seeds: `0773135b395079246e68881a33228b6975a0c97a73daad1834c223e3123f08bd`
+  at `#12306`,
+  `d514bade14c52cf235c495f2c60b1545e5f2f4483ff98bcf6ff2a23abcdf96a1`
   at `#12308`,
   `fe3c66c9182ab34351b3e1a0ecd8a5b015f54ad7b90d73102e9072649f92f881`
   at Wave 4 `#12222`,
