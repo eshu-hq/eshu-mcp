@@ -2260,6 +2260,19 @@
       "path": "/api/v0/admin/dead-letters/query"
     }
   ],
+  "list_deployment_config_inventory": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": {
+        "limit": 5
+      },
+      "label": "default",
+      "method": "POST",
+      "path": "/api/v0/deployment-config/query"
+    }
+  ],
   "list_dns_records": [
     {
       "arguments": {

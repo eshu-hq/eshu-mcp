@@ -38,8 +38,10 @@ import sys
 
 from parity_overlays import (
     apply_contract_parity_12303,
+    apply_contract_parity_12308,
     apply_contract_parity_12319,
     apply_sweep_parity_12303,
+    apply_sweep_parity_12308,
     apply_sweep_parity_12319,
 )
 
@@ -375,20 +377,6 @@ def main():
     with open(tools_path, encoding="utf-8") as handle:
         tools_doc = json.load(handle)
 
-    tools_doc["source"] = {
-        "repo": "github.com/eshu-hq/eshu",
-        "commit": args.commit,
-        "census_test": "go/internal/mcp/tool_registry_census_test.go",
-        "census_count_constant": len(names),
-        "ownership_map": "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md",
-        "ownership_map_sha256": args.ownership_sha256,
-        "note": "Tool order is part of the contract and must stay byte-stable with the source census.",
-    }
-    tools_doc["registry"] = {"tool_count": len(names), "tool_order": names}
-    # tools.json keeps its existing key order; only the reseeded sections
-    # change. sort_deep would reorder the top-level contract keys.
-    dump(tools_path, tools_doc)
-
     consts = facts["source_constants"]
     definitions = {
         "contract_version": "v1",
@@ -397,7 +385,7 @@ def main():
             "commit": args.commit,
             "census_test": "go/internal/mcp/tool_registry_census_test.go",
             "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go",
-            "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303 overlays; tools/list serves registry_tools in order.",
+            "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308 overlays; tools/list serves registry_tools in order.",
             "bounds": {
                 "content_search_max_offset": consts["content_search_max_offset"],
                 "envelope_mime": consts["envelope_mime"],
@@ -429,9 +417,29 @@ def main():
     }
     parity_applied = apply_contract_parity_12319(definitions)
     parity_12303_applied = apply_contract_parity_12303(definitions)
+    parity_12308_applied = apply_contract_parity_12308(definitions)
     applied = apply_edge_contract(definitions)
     selector_applied = apply_selector_contract(definitions)
     router_applied = apply_router_closed_world(definitions)
+
+    final_names = [tool["name"] for tool in definitions["registry_tools"]]
+    if len(final_names) != len(set(final_names)):
+        sys.exit("duplicate tool names after contract parity overlays")
+
+    tools_doc["source"] = {
+        "repo": "github.com/eshu-hq/eshu",
+        "commit": args.commit,
+        "census_test": "go/internal/mcp/tool_registry_census_test.go",
+        "census_count_constant": len(final_names),
+        "ownership_map": "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md",
+        "ownership_map_sha256": args.ownership_sha256,
+        "note": "Tool order is part of the contract and must stay byte-stable with the source census.",
+    }
+    tools_doc["registry"] = {"tool_count": len(final_names), "tool_order": final_names}
+    # tools.json keeps its existing key order; only the reseeded sections
+    # change. sort_deep would reorder the top-level contract keys.
+    dump(tools_path, tools_doc)
+
     dump(
         f"{args.root}/contracts/tool-registry/v1/tool_definitions.json",
         sort_deep(definitions),
@@ -446,12 +454,13 @@ def main():
     }
     sweep_parity_applied = apply_sweep_parity_12319(resolutions)
     sweep_parity_12303_applied = apply_sweep_parity_12303(resolutions)
+    sweep_parity_12308_applied = apply_sweep_parity_12308(resolutions)
     dump(
         f"{args.root}/internal/dispatch/testdata/sweep_resolutions.json",
         sort_deep(resolutions),
     )
 
-    print(f"registry tools: {len(names)}")
+    print(f"registry tools: {len(final_names)}")
     print(f"router tools: {len(facts['router_pair'])}")
     print(f"resolution tools: {len(resolutions)}")
     print(f"core router names: {len(facts['core_router_names'])}")
@@ -459,8 +468,10 @@ def main():
     print(f"router catalog rows: {len(definitions['router_catalog'])}")
     print(f"contract parity (#12319) applications: {len(parity_applied)}")
     print(f"contract parity (#12303) applications: {len(parity_12303_applied)}")
+    print(f"contract parity (#12308) applications: {len(parity_12308_applied)}")
     print(f"sweep parity (#12319) applications: {len(sweep_parity_applied)}")
     print(f"sweep parity (#12303) applications: {len(sweep_parity_12303_applied)}")
+    print(f"sweep parity (#12308) applications: {len(sweep_parity_12308_applied)}")
     print(f"edge contract applications: {len(applied)}")
     print(f"selector contract applications: {len(selector_applied)}")
     print(f"router closed-world applications: {len(router_applied)}")
