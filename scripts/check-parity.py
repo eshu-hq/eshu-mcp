@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FAILURES = []
 
 SOURCE_COMMIT = "21101490edc904cc23f932a26ce32d2215a62ccd"
-OWNERSHIP_SHA256 = "fe3c66c9182ab34351b3e1a0ecd8a5b015f54ad7b90d73102e9072649f92f881"
+OWNERSHIP_SHA256 = "d514bade14c52cf235c495f2c60b1545e5f2f4483ff98bcf6ff2a23abcdf96a1"
 COST_SET = {"low", "moderate", "high"}
 
 
@@ -79,8 +79,8 @@ def main():
     doc = json.loads(tools_path.read_text())
     order = doc["registry"]["tool_order"]
     check(doc["contract_version"] == "v1", "contract version is v1")
-    check(doc["registry"]["tool_count"] == 180, "registry count is 180")
-    check(len(order) == 180, "tool_order has 180 entries")
+    check(doc["registry"]["tool_count"] == 181, "registry count is 181")
+    check(len(order) == 181, "tool_order has 181 entries")
     check(len(set(order)) == len(order), "tool names are unique")
     check(order[0] == "find_code", "first tool is find_code")
     check(
@@ -96,16 +96,20 @@ def main():
         "Wave 3 #12224/#12225 DNS and Terraform catalog tools stay at positions 176-178",
     )
     check(
-        order[-1:] == ["trace_repo_to_infrastructure"],
-        "tail tool is the Wave 4 #12222 deployed-infrastructure trace tool (trace_repo_to_infrastructure)",
+        order[179] == "trace_repo_to_infrastructure",
+        "Wave 4 #12222 deployed-infrastructure trace tool stays at position 179",
+    )
+    check(
+        order[-1:] == ["list_deployment_config_inventory"],
+        "tail tool is the #12308 deployment-config inventory tool (list_deployment_config_inventory)",
     )
     check(
         order[117:119] == ["list_service_api_endpoints", "list_service_downstream_consumers"],
         "list_service_api_endpoints and list_service_downstream_consumers sit at positions 117-118 per the source census",
     )
     check(
-        doc["source"]["census_count_constant"] == 180,
-        "census count constant is 180",
+        doc["source"]["census_count_constant"] == 181,
+        "census count constant is 181",
     )
     check(
         doc["source"]["commit"] == SOURCE_COMMIT,
@@ -141,7 +145,7 @@ def main():
     )
     check(
         digest == OWNERSHIP_SHA256,
-        "verbatim ownership map matches Wave 4 reseed hash (#12222)",
+        "verbatim ownership map matches #12308 reseed hash",
     )
 
     defs_path = ROOT / "contracts" / "tool-registry" / "v1" / "tool_definitions.json"

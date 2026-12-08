@@ -12,13 +12,13 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   (`5ce5003548383a6e7460e686dead9e5490fb515b`, adding `list_terraform_providers`
   and `list_terraform_modules`) plus Wave 4 pre-merge appendix branch
   `eshu-hq/eshu#12222` (`2dd82cf213ee8e698f1e97802df207d290f442da`, adding
-  `trace_repo_to_infrastructure`), bringing the served registry from 179 to
-  180 tools. Landed ahead of `#12222` so core's B-7
-  `golden-corpus-gate` can pin the released `eshu-mcp` tag (matching `#65`,
-  `#68`, `#81`, `#96`, and `#97`); re-pin to the `eshu` `main` merge commit
-  once `#12222`, `#12224`, and `#12225` land.
-  The prior seed served 179 tools (`21101490edc904cc23f932a26ce32d2215a62ccd`
-  plus Wave 3 `#12224`/`#12225`).
+  `trace_repo_to_infrastructure`), plus the `#12308` appendix
+  (`961e7903157d8d84823bf6ba94981e576566af8f`, checked at `fe7412f880ed`,
+  adding `list_deployment_config_inventory`), bringing the served registry from
+  180 to 181 tools. Landed ahead of a full `fe7412f880ed` reseed so core
+  parity stays isolated to Epic `#12318`; re-pin to the `eshu` `main` merge
+  commit on the next full reseed.
+  Prior seeds served 180 tools (Wave 4 `#12222`) and 179 tools (Wave 3 `#12224`/`#12225`).
 - Ownership map: `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` (relocated from
   `go/cmd/api` in `eshu-hq/eshu#11578`, originally moved from
   `go/cmd/mcp-server` after `eshu-hq/eshu#9679`; the satellite keeps a
@@ -27,10 +27,10 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   `docs/internal/evidence/8873-eshu-mcp-destination-plan.md` in the source
   tree.
 
-Note: the served contract pins 180 tools (`census_count_constant = 180`,
+Note: the served contract pins 181 tools (`census_count_constant = 181`,
 combining the 176 tools at `21101490ed`, the three Wave 3 tools from
-`eshu#12224` and `eshu#12225`, and the Wave 4 tool `trace_repo_to_infrastructure`
-from `eshu#12222`).
+`eshu#12224` and `eshu#12225`, the Wave 4 tool `trace_repo_to_infrastructure`
+from `eshu#12222`, and `list_deployment_config_inventory` from `eshu#12308`).
 The former appendix tools (`search_php_configuration`,
 `list_ssm_host_inventory` from `#9670`; `list_service_api_endpoints`
 from `#10477`; `list_service_downstream_consumers` from `#10535`) are
@@ -83,6 +83,18 @@ The source base commit (`21101490ed`), `CUTOVER_OWNERSHIP.md`, and census tool
 count (`180`) stay unchanged; byte-for-byte re-render from independent frozen
 pre-`#12303` (`b3f62e2`) entries is pinned in `scripts/seed/test_render.py`.
 
+Appendix (#12308): `eshu` `main` `961e790315` (PR `#12357`, verified at
+`fe7412f880ed`) adds `list_deployment_config_inventory`
+(`go/internal/mcp/deploy/config/tools.go` and `routes.go`, route
+`POST /api/v0/deployment-config/query`). It is mirrored here verbatim and
+re-applied over pre-`#12308` seed facts via `apply_contract_parity_12308` and
+`apply_sweep_parity_12308` in `scripts/seed/parity_overlays.py` as entry 181
+(appended after `trace_repo_to_infrastructure`), so the source base commit
+stays pinned at `21101490ed` while `tools.json` and `tool_definitions.json`
+serve 181 tools and `CUTOVER_OWNERSHIP.md` adds `POST /api/v0/deployment-config/query`.
+Byte-for-byte re-render from independent frozen pre-`#12308` (`cf112b8`) seed
+facts is pinned in `scripts/seed/test_render.py`.
+
 ## File mapping
 
 | This file | Source | Class |
@@ -94,8 +106,10 @@ pre-`#12303` (`b3f62e2`) entries is pinned in `scripts/seed/test_render.py`.
 ## Hashes (source commit)
 
 - `CUTOVER_OWNERSHIP.md`:
-  `fe3c66c9182ab34351b3e1a0ecd8a5b015f54ad7b90d73102e9072649f92f881`
-  (prior seeds: `0eecc859d466d4d362c7f2ec9e63f167d21c142165ab0a582ab61359c9dbce99`
+  `d514bade14c52cf235c495f2c60b1545e5f2f4483ff98bcf6ff2a23abcdf96a1`
+  (prior seeds: `fe3c66c9182ab34351b3e1a0ecd8a5b015f54ad7b90d73102e9072649f92f881`
+  at Wave 4 `#12222`,
+  `0eecc859d466d4d362c7f2ec9e63f167d21c142165ab0a582ab61359c9dbce99`
   at Wave 3 `#12224`/`#12225`, `665648e782190674e29ad4c7112fec99f6c56b9c6cdd4951fe5b880a37a3f968`
   at `21101490ed`, `db5add882ff86aeb2e23c913eabe71982e33848025bc2d845bf9022b8720b3e1`
   at `f4b9d8b903`, `ed6909ca4169804a120a14674842c11c111176a32d4ae92a832d9b88a874cf72`

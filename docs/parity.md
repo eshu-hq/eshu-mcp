@@ -360,6 +360,72 @@ post-`21101490ed` overlays (`scripts/seed/parity_overlays.py`:
   `TestDirectCallDNSAndTerraformCatalogValid` and
   `TestCallDNSAndTerraformCatalogValidAndInvalid`.
 
+## Deployment config inventory reseed (`eshu-hq/eshu#12308`)
+
+Appendix reseed from `eshu` `main` `961e790315` (PR `#12357`, checked at
+`fe7412f880ed`), appending one read-only tool at position 180 (`180 -> 181`
+tools while preserving `trace_repo_to_infrastructure` at position 179):
+
+- **`list_deployment_config_inventory`** ->
+  `POST /api/v0/deployment-config/query` (metadata-only structural inventory
+  extracted from Java deployment XML, Java `.properties`, and Jinja2
+  XML/`.properties` server templates: datasources, JNDI resources,
+  servlet/framework declarations, and secret references; optional `repo_id`,
+  `service_id`, `service_name`, `config_kind`, `provider`, `jndi_name`, `host`,
+  `limit` 1..200 default `50`, and `cursor`; `additionalProperties: false`
+  with zero required fields).
+- **`#12309` / `#12310` check (`fe7412f880ed`)**: verified that neither
+  `eshu-hq/eshu#12309` (`242286309b`) nor `eshu-hq/eshu#12310` (`a92ded871f`,
+  `05d9d79db7`, `e3ceb3cfde`) changed MCP tool descriptions, enums, or
+  parameters on `list_runtime_version_declarations` or
+  `list_supply_chain_impact_findings` (any upstream differences on those two
+  tools at `fe7412f880ed` stem from unrelated upstream PRs `#12278`, `#12350`,
+  and `#10737`).
+
+Reseed details:
+- `docs/source/CUTOVER_OWNERSHIP.md` synced verbatim from
+  `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` at `fe7412f880ed` (adding
+  `POST /api/v0/deployment-config/query`, SHA-256
+  `d514bade14c52cf235c495f2c60b1545e5f2f4483ff98bcf6ff2a23abcdf96a1`).
+- `contracts/tool-registry/v1/tools.json`,
+  `contracts/tool-registry/v1/tool_definitions.json`, and
+  `internal/dispatch/testdata/sweep_resolutions.json` are deterministically
+  rendered via `scripts/seed/render.py` (`apply_contract_parity_12308` and
+  `apply_sweep_parity_12308` in `scripts/seed/parity_overlays.py`),
+  reproducing all three committed artifacts byte-for-byte from the independent
+  frozen pre-`#12308` (`cf112b8`) snapshot in
+  `scripts/seed/testdata/pre_12308_affected_tools.json` and remaining
+  idempotent (`test_render_cli_reproduces_12308_parity_from_pre_12308_seed_facts`
+  and `test_apply_parity_12308_overlays_are_idempotent_and_passthrough_future`).
+  `internal/dispatch/testdata/sweep_args.json` gains the matching default
+  sweep row (`limit: 5`).
+- `internal/dispatch/deploy/config/routes.go` (wired into
+  `internal/dispatch/routes_repositories.go` via `deployConfigRoute`) mirrors
+  `go/internal/mcp/deploy/config/routes.go` byte-for-byte, copying the
+  argument map untouched to `POST /api/v0/deployment-config/query` so core's
+  strict JSON decoder (`DisallowUnknownFields`) validates filters, while edge
+  validation (`internal/router/validate.go`, enforced on both direct
+  `tools/call` and routed `call_tool`) rejects undeclared properties
+  (`additionalProperties: false`), invalid `config_kind` enum values, wrong
+  scalar types, and out-of-range `limit` (`1..200`) with
+  `mcp_router_invalid_arguments` before any request reaches core.
+- `internal/router/testdata/catalog_seeding_goldens.json` updates 1 golden
+  intent shifted by the 180 -> 181 BM25 corpus adjustment (`"search semantic
+  context"` swaps ranks 4/5 in `catalog_free_top5` and updates rank 5 in
+  `seeded_top5`).
+- All 9 schema-declared body keys are verified against the live dispatcher and
+  contract (`TestDeploymentConfigInventoryCoversRouteReadKeys` and
+  `internal/dispatch.TestDeploymentConfigInventoryRouteForwardedKeysDeclaredInSchema`).
+- Pinned by `TestRegistryReseedDeploymentConfigInventory`,
+  `TestRouteForwardsArgumentsToDeploymentConfigQuery`, `TestRouteMatchesSeed`,
+  `TestDeploymentConfigInventoryRouteResolution`,
+  `TestDeploymentConfigInventoryDispatchToCore`,
+  `TestCallDeploymentConfigInventoryValidAndInvalid`,
+  `TestFindToolDiscoversDeploymentConfigInventory`,
+  `TestDirectCallDeploymentConfigInventoryValid`,
+  `TestDirectCallDeploymentConfigInventoryRejectsInvalid`, and
+  `TestDeploymentConfigInventoryNilOptionalFilters`.
+
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
 
 The tool descriptions now state, per family, which selector wins and when to
@@ -591,8 +657,9 @@ Closed-world validation (eshu-hq/eshu-mcp#86) now honors an explicit
 `additionalProperties: false`: a key the schema does not declare is rejected
 with an `additionalProperties` field error naming it, so a `call_tool` wrapper
 typo fails validation instead of dispatching into a route refusal. The router
-pair (`find_tool`, `call_tool`) and `trace_repo_to_infrastructure` (1 of the
-180 target tools) declare `additionalProperties: false`, so undeclared argument
+pair (`find_tool`, `call_tool`), `trace_repo_to_infrastructure`, and
+`list_deployment_config_inventory` (2 of the
+181 target tools) declare `additionalProperties: false`, so undeclared argument
 keys on those tools fail edge schema validation before reaching dispatch or
 core. Following the declare-or-remove follow-ups (#76, #78, #79, #80) landed in
 the reseed above, the 3 whole-map pass-through tools declare

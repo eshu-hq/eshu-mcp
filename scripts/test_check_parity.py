@@ -25,14 +25,15 @@ class CheckParityTest(unittest.TestCase):
         mod = load_check_parity()
         self.assertEqual(mod.main(), 0)
         tools_doc = json.loads((REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tools.json").read_text(encoding="utf-8"))
-        self.assertEqual(tools_doc["registry"]["tool_count"], 180)
+        self.assertEqual(tools_doc["registry"]["tool_count"], 181)
         self.assertEqual(
-            tools_doc["registry"]["tool_order"][-4:],
+            tools_doc["registry"]["tool_order"][-5:],
             [
                 "list_dns_records",
                 "list_terraform_providers",
                 "list_terraform_modules",
                 "trace_repo_to_infrastructure",
+                "list_deployment_config_inventory",
             ],
         )
 

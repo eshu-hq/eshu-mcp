@@ -4,13 +4,13 @@
     "repo": "github.com/eshu-hq/eshu",
     "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
-    "census_count_constant": 180,
+    "census_count_constant": 181,
     "ownership_map": "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md",
-    "ownership_map_sha256": "fe3c66c9182ab34351b3e1a0ecd8a5b015f54ad7b90d73102e9072649f92f881",
+    "ownership_map_sha256": "d514bade14c52cf235c495f2c60b1545e5f2f4483ff98bcf6ff2a23abcdf96a1",
     "note": "Tool order is part of the contract and must stay byte-stable with the source census."
   },
   "registry": {
-    "tool_count": 180,
+    "tool_count": 181,
     "tool_order": [
       "find_code",
       "find_symbol",
@@ -191,7 +191,8 @@
       "list_dns_records",
       "list_terraform_providers",
       "list_terraform_modules",
-      "trace_repo_to_infrastructure"
+      "trace_repo_to_infrastructure",
+      "list_deployment_config_inventory"
     ]
   },
   "router_surface": {

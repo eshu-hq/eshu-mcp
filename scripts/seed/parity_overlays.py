@@ -451,3 +451,136 @@ def apply_sweep_parity_12303(resolutions):
         rows.append(copy.deepcopy(expected_row))
         applied.append((tool_name, "sweep", expected_row["label"]))
     return applied
+
+
+DEPLOYMENT_CONFIG_TOOL_NAME = "list_deployment_config_inventory"
+
+DEPLOYMENT_CONFIG_DEFINITION = {
+    "description": (
+        "List non-secret structural metadata extracted from Java deployment "
+        "XML (WEB-INF/web.xml, context.xml, server.xml, components.xml, "
+        "pages.xml), Java .properties, and Jinja2 XML/.properties server "
+        "templates: datasources, JNDI resources, servlet/framework "
+        "declarations, and secret references. Scope optionally with repo_id, "
+        "service_id, or service_name; filter by config_kind, provider, "
+        "jndi_name, or host. Rows are ordered deterministically by "
+        "(repo_id, relative_path, start_line, entity_id); pass next_cursor as "
+        "cursor when truncated is true. Literal secret values and "
+        "source_cache bodies are unconditionally withheld."
+    ),
+    "inputSchema": {
+        "additionalProperties": False,
+        "properties": {
+            "config_kind": {
+                "description": "Optional deployment configuration entity kind.",
+                "enum": [
+                    "datasource",
+                    "jndi_resource",
+                    "servlet_declaration",
+                    "secret_reference",
+                ],
+                "type": "string",
+            },
+            "cursor": {
+                "description": "Opaque next_cursor from a prior truncated page.",
+                "type": "string",
+            },
+            "host": {
+                "description": "Optional exact datasource or resource hostname filter.",
+                "type": "string",
+            },
+            "jndi_name": {
+                "description": "Optional exact JNDI name filter.",
+                "type": "string",
+            },
+            "limit": {
+                "default": 50,
+                "description": "Maximum entities to return (default 50, max 200).",
+                "maximum": 200,
+                "minimum": 1,
+                "type": "integer",
+            },
+            "provider": {
+                "description": (
+                    "Optional secret reference provider filter (vault, "
+                    "ansible_vault, ssm, env, jasypt, placeholder, "
+                    "properties_placeholder, or future providers)."
+                ),
+                "type": "string",
+            },
+            "repo_id": {
+                "description": "Repository id or selector (resolved within caller grants).",
+                "type": "string",
+            },
+            "service_id": {
+                "description": "Workload or service node id resolved via Neo4j to owning repositories.",
+                "type": "string",
+            },
+            "service_name": {
+                "description": "Workload or service name resolved via Neo4j to owning repositories.",
+                "type": "string",
+            },
+        },
+        "type": "object",
+    },
+    "name": DEPLOYMENT_CONFIG_TOOL_NAME,
+}
+
+DEPLOYMENT_CONFIG_EXAMPLE = {}
+
+DEPLOYMENT_CONFIG_ROUTER_CATALOG = {
+    "canonical": False,
+    "cost": "moderate",
+    "intents": [
+        "list datasources in deployment config",
+        "find jndi resources across services",
+        "servlet declarations in web xml",
+        "secret references in java properties and jinja2 templates",
+    ],
+}
+
+SWEEP_PARITY_12308_ROW = {
+    "arguments": {
+        "limit": 5,
+    },
+    "body": {
+        "limit": 5,
+    },
+    "label": "default",
+    "method": "POST",
+    "path": "/api/v0/deployment-config/query",
+}
+
+
+def apply_contract_parity_12308(definitions):
+    """Append the #12308 list_deployment_config_inventory definition when absent."""
+    applied = []
+    registry_tools = definitions.get("registry_tools", [])
+    names = {
+        tool["name"]
+        for tool in registry_tools
+        if isinstance(tool, dict) and isinstance(tool.get("name"), str)
+    }
+    if DEPLOYMENT_CONFIG_TOOL_NAME not in names:
+        registry_tools.append(copy.deepcopy(DEPLOYMENT_CONFIG_DEFINITION))
+        applied.append((DEPLOYMENT_CONFIG_TOOL_NAME, "registry_tool", "appended"))
+        examples = definitions.setdefault("examples", {})
+        if DEPLOYMENT_CONFIG_TOOL_NAME not in examples:
+            examples[DEPLOYMENT_CONFIG_TOOL_NAME] = copy.deepcopy(DEPLOYMENT_CONFIG_EXAMPLE)
+            applied.append((DEPLOYMENT_CONFIG_TOOL_NAME, "example", "added"))
+        router_catalog = definitions.setdefault("router_catalog", {})
+        if DEPLOYMENT_CONFIG_TOOL_NAME not in router_catalog:
+            router_catalog[DEPLOYMENT_CONFIG_TOOL_NAME] = copy.deepcopy(
+                DEPLOYMENT_CONFIG_ROUTER_CATALOG
+            )
+            applied.append((DEPLOYMENT_CONFIG_TOOL_NAME, "router_catalog", "added"))
+    return applied
+
+
+def apply_sweep_parity_12308(resolutions):
+    """Add the #12308 list_deployment_config_inventory sweep row when absent."""
+    rows = resolutions.get(DEPLOYMENT_CONFIG_TOOL_NAME)
+    if isinstance(rows, list) and rows:
+        return []
+    resolutions[DEPLOYMENT_CONFIG_TOOL_NAME] = [copy.deepcopy(SWEEP_PARITY_12308_ROW)]
+    return [(DEPLOYMENT_CONFIG_TOOL_NAME, "sweep", SWEEP_PARITY_12308_ROW["label"])]

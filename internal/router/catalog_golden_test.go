@@ -247,3 +247,42 @@ func TestFindToolDiscoversTraceRepoToInfrastructure(t *testing.T) {
 		})
 	}
 }
+
+// TestFindToolDiscoversDeploymentConfigInventory proves the seeded
+// router_catalog ranks list_deployment_config_inventory into the top results
+// for its deployment-config discovery intents.
+func TestFindToolDiscoversDeploymentConfigInventory(t *testing.T) {
+	t.Parallel()
+
+	tools := registry.Definitions()
+	r := rank.New(tools, registry.RouterCatalog())
+	allow := func(string) bool { return true }
+
+	cases := []string{
+		"list datasources in deployment config",
+		"find jndi resources across services",
+		"servlet declarations in web xml",
+		"secret references in java properties and jinja2 templates",
+	}
+
+	for _, intent := range cases {
+		t.Run(intent, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := r.Rank(context.Background(), router.Query{Intent: intent, Limit: 5}, tools, allow)
+			if err != nil {
+				t.Fatalf("Rank(%q) error = %v", intent, err)
+			}
+			for _, cand := range got {
+				if cand.Name == "list_deployment_config_inventory" {
+					return
+				}
+			}
+			names := make([]string, 0, len(got))
+			for _, cand := range got {
+				names = append(names, cand.Name)
+			}
+			t.Errorf("Rank(%q) top-5 = %v, want %q included", intent, names, "list_deployment_config_inventory")
+		})
+	}
+}

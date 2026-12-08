@@ -4,6 +4,7 @@ import (
 	"net/url"
 	"strings"
 
+	deployconfigtools "github.com/eshu-hq/eshu-mcp/internal/dispatch/deploy/config"
 	runtimedeclarationtools "github.com/eshu-hq/eshu-mcp/internal/dispatch/runtime/declaration"
 	terraformtools "github.com/eshu-hq/eshu-mcp/internal/dispatch/terraform"
 	"github.com/eshu-hq/eshu-mcp/internal/routecontract"
@@ -75,6 +76,12 @@ func runtimeDeclarationRoute(toolName string, args map[string]any) (*routecontra
 	return adaptChildRoute(runtimedeclarationtools.Route(toolName, routecontract.Arguments(args)))
 }
 
+// deployConfigRoute adapts the child package's deployment-config request into
+// the root dispatcher's transport route (eshu-hq/eshu#12308).
+func deployConfigRoute(toolName string, args map[string]any) (*routecontract.Request, bool) {
+	return adaptChildRoute(deployconfigtools.Route(toolName, routecontract.Arguments(args)))
+}
+
 func repositoryRoute(toolName string, args map[string]any) (*routecontract.Request, bool, error) {
 	// Families extracted under #6058 answer first. Their tool names are
 	// disjoint from the arms below, so this keeps repositoryRoute's own
@@ -92,6 +99,9 @@ func repositoryRoute(toolName string, args map[string]any) (*routecontract.Reque
 		return route, true, nil
 	}
 	if route, ok := adaptChildRoute(terraformtools.Route(toolName, routecontract.Arguments(args))); ok {
+		return route, true, nil
+	}
+	if route, ok := deployConfigRoute(toolName, args); ok {
 		return route, true, nil
 	}
 	if route, ok := secretsIAMRoute(toolName, args); ok {

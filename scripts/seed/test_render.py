@@ -23,6 +23,9 @@ PRE_12319_FIXTURE_PATH = (
 PRE_12303_FIXTURE_PATH = (
     Path(__file__).resolve().parent / "testdata" / "pre_12303_affected_tools.json"
 )
+PRE_12308_FIXTURE_PATH = (
+    Path(__file__).resolve().parent / "testdata" / "pre_12308_affected_tools.json"
+)
 AFFECTED_12319_TOOLS = (
     "list_advisory_evidence",
     "search_file_content",
@@ -34,7 +37,7 @@ AFFECTED_12303_TOOLS = (
 )
 EXPECTED_SOURCE_NOTE = (
     "Served definitions are 21101490ed seed facts plus documented post-pin "
-    "#12312/#12314/#12315/#12303 overlays; tools/list serves registry_tools in order."
+    "#12312/#12314/#12315/#12303/#12308 overlays; tools/list serves registry_tools in order."
 )
 
 
@@ -44,6 +47,10 @@ def _load_pre_12319_fixture():
 
 def _load_pre_12303_fixture():
     return json.loads(PRE_12303_FIXTURE_PATH.read_text(encoding="utf-8"))
+
+
+def _load_pre_12308_fixture():
+    return json.loads(PRE_12308_FIXTURE_PATH.read_text(encoding="utf-8"))
 
 
 def _canonical_json_sha256(value):
@@ -314,14 +321,15 @@ class RenderTest(unittest.TestCase):
                 rendered_tools["source"]["ownership_map"],
                 "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md",
             )
-            self.assertEqual(rendered_tools["registry"]["tool_count"], 180)
+            self.assertEqual(rendered_tools["registry"]["tool_count"], 181)
             self.assertEqual(
-                rendered_tools["registry"]["tool_order"][-4:],
+                rendered_tools["registry"]["tool_order"][-5:],
                 [
                     "list_dns_records",
                     "list_terraform_providers",
                     "list_terraform_modules",
                     "trace_repo_to_infrastructure",
+                    "list_deployment_config_inventory",
                 ],
             )
             rendered_defs = json.loads(run1["contracts/tool-registry/v1/tool_definitions.json"])
@@ -727,6 +735,163 @@ class RenderTest(unittest.TestCase):
         snapshot = copy.deepcopy(future_defs)
         self.assertEqual(render.apply_contract_parity_12303(future_defs), [])
         self.assertEqual(future_defs, snapshot)
+
+    def test_render_cli_reproduces_12308_parity_from_pre_12308_seed_facts(self):
+        """render.py reproduces committed tools.json, tool_definitions.json, and sweep_resolutions.json from independent pre-#12308 (cf112b8) facts."""
+        tools_src = REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tools.json"
+        defs_src = REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tool_definitions.json"
+        sweep_src = REPO_ROOT / "internal" / "dispatch" / "testdata" / "sweep_resolutions.json"
+        tools_doc = json.loads(tools_src.read_text(encoding="utf-8"))
+        defs_doc = json.loads(defs_src.read_text(encoding="utf-8"))
+        sweep_doc = json.loads(sweep_src.read_text(encoding="utf-8"))
+        fixture_12308 = _load_pre_12308_fixture()
+        fixture_12303 = _load_pre_12303_fixture()
+        fixture_12319 = _load_pre_12319_fixture()
+
+        self.assertEqual(fixture_12308["source_commit"], "cf112b8")
+        self.assertEqual(fixture_12308["tools_json"]["registry"]["tool_count"], 180)
+        self.assertEqual(
+            fixture_12308["tools_json"]["registry"]["tool_order"][-1],
+            "trace_repo_to_infrastructure",
+        )
+
+        pre_180_defs = copy.deepcopy(defs_doc)
+        pre_180_defs["source"].pop("note", None)
+        pre_180_defs["registry_tools"] = [
+            t for t in pre_180_defs["registry_tools"] if t["name"] != "list_deployment_config_inventory"
+        ]
+        pre_180_defs["examples"].pop("list_deployment_config_inventory", None)
+        pre_180_defs["router_catalog"].pop("list_deployment_config_inventory", None)
+        self.assertEqual(
+            _canonical_json_sha256(pre_180_defs),
+            fixture_12308["untouched_180_definitions_sha256"],
+        )
+
+        pre_180_sweep = copy.deepcopy(sweep_doc)
+        pre_180_sweep.pop("list_deployment_config_inventory", None)
+        self.assertEqual(
+            _canonical_json_sha256(pre_180_sweep),
+            fixture_12308["untouched_180_sweep_sha256"],
+        )
+
+        # Build combined pre-#12319 + pre-#12303 + pre-#12308 180-tool seed facts
+        # so render.py must apply all documented overlays onto the frozen cf112b8
+        # tools.json snapshot to reproduce all three committed artifacts byte-for-byte.
+        facts = _build_pre_12319_seed_facts(pre_180_defs, pre_180_sweep, fixture_12319)
+        pre_12303_tools = fixture_12303["registry_tools"]
+        for entry in facts["registry"]:
+            name = entry["name"]
+            if name in pre_12303_tools:
+                src = pre_12303_tools[name]
+                entry["description"] = src["description"]
+                entry["input_schema"] = copy.deepcopy(src["inputSchema"])
+        for name, pre_rows in fixture_12303["sweep_resolutions"].items():
+            facts["resolutions"][name] = copy.deepcopy(pre_rows)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            contract_dir = tmp_path / "contracts" / "tool-registry" / "v1"
+            dispatch_dir = tmp_path / "internal" / "dispatch" / "testdata"
+            contract_dir.mkdir(parents=True)
+            dispatch_dir.mkdir(parents=True)
+            (contract_dir / "tools.json").write_text(
+                json.dumps(fixture_12308["tools_json"], indent=2) + "\n",
+                encoding="utf-8",
+            )
+
+            facts_path = tmp_path / "pre-12308-seed-facts.json"
+            facts_path.write_text(json.dumps(facts), encoding="utf-8")
+
+            cmd = [
+                sys.executable,
+                "-B",
+                str(Path(__file__).resolve().parent / "render.py"),
+                "--facts",
+                str(facts_path),
+                "--commit",
+                tools_doc["source"]["commit"],
+                "--ownership-sha256",
+                tools_doc["source"]["ownership_map_sha256"],
+                "--root",
+                str(tmp_path),
+            ]
+            subprocess.run(cmd, check=True, capture_output=True, text=True)
+
+            rendered_tools = (contract_dir / "tools.json").read_bytes()
+            rendered_defs = (contract_dir / "tool_definitions.json").read_bytes()
+            rendered_sweep = (dispatch_dir / "sweep_resolutions.json").read_bytes()
+            self.assertEqual(rendered_tools, tools_src.read_bytes(), "tools.json drifted from committed copy")
+            self.assertEqual(rendered_defs, defs_src.read_bytes(), "tool_definitions.json drifted from committed copy")
+            self.assertEqual(rendered_sweep, sweep_src.read_bytes(), "sweep_resolutions.json drifted from committed copy")
+
+            # Re-rendering over already-rendered outputs stays byte-identical.
+            subprocess.run(cmd, check=True, capture_output=True, text=True)
+            self.assertEqual((contract_dir / "tools.json").read_bytes(), rendered_tools)
+            self.assertEqual((contract_dir / "tool_definitions.json").read_bytes(), rendered_defs)
+            self.assertEqual((dispatch_dir / "sweep_resolutions.json").read_bytes(), rendered_sweep)
+
+            # Negative guard: mutating the rendered definition fails byte-equality.
+            mutated_defs = json.loads(rendered_defs)
+            mutated_defs["registry_tools"][-1]["description"] += " HAND-EDITED."
+            self.assertNotEqual(
+                json.dumps(mutated_defs, indent=2).encode("utf-8") + b"\n",
+                defs_src.read_bytes(),
+            )
+
+    def test_apply_parity_12308_overlays_are_idempotent_and_passthrough_future(self):
+        """apply_contract_parity_12308 and apply_sweep_parity_12308 append once and leave existing/future entries untouched."""
+        defs = {
+            "registry_tools": [{"name": "trace_repo_to_infrastructure", "description": "trace", "inputSchema": {"type": "object"}}],
+            "examples": {"trace_repo_to_infrastructure": {"repo_id": "<repo_id>"}},
+            "router_catalog": {"trace_repo_to_infrastructure": {"canonical": False, "cost": "moderate", "intents": ["trace"]}},
+        }
+        applied = render.apply_contract_parity_12308(defs)
+        self.assertEqual(len(applied), 3)
+        self.assertEqual(len(defs["registry_tools"]), 2)
+        self.assertEqual(defs["registry_tools"][-1]["name"], "list_deployment_config_inventory")
+        self.assertIs(defs["registry_tools"][-1]["inputSchema"]["additionalProperties"], False)
+        self.assertEqual(render.apply_contract_parity_12308(defs), [])
+
+        sweep = {}
+        sweep_applied = render.apply_sweep_parity_12308(sweep)
+        self.assertEqual(len(sweep_applied), 1)
+        self.assertEqual(sweep["list_deployment_config_inventory"][0]["path"], "/api/v0/deployment-config/query")
+        self.assertEqual(render.apply_sweep_parity_12308(sweep), [])
+
+        future_defs = {
+            "registry_tools": [
+                {
+                    "name": "list_deployment_config_inventory",
+                    "description": "Future upstream deployment config wording.",
+                    "inputSchema": {"type": "object", "additionalProperties": False, "properties": {"future_filter": {"type": "string"}}},
+                },
+                {
+                    "name": "trace_repo_to_infrastructure",
+                    "description": "Future upstream trace wording.",
+                    "inputSchema": {"type": "object"},
+                },
+            ],
+            "examples": {"list_deployment_config_inventory": {"future_filter": "x"}},
+            "router_catalog": {"list_deployment_config_inventory": {"canonical": False, "cost": "low", "intents": ["future"]}},
+        }
+        snapshot_defs = copy.deepcopy(future_defs)
+        self.assertEqual(render.apply_contract_parity_12308(future_defs), [])
+        self.assertEqual(future_defs, snapshot_defs)
+
+        future_sweep = {
+            "list_deployment_config_inventory": [
+                {
+                    "label": "default",
+                    "method": "POST",
+                    "path": "/api/v0/deployment-config/query",
+                    "arguments": {"limit": 10},
+                    "body": {"limit": 10},
+                }
+            ]
+        }
+        snapshot_sweep = copy.deepcopy(future_sweep)
+        self.assertEqual(render.apply_sweep_parity_12308(future_sweep), [])
+        self.assertEqual(future_sweep, snapshot_sweep)
 
 
 if __name__ == "__main__":

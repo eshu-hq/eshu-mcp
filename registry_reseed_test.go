@@ -80,30 +80,61 @@ func TestRegistryReseedDNSAndTerraformCatalog(t *testing.T) {
 
 // TestRegistryReseedDeployedInfrastructure pins the Wave 4 reseed
 // (eshu-hq/eshu#12222 on top of Wave 3 #12224/#12225 and eshu#12223 base
-// commit 21101490ed): the contract carries all 180 source tools in
-// registration order, updates ownership_map_sha256 for the new GET route
-// (/api/v0/repositories/{repo_id}/deployed-infrastructure), preserves the
-// #10477/#10535 pair at 117..118, the prior tail at 169..172, the #12223
-// cloud/IaC tail at 173..175, and the #12224/#12225 DNS/Terraform tail at
-// 176..178, and appends trace_repo_to_infrastructure at index 179.
+// commit 21101490ed): trace_repo_to_infrastructure remains pinned at
+// registration position 179 and its GET route remains in
+// docs/source/CUTOVER_OWNERSHIP.md.
 func TestRegistryReseedDeployedInfrastructure(t *testing.T) {
 	t.Parallel()
 
-	decoded, _ := loadToolsContract(t)
+	decoded, repoRoot := loadToolsContract(t)
 	if decoded.Source.Commit != "21101490edc904cc23f932a26ce32d2215a62ccd" {
 		t.Errorf("source.commit = %q, want eshu#12223 base commit 21101490ed", decoded.Source.Commit)
-	}
-	if decoded.Source.CensusCountConstant != 180 {
-		t.Errorf("source.census_count_constant = %d, want 180", decoded.Source.CensusCountConstant)
 	}
 	if decoded.Source.OwnershipMap != "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md" {
 		t.Errorf("source.ownership_map = %q, want go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMap)
 	}
-	if decoded.Registry.ToolCount != 180 {
-		t.Errorf("registry.tool_count = %d, want 180", decoded.Registry.ToolCount)
+	if len(decoded.Registry.ToolOrder) < 180 {
+		t.Fatalf("len(tool_order) = %d, want >= 180", len(decoded.Registry.ToolOrder))
 	}
-	if len(decoded.Registry.ToolOrder) != 180 {
-		t.Fatalf("len(tool_order) = %d, want 180", len(decoded.Registry.ToolOrder))
+	if decoded.Registry.ToolOrder[179] != "trace_repo_to_infrastructure" {
+		t.Errorf("tool_order[179] = %q, want trace_repo_to_infrastructure", decoded.Registry.ToolOrder[179])
+	}
+	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "source", "CUTOVER_OWNERSHIP.md"))
+	if err != nil {
+		t.Fatalf("os.ReadFile(CUTOVER_OWNERSHIP.md) failed: %v", err)
+	}
+	if !strings.Contains(string(ownershipRaw), "/api/v0/repositories/{repo_id}/deployed-infrastructure") {
+		t.Errorf("CUTOVER_OWNERSHIP.md missing Wave 4 route /api/v0/repositories/{repo_id}/deployed-infrastructure")
+	}
+}
+
+// TestRegistryReseedDeploymentConfigInventory pins the #12308 reseed
+// (eshu-hq/eshu#12308 on top of Wave 4 #12222, Wave 3 #12224/#12225, and
+// eshu#12223 base commit 21101490ed): the contract carries all 181 tools in
+// registration order, updates ownership_map_sha256 for the new POST route
+// (/api/v0/deployment-config/query), preserves the #10477/#10535 pair at
+// 117..118, the prior tail at 169..172, the #12223 cloud/IaC tail at 173..175,
+// the #12224/#12225 DNS/Terraform tail at 176..178, and
+// trace_repo_to_infrastructure at 179, and appends
+// list_deployment_config_inventory at index 180.
+func TestRegistryReseedDeploymentConfigInventory(t *testing.T) {
+	t.Parallel()
+
+	decoded, repoRoot := loadToolsContract(t)
+	if decoded.Source.Commit != "21101490edc904cc23f932a26ce32d2215a62ccd" {
+		t.Errorf("source.commit = %q, want eshu#12223 base commit 21101490ed", decoded.Source.Commit)
+	}
+	if decoded.Source.CensusCountConstant != 181 {
+		t.Errorf("source.census_count_constant = %d, want 181", decoded.Source.CensusCountConstant)
+	}
+	if decoded.Source.OwnershipMap != "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md" {
+		t.Errorf("source.ownership_map = %q, want go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMap)
+	}
+	if decoded.Registry.ToolCount != 181 {
+		t.Errorf("registry.tool_count = %d, want 181", decoded.Registry.ToolCount)
+	}
+	if len(decoded.Registry.ToolOrder) != 181 {
+		t.Fatalf("len(tool_order) = %d, want 181", len(decoded.Registry.ToolOrder))
 	}
 	if pair := decoded.Registry.ToolOrder[117:119]; len(pair) != 2 || pair[0] != "list_service_api_endpoints" || pair[1] != "list_service_downstream_consumers" {
 		t.Errorf("tool_order[117:119] = %q, want the in-census #10477/#10535 pair", pair)
@@ -117,10 +148,20 @@ func TestRegistryReseedDeployedInfrastructure(t *testing.T) {
 	if wave3Tail := decoded.Registry.ToolOrder[176:179]; len(wave3Tail) != 3 || wave3Tail[0] != "list_dns_records" || wave3Tail[1] != "list_terraform_providers" || wave3Tail[2] != "list_terraform_modules" {
 		t.Errorf("tool_order[176:179] = %q, want the #12224/#12225 DNS and Terraform catalog tail", wave3Tail)
 	}
-	if tail := decoded.Registry.ToolOrder[179:]; len(tail) != 1 || tail[0] != "trace_repo_to_infrastructure" {
-		t.Errorf("tool_order[179:] = %q, want the #12222 deployed-infrastructure trace tool", tail)
+	if decoded.Registry.ToolOrder[179] != "trace_repo_to_infrastructure" {
+		t.Errorf("tool_order[179] = %q, want trace_repo_to_infrastructure", decoded.Registry.ToolOrder[179])
 	}
-	if decoded.Source.OwnershipMapSHA256 != "fe3c66c9182ab34351b3e1a0ecd8a5b015f54ad7b90d73102e9072649f92f881" {
-		t.Errorf("ownership_map_sha256 = %q, want the Wave 4 map (#12222); resync docs/source/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMapSHA256)
+	if tail := decoded.Registry.ToolOrder[180:]; len(tail) != 1 || tail[0] != "list_deployment_config_inventory" {
+		t.Errorf("tool_order[180:] = %q, want list_deployment_config_inventory", tail)
+	}
+	if decoded.Source.OwnershipMapSHA256 != "d514bade14c52cf235c495f2c60b1545e5f2f4483ff98bcf6ff2a23abcdf96a1" {
+		t.Errorf("ownership_map_sha256 = %q, want the #12308 map; resync docs/source/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMapSHA256)
+	}
+	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "source", "CUTOVER_OWNERSHIP.md"))
+	if err != nil {
+		t.Fatalf("os.ReadFile(CUTOVER_OWNERSHIP.md) failed: %v", err)
+	}
+	if !strings.Contains(string(ownershipRaw), "/api/v0/deployment-config/query") {
+		t.Errorf("CUTOVER_OWNERSHIP.md missing #12308 route /api/v0/deployment-config/query")
 	}
 }
