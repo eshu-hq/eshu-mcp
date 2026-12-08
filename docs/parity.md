@@ -503,6 +503,57 @@ Reseed details:
   `TestFindToolDiscoversToxicCombinationsAndHostBlastRadius`, and
   `TestDirectAndRoutedToxicCombinationsAndHostBlastRadius`.
 
+## Cloud security findings and seven-domain host blast radius reseed (`eshu-hq/eshu#12406`, `eshu-hq/eshu-mcp#103`)
+
+Appendix reseed from `eshu-hq/eshu#12406` (`9759df51a618`), appending one
+read-only tool at 0-based position 183 (`183 -> 184` tools) and expanding
+`investigate_host_blast_radius` to seven domains (`active_security_findings`):
+
+- **`list_security_findings`** -> `GET /api/v0/security/findings`
+  (materialized cloud security findings coalesced across GuardDuty, Security
+  Hub, Inspector2, and AWS Config; optional `account_id`, `region`,
+  `source_service`, `category`, `severity`
+  `CRITICAL|HIGH|MEDIUM|LOW|INFORMATIONAL`, `status` `ACTIVE|ARCHIVED|ALL`
+  default `ACTIVE`, `resource`, `limit` 1..200 default `50`, and `offset` >= 0
+  default `0`; `additionalProperties: false`, zero required fields, no
+  unsupported `maxLength` keywords).
+- **`investigate_host_blast_radius`** -> description updated verbatim from
+  `go/internal/mcp/impact/tools.go` to reflect the seven-domain blast radius
+  including `active_security_findings` (request body schema unchanged).
+
+Reseed details:
+- `docs/source/CUTOVER_OWNERSHIP.md` synced verbatim from
+  `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` at `9759df51a618` (adding
+  `GET /api/v0/security/findings`, SHA-256
+  `5df6a854ef6bd5da6e22a13f001bc4e6a4fe40e4f4769c3dcefe63b26ea89933`).
+- `contracts/tool-registry/v1/tools.json`,
+  `contracts/tool-registry/v1/tool_definitions.json`, and
+  `internal/dispatch/testdata/sweep_resolutions.json` are deterministically
+  rendered via `scripts/seed/render.py` (`apply_contract_parity_12405` and
+  `apply_sweep_parity_12405` in `scripts/seed/parity_overlays.py`),
+  reproducing all three committed artifacts byte-for-byte from the independent
+  frozen pre-`#12405` (`b211ec8`) snapshot in
+  `scripts/seed/testdata/pre_12405_affected_tools.json` and remaining
+  idempotent (`test_render_cli_reproduces_12405_parity_from_pre_12405_seed_facts`
+  and `test_apply_parity_12405_overlays_are_idempotent_and_passthrough_future`).
+  `internal/dispatch/testdata/sweep_args.json` gains a default sweep row for
+  `list_security_findings` (`limit: 5`).
+- `internal/dispatch/security/{names.go,routes.go}` routes
+  `list_security_findings` to `GET /api/v0/security/findings`, forwarding every
+  present non-nil value of the 9 schema-declared filter parameters verbatim.
+- `internal/router/testdata/catalog_seeding_goldens.json` keeps all 14
+  `catalog_free_top5` and `seeded_top5` rankings unchanged under the 183 -> 184
+  corpus adjustment.
+- All 9 query keys on `list_security_findings` are verified 1:1 against the
+  live dispatcher and schema (`TestSecurityFindingsCoversRouteReadKeys` and
+  `internal/dispatch.TestSecurityFindingsRouteForwardedKeysDeclaredInSchema`).
+- Pinned by `TestRegistryReseedCloudSecurityFindings`,
+  `TestRouteOwnsListSecurityFindings`, `TestSecurityFindingsRouteResolution`,
+  `TestSecurityFindingsDispatchEnvelopesAndBudget`,
+  `TestCallSecurityFindingsValidAndInvalid`,
+  `TestFindToolDiscoversSecurityFindings`, and
+  `TestDirectAndRoutedSecurityFindings`.
+
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
 
 The tool descriptions now state, per family, which selector wins and when to
@@ -735,9 +786,9 @@ Closed-world validation (eshu-hq/eshu-mcp#86) now honors an explicit
 with an `additionalProperties` field error naming it, so a `call_tool` wrapper
 typo fails validation instead of dispatching into a route refusal. The router
 pair (`find_tool`, `call_tool`), `trace_repo_to_infrastructure`,
-`list_deployment_config_inventory`, `list_toxic_exposure_combinations`, and
-`investigate_host_blast_radius` (4 of the
-183 target tools) declare `additionalProperties: false`, so undeclared argument
+`list_deployment_config_inventory`, `list_toxic_exposure_combinations`,
+`investigate_host_blast_radius`, and `list_security_findings` (5 of the
+184 target tools) declare `additionalProperties: false`, so undeclared argument
 keys on those tools fail edge schema validation before reaching dispatch or
 core. Following the declare-or-remove follow-ups (#76, #78, #79, #80) landed in
 the reseed above, the 3 whole-map pass-through tools declare

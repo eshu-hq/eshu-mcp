@@ -13,25 +13,38 @@ import (
 )
 
 // Route maps list_toxic_exposure_combinations to
-// GET /api/v0/security/toxic-combinations, forwarding every present non-nil
-// filter argument verbatim so invalid types/bounds fail loudly at HTTP.
+// GET /api/v0/security/toxic-combinations and list_security_findings to
+// GET /api/v0/security/findings, forwarding every present non-nil filter
+// argument verbatim so invalid types/bounds fail loudly at HTTP.
 func Route(toolName string, args routecontract.Arguments) (routecontract.Request, bool) {
-	if toolName != ToolName {
+	switch toolName {
+	case ToolName:
+		return routecontract.Request{
+			Method: "GET",
+			Path:   "/api/v0/security/toxic-combinations",
+			Query:  buildFilterQuery(args, FilterKeys),
+		}, true
+	case FindingsToolName:
+		return routecontract.Request{
+			Method: "GET",
+			Path:   "/api/v0/security/findings",
+			Query:  buildFilterQuery(args, FindingsFilterKeys),
+		}, true
+	default:
 		return routecontract.Request{}, false
 	}
-	query := make(map[string]string, len(FilterKeys))
-	for _, key := range FilterKeys {
+}
+
+func buildFilterQuery(args routecontract.Arguments, keys []string) map[string]string {
+	query := make(map[string]string, len(keys))
+	for _, key := range keys {
 		raw, present := args[key]
 		if !present || raw == nil {
 			continue
 		}
 		query[key] = formatArgVerbatim(raw)
 	}
-	return routecontract.Request{
-		Method: "GET",
-		Path:   "/api/v0/security/toxic-combinations",
-		Query:  query,
-	}, true
+	return query
 }
 
 func formatArgVerbatim(raw any) string {

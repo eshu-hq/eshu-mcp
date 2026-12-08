@@ -113,7 +113,7 @@ func TestHostBlastRadiusCoversRouteReadKeys(t *testing.T) {
 		t.Errorf("RequiredArguments(%s) = %v, want empty", name, req)
 	}
 
-	wantDesc := "Investigate a bounded six-domain security blast radius for an EC2 host via POST /api/v0/impact/host-blast-radius. Provide at least one selector (uid, arn, instance_id, or hostname). Covers ingress_edge, host_posture_and_cves (IMDS, SSM, EOL, CVEs, toxic findings), iam_blast_radius, vpc_lateral_reachability, code_and_iac_ownership (authoritative separated from heuristic_tag_candidates), and forensic_log_locations."
+	wantDesc := "Investigate a bounded seven-domain security blast radius for an EC2 host via POST /api/v0/impact/host-blast-radius. Provide at least one selector (uid, arn, instance_id, or hostname). Covers ingress_edge, host_posture_and_cves (IMDS, SSM, EOL, CVEs, toxic findings), iam_blast_radius, vpc_lateral_reachability, code_and_iac_ownership (authoritative separated from heuristic_tag_candidates), forensic_log_locations, and active_security_findings."
 	if tool.Description != wantDesc {
 		t.Errorf("Definition(%s) description mismatch:\n got: %q\nwant: %q", name, tool.Description, wantDesc)
 	}
@@ -152,6 +152,108 @@ func TestHostBlastRadiusCoversRouteReadKeys(t *testing.T) {
 		}
 	}
 	assertIntBounds(t, name, props, "limit", float64(25), 1, 50)
+}
+
+// TestSecurityFindingsCoversRouteReadKeys pins the audited 9 schema properties,
+// empty required list, additionalProperties: false, absence of maxLength or
+// undeclared scope_ids/source_services keys, severity and status enums, integer
+// limit (1..200, default 50) and offset (>= 0, default 0) bounds, absence of
+// top-level anyOf, and exact descriptions for list_security_findings
+// (eshu-hq/eshu#12406 / eshu-hq/eshu-mcp#103).
+func TestSecurityFindingsCoversRouteReadKeys(t *testing.T) {
+	t.Parallel()
+
+	const name = "list_security_findings"
+	keys := []string{
+		"account_id",
+		"region",
+		"source_service",
+		"category",
+		"severity",
+		"status",
+		"resource",
+		"limit",
+		"offset",
+	}
+
+	tool, ok := Definition(name)
+	if !ok {
+		t.Fatalf("Definition(%s) missing", name)
+	}
+	assertNoAnyOf(t, tool)
+	if req := RequiredArguments(name); len(req) != 0 {
+		t.Errorf("RequiredArguments(%s) = %v, want empty", name, req)
+	}
+
+	schema, ok := tool.InputSchema.(map[string]any)
+	if !ok {
+		t.Fatalf("Definition(%s) InputSchema is %T, want map[string]any", name, tool.InputSchema)
+	}
+	if extra, hasExtra := schema["additionalProperties"]; !hasExtra || extra != false {
+		t.Errorf("Definition(%s) additionalProperties = %#v (present=%v), want false", name, extra, hasExtra)
+	}
+
+	props := schemaProperties(t, tool)
+	if len(props) != len(keys) {
+		t.Errorf("Definition(%s) declares %d properties, want %d matching route reads", name, len(props), len(keys))
+	}
+	for _, key := range keys {
+		propRaw, ok := props[key]
+		if !ok {
+			t.Errorf("Definition(%s) omits route-read key %q", name, key)
+			continue
+		}
+		if propMap, ok := propRaw.(map[string]any); ok {
+			if _, hasMaxLen := propMap["maxLength"]; hasMaxLen {
+				t.Errorf("Definition(%s).%s must not declare unsupported maxLength keyword", name, key)
+			}
+		}
+	}
+	for _, forbidden := range []string{"scope_ids", "source_services"} {
+		if _, exists := props[forbidden]; exists {
+			t.Errorf("Definition(%s) must not declare %q", name, forbidden)
+		}
+	}
+
+	wantPropDescs := map[string]string{
+		"account_id":     "Optional AWS account ID filter.",
+		"region":         "Optional AWS region filter (e.g. us-east-1).",
+		"source_service": "Optional source service filter (e.g. guardduty, securityhub, inspector2, config), matched against primary and coalesced sources.",
+		"category":       "Optional finding category filter (threat, posture, vulnerability, health).",
+		"severity":       "Optional uppercase severity filter.",
+		"status":         "Optional finding record state filter (defaults to ACTIVE).",
+		"resource":       "Optional affected resource filter matching linked CloudResource ARN, resource ID, or UID.",
+		"limit":          "Maximum findings returned per page (1..200, default 50).",
+		"offset":         "Zero-based pagination offset.",
+	}
+	assertPropertyDescriptions(t, name, props, wantPropDescs)
+
+	sevProp, ok := props["severity"].(map[string]any)
+	if !ok {
+		t.Fatalf("Definition(%s) severity property is %T, want map[string]any", name, props["severity"])
+	}
+	wantSevs := []any{"CRITICAL", "HIGH", "MEDIUM", "LOW", "INFORMATIONAL"}
+	if sevProp["type"] != "string" || !reflect.DeepEqual(sevProp["enum"], wantSevs) {
+		t.Errorf("Definition(%s) severity schema = %#v, want string enum %v", name, sevProp, wantSevs)
+	}
+
+	statusProp, ok := props["status"].(map[string]any)
+	if !ok {
+		t.Fatalf("Definition(%s) status property is %T, want map[string]any", name, props["status"])
+	}
+	wantStatuses := []any{"ACTIVE", "ARCHIVED", "ALL"}
+	if statusProp["type"] != "string" || statusProp["default"] != "ACTIVE" || !reflect.DeepEqual(statusProp["enum"], wantStatuses) {
+		t.Errorf("Definition(%s) status schema = %#v, want string default=ACTIVE enum %v", name, statusProp, wantStatuses)
+	}
+
+	assertIntBounds(t, name, props, "limit", float64(50), 1, 200)
+	offsetProp, ok := props["offset"].(map[string]any)
+	if !ok {
+		t.Fatalf("Definition(%s) offset property is %T, want map[string]any", name, props["offset"])
+	}
+	if offsetProp["type"] != "integer" || offsetProp["default"] != float64(0) || offsetProp["minimum"] != float64(0) {
+		t.Errorf("Definition(%s) offset schema = %#v, want integer default=0 minimum=0", name, offsetProp)
+	}
 }
 
 func assertPropertyDescriptions(t *testing.T, toolName string, props map[string]any, want map[string]string) {

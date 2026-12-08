@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FAILURES = []
 
 SOURCE_COMMIT = "21101490edc904cc23f932a26ce32d2215a62ccd"
-OWNERSHIP_SHA256 = "0773135b395079246e68881a33228b6975a0c97a73daad1834c223e3123f08bd"
+OWNERSHIP_SHA256 = "5df6a854ef6bd5da6e22a13f001bc4e6a4fe40e4f4769c3dcefe63b26ea89933"
 COST_SET = {"low", "moderate", "high"}
 
 
@@ -79,8 +79,8 @@ def main():
     doc = json.loads(tools_path.read_text())
     order = doc["registry"]["tool_order"]
     check(doc["contract_version"] == "v1", "contract version is v1")
-    check(doc["registry"]["tool_count"] == 183, "registry count is 183")
-    check(len(order) == 183, "tool_order has 183 entries")
+    check(doc["registry"]["tool_count"] == 184, "registry count is 184")
+    check(len(order) == 184, "tool_order has 184 entries")
     check(len(set(order)) == len(order), "tool names are unique")
     check(order[0] == "find_code", "first tool is find_code")
     check(
@@ -104,16 +104,20 @@ def main():
         "#12308 deployment-config inventory tool stays at position 180",
     )
     check(
-        order[-2:] == ["list_toxic_exposure_combinations", "investigate_host_blast_radius"],
-        "tail tools are the #12306 toxic-combination and host blast-radius tools (list_toxic_exposure_combinations, investigate_host_blast_radius)",
+        order[181:183] == ["list_toxic_exposure_combinations", "investigate_host_blast_radius"],
+        "#12306 toxic-combination and host blast-radius tools stay at positions 181-182",
+    )
+    check(
+        order[-1] == "list_security_findings",
+        "tail tool is the #12405 cloud security findings tool (list_security_findings)",
     )
     check(
         order[117:119] == ["list_service_api_endpoints", "list_service_downstream_consumers"],
         "list_service_api_endpoints and list_service_downstream_consumers sit at positions 117-118 per the source census",
     )
     check(
-        doc["source"]["census_count_constant"] == 183,
-        "census count constant is 183",
+        doc["source"]["census_count_constant"] == 184,
+        "census count constant is 184",
     )
     check(
         doc["source"]["commit"] == SOURCE_COMMIT,
@@ -149,7 +153,7 @@ def main():
     )
     check(
         digest == OWNERSHIP_SHA256,
-        "verbatim ownership map matches #12306 reseed hash",
+        "verbatim ownership map matches #12405 reseed hash",
     )
 
     defs_path = ROOT / "contracts" / "tool-registry" / "v1" / "tool_definitions.json"

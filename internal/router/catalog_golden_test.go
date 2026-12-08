@@ -332,3 +332,42 @@ func TestFindToolDiscoversToxicCombinationsAndHostBlastRadius(t *testing.T) {
 		})
 	}
 }
+
+// TestFindToolDiscoversSecurityFindings proves the seeded router_catalog ranks
+// list_security_findings into the top results for its cloud security finding
+// intents.
+func TestFindToolDiscoversSecurityFindings(t *testing.T) {
+	t.Parallel()
+
+	tools := registry.Definitions()
+	r := rank.New(tools, registry.RouterCatalog())
+	allow := func(string) bool { return true }
+
+	intents := []string{
+		"list cloud security findings",
+		"guardduty securityhub inspector2 config findings",
+		"active cloud security threats and vulnerabilities",
+		"security findings affecting aws resource or account",
+	}
+
+	for _, intent := range intents {
+		t.Run(intent, func(t *testing.T) {
+			t.Parallel()
+
+			got, err := r.Rank(context.Background(), router.Query{Intent: intent, Limit: 5}, tools, allow)
+			if err != nil {
+				t.Fatalf("Rank(%q) error = %v", intent, err)
+			}
+			for _, cand := range got {
+				if cand.Name == "list_security_findings" {
+					return
+				}
+			}
+			names := make([]string, 0, len(got))
+			for _, cand := range got {
+				names = append(names, cand.Name)
+			}
+			t.Errorf("Rank(%q) top-5 = %v, want list_security_findings included", intent, names)
+		})
+	}
+}
