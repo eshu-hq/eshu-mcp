@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2025-2026 eshu-hq
-"""Post-21101490ed contract parity overlays (#12319, #12303, #12308).
+"""Post-21101490ed contract parity overlays (#12319, #12303, #12308, #12306).
 
 Re-applies the upstream eshu main contract updates that landed after the
 pinned 21101490ed seed commit so re-rendering from pre-overlay seed facts
@@ -21,6 +21,9 @@ sweep_resolutions.json byte-for-byte without dropping them:
   adds "cloudflare" to the provider enum and mirrors descriptions/sweeps.
 - #12308 (list_deployment_config_inventory, eshu main 961e790315, PR #12357):
   appends tool 181, its definition/router_catalog, and its default sweep row.
+- #12306 (list_toxic_exposure_combinations, investigate_host_blast_radius,
+  eshu main b6c9244e4a, PR #12396): appends tools 182-183, their
+  definitions/router_catalog entries, and their default sweep rows.
 
 Every entry is conditional on its pre-overlay state, so re-running over
 already-updated or future upstream seed facts is a no-op.
@@ -588,3 +591,183 @@ def apply_sweep_parity_12308(resolutions):
         return []
     resolutions[DEPLOYMENT_CONFIG_TOOL_NAME] = [copy.deepcopy(SWEEP_PARITY_12308_ROW)]
     return [(DEPLOYMENT_CONFIG_TOOL_NAME, "sweep", SWEEP_PARITY_12308_ROW["label"])]
+
+
+TOXIC_COMBINATIONS_TOOL_NAME = "list_toxic_exposure_combinations"
+HOST_BLAST_RADIUS_TOOL_NAME = "investigate_host_blast_radius"
+
+PARITY_12306_ENTRIES = [
+    {
+        "name": TOXIC_COMBINATIONS_TOOL_NAME,
+        "definition": {
+            "description": (
+                "List pre-materialized toxic exposure combination findings across EC2 hosts via "
+                "GET /api/v0/security/toxic-combinations. Supports account, environment, "
+                "min_factors (1..20), severity (critical|high|medium|low), limit (1..100, default 25), "
+                "and offset pagination. Returns ranked findings with active factor breakdowns, host "
+                "identity, and truth.omissions for absent optional collectors (ssm, code_or_iac, "
+                "wafv2_or_cloudflare)."
+            ),
+            "inputSchema": {
+                "additionalProperties": False,
+                "properties": {
+                    "account": {
+                        "description": "Optional AWS account ID filter.",
+                        "type": "string",
+                    },
+                    "environment": {
+                        "description": "Optional deployment environment filter.",
+                        "type": "string",
+                    },
+                    "limit": {
+                        "default": 25,
+                        "description": "Maximum findings returned per page (1..100, default 25).",
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                    },
+                    "min_factors": {
+                        "description": "Optional minimum active factor count threshold (1..20).",
+                        "maximum": 20,
+                        "minimum": 1,
+                        "type": "integer",
+                    },
+                    "offset": {
+                        "default": 0,
+                        "description": "Zero-based pagination offset.",
+                        "minimum": 0,
+                        "type": "integer",
+                    },
+                    "severity": {
+                        "description": "Optional severity filter (critical, high, medium, low).",
+                        "enum": ["critical", "high", "medium", "low"],
+                        "type": "string",
+                    },
+                },
+                "required": [],
+                "type": "object",
+            },
+            "name": TOXIC_COMBINATIONS_TOOL_NAME,
+        },
+        "example": {},
+        "router_catalog": {
+            "canonical": True,
+            "cost": "moderate",
+            "intents": [
+                "toxic exposure combinations",
+                "ec2 internet exposed imds wildcard findings",
+                "host security risk findings",
+                "toxic combination attack paths",
+            ],
+        },
+        "sweep": {
+            "arguments": {"limit": 5},
+            "body": None,
+            "label": "default",
+            "method": "GET",
+            "path": "/api/v0/security/toxic-combinations",
+            "query": {"limit": "5"},
+        },
+    },
+    {
+        "name": HOST_BLAST_RADIUS_TOOL_NAME,
+        "definition": {
+            "description": (
+                "Investigate a bounded six-domain security blast radius for an EC2 host via "
+                "POST /api/v0/impact/host-blast-radius. Provide at least one selector (uid, arn, "
+                "instance_id, or hostname). Covers ingress_edge, host_posture_and_cves (IMDS, SSM, "
+                "EOL, CVEs, toxic findings), iam_blast_radius, vpc_lateral_reachability, "
+                "code_and_iac_ownership (authoritative separated from heuristic_tag_candidates), and "
+                "forensic_log_locations."
+            ),
+            "inputSchema": {
+                "additionalProperties": False,
+                "properties": {
+                    "arn": {
+                        "description": "AWS EC2 host ARN.",
+                        "type": "string",
+                    },
+                    "hostname": {
+                        "description": "Host display name (CloudResource.name).",
+                        "type": "string",
+                    },
+                    "instance_id": {
+                        "description": "EC2 instance ID (CloudResource.resource_id).",
+                        "type": "string",
+                    },
+                    "limit": {
+                        "default": 25,
+                        "description": "Bounded item limit per triage section (1..50, default 25).",
+                        "maximum": 50,
+                        "minimum": 1,
+                        "type": "integer",
+                    },
+                    "uid": {
+                        "description": "Canonical CloudResource host UID (highest selector priority).",
+                        "type": "string",
+                    },
+                },
+                "required": [],
+                "type": "object",
+            },
+            "name": HOST_BLAST_RADIUS_TOOL_NAME,
+        },
+        "example": {},
+        "router_catalog": {
+            "canonical": False,
+            "cost": "high",
+            "intents": [
+                "host blast radius dossier",
+                "ec2 host security triage",
+                "iam escalation and lateral reachability for instance",
+                "forensic log locations for ec2 host",
+            ],
+        },
+        "sweep": {
+            "arguments": {"instance_id": "$RESOURCE", "limit": 5},
+            "body": {"instance_id": "$RESOURCE", "limit": 5},
+            "label": "default",
+            "method": "POST",
+            "path": "/api/v0/impact/host-blast-radius",
+        },
+    },
+]
+
+
+def apply_contract_parity_12306(definitions):
+    """Append #12306 toxic-combination and host blast-radius definitions when absent."""
+    applied = []
+    registry_tools = definitions.get("registry_tools", [])
+    names = {
+        tool["name"]
+        for tool in registry_tools
+        if isinstance(tool, dict) and isinstance(tool.get("name"), str)
+    }
+    examples = definitions.setdefault("examples", {})
+    router_catalog = definitions.setdefault("router_catalog", {})
+    for entry in PARITY_12306_ENTRIES:
+        name = entry["name"]
+        if name not in names:
+            registry_tools.append(copy.deepcopy(entry["definition"]))
+            names.add(name)
+            applied.append((name, "registry_tool", "appended"))
+            if name not in examples:
+                examples[name] = copy.deepcopy(entry["example"])
+                applied.append((name, "example", "added"))
+            if name not in router_catalog:
+                router_catalog[name] = copy.deepcopy(entry["router_catalog"])
+                applied.append((name, "router_catalog", "added"))
+    return applied
+
+
+def apply_sweep_parity_12306(resolutions):
+    """Add #12306 toxic-combination and host blast-radius sweep rows when absent."""
+    applied = []
+    for entry in PARITY_12306_ENTRIES:
+        name = entry["name"]
+        rows = resolutions.get(name)
+        if isinstance(rows, list) and rows:
+            continue
+        resolutions[name] = [copy.deepcopy(entry["sweep"])]
+        applied.append((name, "sweep", entry["sweep"]["label"]))
+    return applied

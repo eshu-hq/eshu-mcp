@@ -432,6 +432,77 @@ Reseed details:
   `TestDirectCallDeploymentConfigInventoryRejectsInvalid`, and
   `TestDeploymentConfigInventoryNilOptionalFilters`.
 
+## Toxic exposure combinations and host blast radius reseed (`eshu-hq/eshu#12306`)
+
+Appendix reseed from `eshu` `main` `b6c9244e4a0b` (PR `#12396`), appending two
+read-only tools at 0-based positions 181 and 182 (`181 -> 183` tools while
+preserving shipped `trace_repo_to_infrastructure` at 179 and
+`list_deployment_config_inventory` at 180; the `[179..180]` upstream order
+delta disclosed above remains until the next full core reseed):
+
+- **`list_toxic_exposure_combinations`** ->
+  `GET /api/v0/security/toxic-combinations` (pre-materialized toxic exposure
+  combination findings across EC2 hosts; optional `account`, `environment`,
+  `min_factors` 1..20, `severity` `critical|high|medium|low`, `limit` 1..100
+  default `25`, and `offset` >= 0 default `0`; `additionalProperties: false`
+  with zero required fields).
+- **`investigate_host_blast_radius`** ->
+  `POST /api/v0/impact/host-blast-radius` (six-domain EC2 host security
+  blast-radius dossier covering ingress edge, host posture & CVEs, IAM blast
+  radius, VPC lateral reachability, code/IaC ownership, and forensic log
+  locations; optional selectors `uid`, `arn`, `instance_id`, `hostname` with
+  deliberate edge-contract selector sentence `"Provide at least one selector
+  (uid, arn, instance_id, or hostname)."` and `limit` 1..50 default `25`;
+  `additionalProperties: false` with zero required fields).
+
+Reseed details:
+- `docs/source/CUTOVER_OWNERSHIP.md` synced verbatim from
+  `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` at `b6c9244e4a0b` (adding
+  `GET /api/v0/security/toxic-combinations` and
+  `POST /api/v0/impact/host-blast-radius`, SHA-256
+  `0773135b395079246e68881a33228b6975a0c97a73daad1834c223e3123f08bd`).
+- `contracts/tool-registry/v1/tools.json`,
+  `contracts/tool-registry/v1/tool_definitions.json`, and
+  `internal/dispatch/testdata/sweep_resolutions.json` are deterministically
+  rendered via `scripts/seed/render.py` (`apply_contract_parity_12306` and
+  `apply_sweep_parity_12306` in `scripts/seed/parity_overlays.py`),
+  reproducing all three committed artifacts byte-for-byte from the independent
+  frozen pre-`#12306` (`8555b1f`) snapshot in
+  `scripts/seed/testdata/pre_12306_affected_tools.json` and remaining
+  idempotent (`test_render_cli_reproduces_12306_parity_from_pre_12306_seed_facts`
+  and `test_apply_parity_12306_overlays_are_idempotent_and_passthrough_future`).
+  `internal/dispatch/testdata/sweep_args.json` gains default sweep rows for
+  both tools (`limit: 5` and `instance_id: "$RESOURCE", limit: 5`).
+- `internal/dispatch/security/{names.go,routes.go}` (adapted via
+  `securityRoute` in `internal/dispatch/routes_security.go`, wired in
+  `internal/dispatch/resolve.go`) mirrors `go/internal/mcp/security/routes.go`
+  verbatim, forwarding every present non-nil filter argument verbatim as query
+  parameters (`account`, `environment`, `min_factors`, `severity`, `limit`,
+  `offset`).
+- `internal/dispatch/impact/routes.go` adds `hostBlastRadiusRequest`
+  mirroring `go/internal/mcp/impact/routes.go` verbatim, copying only present
+  non-nil body fields (`uid`, `arn`, `instance_id`, `hostname`, `limit` with
+  integral `float64` coerced to `int`).
+- `internal/router/testdata/catalog_seeding_goldens.json` updates 1 golden
+  cell shifted by the 181 -> 183 BM25 corpus adjustment (`"analyze pre change
+  impact"` `catalog_free_top5` rank 5 moves from
+  `list_security_alert_reconciliations` to `plan_developer_change`; all 14
+  `seeded_top5` rankings stay unchanged).
+- All 6 query keys on `list_toxic_exposure_combinations` and 5 body keys on
+  `investigate_host_blast_radius` are verified 1:1 against the live dispatcher
+  and schema (`TestToxicCombinationsCoversRouteReadKeys`,
+  `TestHostBlastRadiusCoversRouteReadKeys`, and
+  `internal/dispatch.TestToxicAndHostBlastRouteForwardedKeysDeclaredInSchema`).
+- Pinned by `TestRegistryReseedToxicCombinationsAndHostBlastRadius`,
+  `TestRouteOwnsListToxicExposureCombinations`,
+  `TestRouteForwardsBadValuesVerbatimAndSkipsNil`,
+  `TestRouteOwnsInvestigateHostBlastRadius`,
+  `TestToxicCombinationsRouteResolution`, `TestHostBlastRadiusRouteResolution`,
+  `TestToxicCombinationsAndHostBlastRadiusDispatchToCore`,
+  `TestCallToxicCombinationsAndHostBlastRadiusValidAndInvalid`,
+  `TestFindToolDiscoversToxicCombinationsAndHostBlastRadius`, and
+  `TestDirectAndRoutedToxicCombinationsAndHostBlastRadius`.
+
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
 
 The tool descriptions now state, per family, which selector wins and when to
@@ -663,9 +734,10 @@ Closed-world validation (eshu-hq/eshu-mcp#86) now honors an explicit
 `additionalProperties: false`: a key the schema does not declare is rejected
 with an `additionalProperties` field error naming it, so a `call_tool` wrapper
 typo fails validation instead of dispatching into a route refusal. The router
-pair (`find_tool`, `call_tool`), `trace_repo_to_infrastructure`, and
-`list_deployment_config_inventory` (2 of the
-181 target tools) declare `additionalProperties: false`, so undeclared argument
+pair (`find_tool`, `call_tool`), `trace_repo_to_infrastructure`,
+`list_deployment_config_inventory`, `list_toxic_exposure_combinations`, and
+`investigate_host_blast_radius` (4 of the
+183 target tools) declare `additionalProperties: false`, so undeclared argument
 keys on those tools fail edge schema validation before reaching dispatch or
 core. Following the declare-or-remove follow-ups (#76, #78, #79, #80) landed in
 the reseed above, the 3 whole-map pass-through tools declare

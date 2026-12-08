@@ -14,11 +14,15 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   `eshu-hq/eshu#12222` (`2dd82cf213ee8e698f1e97802df207d290f442da`, adding
   `trace_repo_to_infrastructure`), plus the `#12308` appendix
   (`961e7903157d8d84823bf6ba94981e576566af8f`, checked at `fe7412f880ed`,
-  adding `list_deployment_config_inventory`), bringing the served registry from
-  180 to 181 tools. Landed ahead of a full `fe7412f880ed` reseed so core
-  parity stays isolated to Epic `#12318`; re-pin to the `eshu` `main` merge
-  commit on the next full reseed.
-  Prior seeds served 180 tools (Wave 4 `#12222`) and 179 tools (Wave 3 `#12224`/`#12225`).
+  adding `list_deployment_config_inventory`), plus the `#12306` appendix
+  (`b6c9244e4a0b24addf8c15f62a288ac1d8c10c3b`, PR `#12396`, adding
+  `list_toxic_exposure_combinations` and `investigate_host_blast_radius`),
+  bringing the served registry from 181 to 183 tools. Landed ahead of a full
+  `b6c9244e4a0b` reseed so core parity stays isolated to Wave 2C
+  (`eshu-hq/eshu#12306`); re-pin to the `eshu` `main` merge commit on the
+  next full reseed.
+  Prior seeds served 181 tools (`#12308`), 180 tools (Wave 4 `#12222`), and
+  179 tools (Wave 3 `#12224`/`#12225`).
 - Ownership map: `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` (relocated from
   `go/cmd/api` in `eshu-hq/eshu#11578`, originally moved from
   `go/cmd/mcp-server` after `eshu-hq/eshu#9679`; the satellite keeps a
@@ -27,10 +31,12 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   `docs/internal/evidence/8873-eshu-mcp-destination-plan.md` in the source
   tree.
 
-Note: the served contract pins 181 tools (`census_count_constant = 181`,
+Note: the served contract pins 183 tools (`census_count_constant = 183`,
 combining the 176 tools at `21101490ed`, the three Wave 3 tools from
 `eshu#12224` and `eshu#12225`, the Wave 4 tool `trace_repo_to_infrastructure`
-from `eshu#12222`, and `list_deployment_config_inventory` from `eshu#12308`).
+from `eshu#12222`, `list_deployment_config_inventory` from `eshu#12308`, and
+`list_toxic_exposure_combinations` + `investigate_host_blast_radius` from
+`eshu#12306`).
 The former appendix tools (`search_php_configuration`,
 `list_ssm_host_inventory` from `#9670`; `list_service_api_endpoints`
 from `#10477`; `list_service_downstream_consumers` from `#10535`) are
@@ -109,6 +115,22 @@ future reseeds). The source base commit stays pinned at `21101490ed` while
 Byte-for-byte re-render from independent frozen pre-`#12308` (`cf112b8`) seed
 facts is pinned in `scripts/seed/test_render.py`.
 
+Appendix (#12306): `eshu` `main` `b6c9244e4a0b` (PR `#12396`) adds
+`list_toxic_exposure_combinations` (`go/internal/mcp/security/tools.go` and
+`routes.go`, route `GET /api/v0/security/toxic-combinations`) and
+`investigate_host_blast_radius` (`go/internal/mcp/impact/tools.go` and
+`routes.go`, route `POST /api/v0/impact/host-blast-radius`). Both are mirrored
+verbatim from the `b6c9244e4a0b` seed facts and re-applied over pre-`#12306`
+seed facts via `apply_contract_parity_12306` and `apply_sweep_parity_12306` in
+`scripts/seed/parity_overlays.py` as entries 182 and 183 (0-based indices
+181 and 182, appended after `list_deployment_config_inventory` at 180).
+The source base commit stays pinned at `21101490ed` while `tools.json` and
+`tool_definitions.json` serve 183 tools and `CUTOVER_OWNERSHIP.md` adds
+`GET /api/v0/security/toxic-combinations` and
+`POST /api/v0/impact/host-blast-radius`. Byte-for-byte re-render from
+independent frozen pre-`#12306` (`8555b1f`) seed facts is pinned in
+`scripts/seed/test_render.py`.
+
 ## File mapping
 
 | This file | Source | Class |
@@ -120,8 +142,10 @@ facts is pinned in `scripts/seed/test_render.py`.
 ## Hashes (source commit)
 
 - `CUTOVER_OWNERSHIP.md`:
-  `d514bade14c52cf235c495f2c60b1545e5f2f4483ff98bcf6ff2a23abcdf96a1`
-  (prior seeds: `fe3c66c9182ab34351b3e1a0ecd8a5b015f54ad7b90d73102e9072649f92f881`
+  `0773135b395079246e68881a33228b6975a0c97a73daad1834c223e3123f08bd`
+  (prior seeds: `d514bade14c52cf235c495f2c60b1545e5f2f4483ff98bcf6ff2a23abcdf96a1`
+  at `#12308`,
+  `fe3c66c9182ab34351b3e1a0ecd8a5b015f54ad7b90d73102e9072649f92f881`
   at Wave 4 `#12222`,
   `0eecc859d466d4d362c7f2ec9e63f167d21c142165ab0a582ab61359c9dbce99`
   at Wave 3 `#12224`/`#12225`, `665648e782190674e29ad4c7112fec99f6c56b9c6cdd4951fe5b880a37a3f968`
