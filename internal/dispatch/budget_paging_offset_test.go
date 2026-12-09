@@ -118,9 +118,14 @@ func TestBudgetPagingOffsetListTools(t *testing.T) {
 			if pag["has_more"] != true || pag["budget_trimmed"] != true {
 				t.Errorf("pagination flags = (has_more=%v, budget_trimmed=%v), want (true, true)", pag["has_more"], pag["budget_trimmed"])
 			}
-			wantPages := (500 + len(kept) - 1) / len(kept)
-			if intVal(pag, "total_pages") != wantPages {
-				t.Errorf("pagination.total_pages = %v, want %d", pag["total_pages"], wantPages)
+			// total_pages must stay consistent with pagination.limit (ceil(500/10)=50)
+			// rather than inflating from the trimmed keep count, and offset current_page
+			// must be preserved.
+			if intVal(pag, "total_pages") != 50 {
+				t.Errorf("pagination.total_pages = %v, want 50", pag["total_pages"])
+			}
+			if intVal(pag, "current_page") != 5 {
+				t.Errorf("pagination.current_page = %v, want 5", pag["current_page"])
 			}
 			nextArgs := mustMap(t, pag["next_args"], "pagination next_args")
 			if intVal(nextArgs, "offset") != wantNextOffset {
@@ -175,9 +180,69 @@ func TestBudgetPagingOffsetListTools(t *testing.T) {
 			t.Errorf("next_offset = %v, want %d", page["next_offset"], 16+len(kept))
 		}
 		pag := mustMap(t, page["pagination"], "pagination")
+		if intVal(pag, "total_pages") != 15 {
+			t.Errorf("pagination.total_pages = %v, want 15 (ceil(120/8))", pag["total_pages"])
+		}
+		if intVal(pag, "current_page") != 3 {
+			t.Errorf("pagination.current_page = %v, want 3 (16/8+1)", pag["current_page"])
+		}
 		nextArgs := mustMap(t, pag["next_args"], "next_args")
 		if intVal(nextArgs, "offset") != 16+len(kept) {
 			t.Errorf("pagination.next_args.offset = %v, want %d", nextArgs["offset"], 16+len(kept))
+		}
+	})
+
+	t.Run("bounded_pages_trim_preserves_total_pages_and_continuation_guidance", func(t *testing.T) {
+		t.Parallel()
+
+		rows := make([]any, 0, 10)
+		for i := 0; i < 10; i++ {
+			rows = append(rows, map[string]any{
+				"finding_id": fmt.Sprintf("bounded-%02d", i),
+				"details":    strings.Repeat("b", 1200),
+			})
+		}
+		data := map[string]any{
+			"findings":  rows,
+			"count":     float64(len(rows)),
+			"limit":     float64(10),
+			"offset":    float64(0),
+			"truncated": true,
+			"pagination": map[string]any{
+				"mode":                  "offset",
+				"returned":              float64(len(rows)),
+				"limit":                 float64(10),
+				"total_count":           float64(60),
+				"total_count_accuracy":  "exact",
+				"total_pages":           float64(6),
+				"current_page":          float64(1),
+				"has_more":              true,
+				"next_args":             map[string]any{"offset": float64(10)},
+				"suggested_rollup_tool": "count_security_findings",
+			},
+		}
+		env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
+		full := &Result{Value: env, Envelope: env, Shape: resultshape.Structured}
+
+		paged := applyResponseBudget(full, "list_security_findings", 5000, nil)
+		if paged.IsError {
+			t.Fatalf("expected budget-trimmed page, got error: %+v", paged.Envelope)
+		}
+		page := mustMap(t, paged.Envelope.Data, "paged data")
+		kept := mustSlice(t, page["findings"], "findings")
+		if len(kept) < 1 || len(kept) >= len(rows) {
+			t.Fatalf("kept = %d, want proper prefix of %d", len(kept), len(rows))
+		}
+		pag := mustMap(t, page["pagination"], "pagination")
+		if intVal(pag, "total_pages") != 6 {
+			t.Errorf("pagination.total_pages = %v, want 6 (ceil(60/10), not inflated by kept=%d)", pag["total_pages"], len(kept))
+		}
+		if intVal(pag, "current_page") != 1 {
+			t.Errorf("pagination.current_page = %v, want 1", pag["current_page"])
+		}
+		summary := RenderToolResult("list_security_findings", paged).Content[0].Text
+		if !strings.Contains(summary, "page 1 of 6") || !strings.Contains(summary, "Pass next_args") {
+			t.Errorf("summary = %q, want bounded page 1 of 6 with Pass next_args guidance", summary)
 		}
 	})
 

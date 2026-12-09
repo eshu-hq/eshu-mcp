@@ -299,4 +299,71 @@ func TestRawOverBudgetAdaptiveLimitHalving(t *testing.T) {
 			t.Errorf("Dispatch(limit=1) made %d calls, want 1", got)
 		}
 	})
+
+	t.Run("halves_all_the_way_from_max_limit_200_down_to_1", func(t *testing.T) {
+		t.Parallel()
+
+		var seenLimits []int
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			limitVal, err := strconv.Atoi(r.URL.Query().Get("limit"))
+			if err != nil {
+				t.Errorf("parse limit %q: %v", r.URL.Query().Get("limit"), err)
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			seenLimits = append(seenLimits, limitVal)
+			w.Header().Set("Content-Type", "application/json")
+			if limitVal > 1 {
+				if _, werr := w.Write([]byte(strings.Repeat("x", readcontract.DefaultResponseByteBudget+1))); werr != nil {
+					t.Errorf("write oversized body: %v", werr)
+				}
+				return
+			}
+			env := &ResponseEnvelope{
+				Data: map[string]any{
+					"findings": []any{map[string]any{"uid": "csf:0000", "details": strings.Repeat("y", 1024)}},
+					"count":    1,
+					"limit":    1,
+					"offset":   0,
+					"pagination": map[string]any{
+						"mode":                 "offset",
+						"returned":             1,
+						"limit":                1,
+						"total_count":          200,
+						"total_count_accuracy": "exact",
+						"total_pages":          200,
+						"current_page":         1,
+						"has_more":             true,
+						"next_args":            map[string]any{"offset": 1},
+					},
+				},
+				Truth: freshTruth(),
+			}
+			if encErr := json.NewEncoder(w).Encode(env); encErr != nil {
+				t.Errorf("encode response: %v", encErr)
+			}
+		}))
+		t.Cleanup(srv.Close)
+
+		client := testClient(t, srv.URL)
+		ctx := resultshape.WithOverride(context.Background(), resultshape.Structured)
+		res, err := Dispatch(ctx, client, "list_security_findings", map[string]any{"limit": float64(200)}, "", nil, DefaultOptions())
+		if err != nil || res == nil || res.IsError {
+			t.Fatalf("Dispatch(limit=200->1) = (%+v, %v), want retried success at limit=1", res, err)
+		}
+		wantLimits := []int{200, 100, 50, 25, 12, 6, 3, 1}
+		if len(seenLimits) != len(wantLimits) {
+			t.Fatalf("seenLimits = %v, want %v", seenLimits, wantLimits)
+		}
+		for i, want := range wantLimits {
+			if seenLimits[i] != want {
+				t.Errorf("seenLimits[%d] = %d, want %d (all=%v)", i, seenLimits[i], want, seenLimits)
+			}
+		}
+		page := mustMap(t, res.Envelope.Data, "paged data")
+		pag := mustMap(t, page["pagination"], "pagination")
+		if pag["budget_trimmed"] != true {
+			t.Errorf("pagination.budget_trimmed = %v, want true", pag["budget_trimmed"])
+		}
+	})
 }

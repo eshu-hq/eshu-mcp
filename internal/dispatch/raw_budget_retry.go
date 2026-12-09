@@ -16,8 +16,10 @@ import (
 
 const (
 	// maxRawBudgetLimitRetries bounds adaptive limit halving when core answers
-	// a list tool with a raw body over the 256 KiB wire read cap.
-	maxRawBudgetLimitRetries = 6
+	// a list tool with a raw body over the 256 KiB wire read cap. Ten halvings
+	// reach limit=1 from any limit up to 1024 (including registry max 200:
+	// 200 -> 100 -> 50 -> 25 -> 12 -> 6 -> 3 -> 1 in 7 halvings).
+	maxRawBudgetLimitRetries = 10
 
 	// defaultRawBudgetRetryLimit is used as the initial limit when a known list
 	// tool schema declares an integer limit property without a default value.

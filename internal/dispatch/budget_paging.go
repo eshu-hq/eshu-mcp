@@ -158,9 +158,12 @@ func buildTrimmedPagination(
 	pag["has_more"] = true
 	pag["budget_trimmed"] = true
 
-	if _, hasLimit := optionalIntVal(pag, "limit"); !hasLimit {
+	pageLimit, hasLimit := optionalIntVal(pag, "limit")
+	if !hasLimit || pageLimit <= 0 {
 		if limit, ok := optionalIntVal(data, "limit"); ok && limit > 0 {
 			pag["limit"] = limit
+			pageLimit = limit
+			hasLimit = true
 		}
 	}
 
@@ -180,9 +183,17 @@ func buildTrimmedPagination(
 			accuracy = "exact"
 		}
 		pag["total_count_accuracy"] = accuracy
-		pag["total_pages"] = ceilDiv(totalCount, keep)
-		if spec.mode == pagingModeOffset && offset == 0 {
-			pag["current_page"] = 1
+		pageSize := pageLimit
+		if !hasLimit || pageSize <= 0 {
+			pageSize = keep
+		}
+		pag["total_pages"] = ceilDiv(totalCount, pageSize)
+		if spec.mode == pagingModeOffset {
+			if existingPage, ok := optionalIntVal(pag, "current_page"); ok && existingPage > 0 {
+				pag["current_page"] = existingPage
+			} else if pageSize > 0 {
+				pag["current_page"] = (offset / pageSize) + 1
+			}
 		} else if spec.mode == pagingModeCursor && intVal(pag, "current_page") == 1 {
 			pag["current_page"] = 1
 		} else {
