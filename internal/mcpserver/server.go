@@ -79,7 +79,7 @@ func NewServer(tools []registry.ToolDefinition, dispatch Dispatcher, logger *slo
 		logger:             logger,
 		dispatch:           dispatch,
 		sessions:           make(map[string]*sseSession),
-		streamableSessions: newStreamableSessionStore(),
+		streamableSessions: newStreamableSessionStore(logger),
 		estateCache:        newEstateContextCache(),
 	}
 	for _, opt := range opts {
@@ -313,7 +313,7 @@ func (s *Server) handleMessage(ctx context.Context, req *jsonrpcRequest, authHea
 			},
 		}
 
-	case "notifications/initialized":
+	case "notifications/initialized", "notifications/cancelled":
 		return nil // notification, no response
 
 	case "tools/list":

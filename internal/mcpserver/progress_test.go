@@ -19,6 +19,21 @@ import (
 	"github.com/eshu-hq/eshu-mcp/internal/dispatch"
 )
 
+func waitForProgressFrames(t *testing.T, rec *syncRecorder, minCount int) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		rec.mu.Lock()
+		n := strings.Count(rec.Body.String(), `"notifications/progress"`)
+		rec.mu.Unlock()
+		if n >= minCount {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for %d progress frames", minCount)
+}
+
 func parseSSEDataFrames(t *testing.T, body string) []map[string]any {
 	t.Helper()
 	var frames []map[string]any
@@ -75,17 +90,7 @@ func TestStreamableHTTPProgressNotificationsOnSlowCall(t *testing.T) {
 	}()
 
 	<-started
-	// Wait deterministically until at least 2 progress frames have been flushed.
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		rec.mu.Lock()
-		body := rec.Body.String()
-		rec.mu.Unlock()
-		if strings.Count(body, `"notifications/progress"`) >= 2 {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	waitForProgressFrames(t, rec, 2)
 	close(release)
 	<-done
 
@@ -193,16 +198,7 @@ func TestStreamableHTTPProgressNumericTokenAndFastNoProgress(t *testing.T) {
 		slowNumeric.Handler(nil).ServeHTTP(sRec, sReq)
 	}()
 	<-started
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		sRec.mu.Lock()
-		hasProg := strings.Contains(sRec.Body.String(), `"notifications/progress"`)
-		sRec.mu.Unlock()
-		if hasProg {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	waitForProgressFrames(t, sRec, 1)
 	close(release)
 	<-done
 	frames := parseSSEDataFrames(t, sRec.Body.String())
@@ -250,17 +246,7 @@ func TestStreamableHTTPClientDisconnectCancelsUpstream(t *testing.T) {
 	}()
 
 	<-started
-	// Wait for at least one progress notification before disconnecting client.
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		rec.mu.Lock()
-		hasProg := strings.Contains(rec.Body.String(), `"notifications/progress"`)
-		rec.mu.Unlock()
-		if hasProg {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	waitForProgressFrames(t, rec, 1)
 
 	cancel()
 	select {
@@ -313,16 +299,7 @@ func TestLegacySSESessionProgressNotificationsAndDisconnectCancel(t *testing.T) 
 	}()
 
 	<-started
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		sseRec.mu.Lock()
-		hasProg := strings.Contains(sseRec.Body.String(), `"notifications/progress"`)
-		sseRec.mu.Unlock()
-		if hasProg {
-			break
-		}
-		time.Sleep(5 * time.Millisecond)
-	}
+	waitForProgressFrames(t, sseRec, 1)
 	close(release)
 
 	if code := <-postDone; code != http.StatusAccepted {
@@ -357,20 +334,25 @@ func TestLegacySSESessionProgressNotificationsAndDisconnectCancel(t *testing.T) 
 		smux := srv.Handler(nil)
 		ep, _, dropSSE := openSSESession(t, smux, "/sse", "Bearer k")
 
-		callDone := make(chan struct{})
+		callDone := make(chan int, 1)
 		go func() {
-			defer close(callDone)
 			req := httptest.NewRequest(http.MethodPost, ep, strings.NewReader(
 				`{"jsonrpc":"2.0","id":22,"method":"tools/call","params":{"name":"count_repositories_by_language","arguments":{"language":"go"},"_meta":{"progressToken":"sse-drop"}}}`))
 			req.Header.Set("Authorization", "Bearer k")
-			smux.ServeHTTP(httptest.NewRecorder(), req)
+			rec := httptest.NewRecorder()
+			smux.ServeHTTP(rec, req)
+			callDone <- rec.Code
 		}()
 		<-sseStarted
 		dropSSE()
+		var gotCode int
 		select {
-		case <-callDone:
+		case gotCode = <-callDone:
 		case <-time.After(2 * time.Second):
 			t.Fatal("SSE-linked POST did not exit after SSE stream closed")
+		}
+		if gotCode != http.StatusNotFound {
+			t.Errorf("SSE-linked POST status after SSE disconnect = %d, want 404", gotCode)
 		}
 		if !sseCancelled.Load() {
 			t.Error("upstream dispatch was not cancelled when SSE session closed")
@@ -415,4 +397,90 @@ func TestStreamableHTTPProgressSkippedWithoutAcceptOrToken(t *testing.T) {
 	if !strings.HasPrefix(recNoToken.Header().Get("Content-Type"), "application/json") {
 		t.Errorf("no progressToken got Content-Type %q, want application/json", recNoToken.Header().Get("Content-Type"))
 	}
+}
+
+func TestProgressWorkerPanicIsolation(t *testing.T) {
+	t.Parallel()
+
+	const body = `{"jsonrpc":"2.0","id":41,"method":"tools/call","params":{"name":"count_repositories_by_language","arguments":{"language":"go"},"_meta":{"progressToken":"tok-panic"}}}`
+	t.Run("streamable_pre_header_repanics_on_request_goroutine", func(t *testing.T) {
+		t.Parallel()
+		quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
+		srv := NewServer(registry.Definitions(), func(_ context.Context, _ string, _ map[string]any, _ string) (any, error) {
+			panic("boom-secret-pre")
+		}, quiet, "eshu-mcp-test", "test", WithTransportAuth(EdgeAuthMiddleware("", quiet)), WithProgressInterval(time.Hour))
+		req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer k")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		req.Header.Set("MCP-Protocol-Version", "2025-06-18")
+		var recovered any
+		func() {
+			defer func() { recovered = recover() }()
+			srv.Handler(nil).ServeHTTP(httptest.NewRecorder(), req)
+		}()
+		if recovered != "boom-secret-pre" {
+			t.Fatalf("pre-header recovered = %v, want boom-secret-pre", recovered)
+		}
+	})
+
+	t.Run("streamable_post_sse_header_logs_and_terminates_cleanly", func(t *testing.T) {
+		t.Parallel()
+		var logBuf strings.Builder
+		logger := slog.New(slog.NewTextHandler(&logBuf, nil))
+		release := make(chan struct{})
+		srv := NewServer(registry.Definitions(), func(_ context.Context, _ string, _ map[string]any, _ string) (any, error) {
+			<-release
+			panic("boom-secret-post")
+		}, logger, "eshu-mcp-test", "test", WithTransportAuth(EdgeAuthMiddleware("", logger)), WithProgressInterval(10*time.Millisecond))
+		rec := &syncRecorder{ResponseRecorder: httptest.NewRecorder()}
+		req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer k")
+		req.Header.Set("Accept", "text/event-stream")
+		req.Header.Set("MCP-Protocol-Version", "2025-06-18")
+		done := make(chan any, 1)
+		go func() {
+			var r any
+			defer func() { done <- r }()
+			defer func() { r = recover() }()
+			srv.Handler(nil).ServeHTTP(rec, req)
+		}()
+		waitForProgressFrames(t, rec, 1)
+		close(release)
+		select {
+		case recovered := <-done:
+			if recovered != nil {
+				t.Fatalf("post-SSE-header panic propagated: %v", recovered)
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("post-SSE-header panicking call did not exit promptly")
+		}
+		logged := logBuf.String()
+		if !strings.Contains(logged, "panicked") {
+			t.Errorf("expected structured error log, got %q", logged)
+		}
+		if strings.Contains(logged, "boom-secret-post") {
+			t.Errorf("log leaked raw panic value: %q", logged)
+		}
+	})
+
+	t.Run("legacy_sse_post_repanics_on_request_goroutine", func(t *testing.T) {
+		t.Parallel()
+		quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
+		srv := NewServer(registry.Definitions(), func(_ context.Context, _ string, _ map[string]any, _ string) (any, error) {
+			panic("boom-secret-sse")
+		}, quiet, "eshu-mcp-test", "test", WithTransportAuth(EdgeAuthMiddleware("", quiet)), WithProgressInterval(time.Hour))
+		mux := srv.Handler(nil)
+		ep, _, drop := openSSESession(t, mux, "/sse", "Bearer k")
+		defer drop()
+		req := httptest.NewRequest(http.MethodPost, ep, strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer k")
+		var recovered any
+		func() {
+			defer func() { recovered = recover() }()
+			mux.ServeHTTP(httptest.NewRecorder(), req)
+		}()
+		if recovered != "boom-secret-sse" {
+			t.Fatalf("legacy SSE POST recovered = %v, want boom-secret-sse", recovered)
+		}
+	})
 }

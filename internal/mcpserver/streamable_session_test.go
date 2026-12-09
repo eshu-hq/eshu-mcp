@@ -4,7 +4,9 @@
 package mcpserver
 
 import (
+	"bytes"
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -233,7 +235,7 @@ func TestStreamableHTTPSessionConcurrentLifecycle(t *testing.T) {
 		t.Errorf("active sessions after all deletes = %d, want 0", active)
 	}
 
-	// Verify full 184-tool 2025-06-18 tools/list stays bounded (< 32 KiB overhead over 2024-11-05).
+	// Verify full 184-tool 2025-06-18 tools/list stays bounded (<= 40 KiB overhead over 2024-11-05).
 	rec2024 := postStreamable(t, mux, "/mcp", `{"jsonrpc":"2.0","id":10,"method":"tools/list"}`,
 		map[string]string{"Authorization": "Bearer k", "MCP-Protocol-Version": "2024-11-05"})
 	rec2025 := postStreamable(t, mux, "/mcp", `{"jsonrpc":"2.0","id":11,"method":"tools/list"}`,
@@ -242,4 +244,130 @@ func TestStreamableHTTPSessionConcurrentLifecycle(t *testing.T) {
 	if overhead <= 0 || overhead > 40*1024 {
 		t.Errorf("2025-06-18 tools/list outputSchema overhead = %d bytes, want 1..40960", overhead)
 	}
+
+	// notifications/cancelled is accepted as a valid MCP notification (202 Accepted, empty body).
+	cancelRec := postStreamable(t, mux, "/mcp",
+		`{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1,"reason":"client timeout"}}`,
+		map[string]string{"Authorization": "Bearer k", "MCP-Protocol-Version": "2025-06-18"})
+	if cancelRec.Code != http.StatusAccepted {
+		t.Errorf("POST /mcp notifications/cancelled = %d, want 202 (body: %s)", cancelRec.Code, cancelRec.Body.String())
+	}
+	if cancelRec.Body.Len() != 0 {
+		t.Errorf("POST /mcp notifications/cancelled body = %q, want empty", cancelRec.Body.String())
+	}
+}
+
+func TestStreamableSessionPerPrincipalCapAndGlobalEvictionTelemetry(t *testing.T) {
+	t.Parallel()
+
+	t.Run("principal_flood_only_evicts_own_sessions", func(t *testing.T) {
+		t.Parallel()
+		core := &stubCore{t: t, status: 200, body: `{}`}
+		mcp, cleanup := testServer(core, registry.Definitions(),
+			WithMaxStreamableSessions(10),
+			WithMaxStreamableSessionsPerPrincipal(3),
+		)
+		defer cleanup()
+		mux := mcp.Handler(nil)
+
+		initA := postStreamable(t, mux, "/mcp",
+			`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`,
+			map[string]string{"Authorization": "Bearer principal-a"})
+		if initA.Code != http.StatusOK {
+			t.Fatalf("principal A initialize = %d, want 200", initA.Code)
+		}
+		sidA := initA.Header().Get("Mcp-Session-Id")
+
+		// Principal B floods past both its per-principal cap (3) and would exceed the
+		// global cap (10) if uncapped; only Principal B's oldest sessions are evicted.
+		var bSIDs []string
+		for i := 0; i < 12; i++ {
+			rec := postStreamable(t, mux, "/mcp",
+				`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`,
+				map[string]string{"Authorization": "Bearer principal-b"})
+			if rec.Code != http.StatusOK {
+				t.Fatalf("principal B initialize #%d = %d, want 200", i, rec.Code)
+			}
+			bSIDs = append(bSIDs, rec.Header().Get("Mcp-Session-Id"))
+		}
+
+		// Principal A's session must still be alive and usable.
+		pingA := postStreamable(t, mux, "/mcp", `{"jsonrpc":"2.0","id":2,"method":"ping"}`,
+			map[string]string{"Authorization": "Bearer principal-a", "Mcp-Session-Id": sidA, "MCP-Protocol-Version": "2025-06-18"})
+		if pingA.Code != http.StatusOK {
+			t.Errorf("principal A ping after B flood = %d, want 200 (body: %s)", pingA.Code, pingA.Body.String())
+		}
+
+		// Principal B's oldest sessions are evicted (404); its 3 newest remain alive (200).
+		for i, sid := range bSIDs {
+			rec := postStreamable(t, mux, "/mcp", `{"jsonrpc":"2.0","id":3,"method":"ping"}`,
+				map[string]string{"Authorization": "Bearer principal-b", "Mcp-Session-Id": sid, "MCP-Protocol-Version": "2025-06-18"})
+			want := http.StatusNotFound
+			if i >= len(bSIDs)-3 {
+				want = http.StatusOK
+			}
+			if rec.Code != want {
+				t.Errorf("principal B session[%d] ping = %d, want %d", i, rec.Code, want)
+			}
+		}
+		if active := mcp.StreamableSessionsActive(); active != 4 {
+			t.Errorf("active sessions = %d, want 4 (1 for A + 3 for B)", active)
+		}
+	})
+
+	t.Run("global_cap_eviction_emits_warn_without_secrets", func(t *testing.T) {
+		t.Parallel()
+		var logBuf bytes.Buffer
+		logger := slog.New(slog.NewTextHandler(&logBuf, nil))
+		mcp := NewServer(registry.Definitions(), nil, logger, "eshu-mcp-test", "test",
+			WithTransportAuth(EdgeAuthMiddleware("", logger)),
+			WithMaxStreamableSessions(2),
+			WithMaxStreamableSessionsPerPrincipal(2),
+		)
+		mux := mcp.Handler(nil)
+
+		initFor := func(token string) string {
+			rec := postStreamable(t, mux, "/mcp",
+				`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`,
+				map[string]string{"Authorization": "Bearer " + token})
+			if rec.Code != http.StatusOK {
+				t.Fatalf("initialize %s = %d", token, rec.Code)
+			}
+			return rec.Header().Get("Mcp-Session-Id")
+		}
+
+		sidA := initFor("secret-token-alpha")
+		sidB := initFor("secret-token-beta")
+		sidC := initFor("secret-token-gamma")
+
+		if rec := postStreamable(t, mux, "/mcp", `{"jsonrpc":"2.0","id":2,"method":"ping"}`,
+			map[string]string{"Authorization": "Bearer secret-token-alpha", "Mcp-Session-Id": sidA}); rec.Code != http.StatusNotFound {
+			t.Errorf("evicted global oldest session ping = %d, want 404", rec.Code)
+		}
+		if rec := postStreamable(t, mux, "/mcp", `{"jsonrpc":"2.0","id":2,"method":"ping"}`,
+			map[string]string{"Authorization": "Bearer secret-token-beta", "Mcp-Session-Id": sidB}); rec.Code != http.StatusOK {
+			t.Errorf("surviving session B ping = %d, want 200", rec.Code)
+		}
+		if rec := postStreamable(t, mux, "/mcp", `{"jsonrpc":"2.0","id":2,"method":"ping"}`,
+			map[string]string{"Authorization": "Bearer secret-token-gamma", "Mcp-Session-Id": sidC}); rec.Code != http.StatusOK {
+			t.Errorf("surviving session C ping = %d, want 200", rec.Code)
+		}
+
+		logged := logBuf.String()
+		for _, want := range []string{
+			"streamable mcp session evicted at global cap",
+			"active=2",
+			"global_cap=2",
+			"cross_principal=true",
+		} {
+			if !strings.Contains(logged, want) {
+				t.Errorf("global eviction log missing %q:\n%s", want, logged)
+			}
+		}
+		for _, forbidden := range []string{"secret-token-alpha", "secret-token-beta", "secret-token-gamma", sidA} {
+			if strings.Contains(logged, forbidden) {
+				t.Errorf("global eviction log leaked %q:\n%s", forbidden, logged)
+			}
+		}
+	})
 }

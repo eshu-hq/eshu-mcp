@@ -320,6 +320,11 @@ func (s *Server) handleHTTPMessage(w http.ResponseWriter, r *http.Request) {
 			var completed bool
 			resp, completed = s.runSSEMessageWithProgress(ctx, sess, &req, r.Header.Get("Authorization"), token, toolName)
 			if !completed {
+				if r.Context().Err() == nil {
+					s.logger.Warn("sse session closed during tools/call",
+						"session_id", sessionID, "method", "mcp_message")
+					writeSessionNotFoundError(w)
+				}
 				return
 			}
 		} else {
@@ -413,6 +418,7 @@ func (w *statusRecorder) Flush() {
 var knownMCPMethods = map[string]bool{
 	"initialize":                true,
 	"notifications/initialized": true,
+	"notifications/cancelled":   true,
 	"tools/list":                true,
 	"tools/call":                true,
 	"resources/list":            true,

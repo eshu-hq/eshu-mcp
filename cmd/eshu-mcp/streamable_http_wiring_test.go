@@ -120,4 +120,18 @@ func TestWireServerMountsStreamableHTTPEndpoint(t *testing.T) {
 	if delRec.Code != http.StatusNoContent {
 		t.Fatalf("DELETE /mcp = %d, want 204", delRec.Code)
 	}
+
+	afterDelRec := httptest.NewRecorder()
+	mux.ServeHTTP(afterDelRec, httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	var afterHealth struct {
+		StreamableSessions struct {
+			Active int64 `json:"active"`
+		} `json:"streamable_sessions"`
+	}
+	if err := json.Unmarshal(afterDelRec.Body.Bytes(), &afterHealth); err != nil {
+		t.Fatalf("decode /healthz after DELETE: %v", err)
+	}
+	if afterHealth.StreamableSessions.Active != 0 {
+		t.Errorf("/healthz streamable_sessions.active after DELETE = %d, want 0", afterHealth.StreamableSessions.Active)
+	}
 }

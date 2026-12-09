@@ -113,6 +113,31 @@ func writeSSEDataFrame(w http.ResponseWriter, flusher http.Flusher, payload []by
 	return nil
 }
 
+type progressCallResult struct {
+	resp       *jsonrpcResponse
+	panicked   bool
+	panicValue any
+}
+
+// startProgressCall executes s.handleMessage on a child worker goroutine and
+// recovers any panic so the caller waiting on the returned buffered channel
+// never hangs and the process is never crashed by an unrecovered goroutine
+// panic.
+func (s *Server) startProgressCall(ctx context.Context, req *jsonrpcRequest, authHeader string) <-chan progressCallResult {
+	resultCh := make(chan progressCallResult, 1)
+	go func() {
+		var res progressCallResult
+		defer func() {
+			if r := recover(); r != nil {
+				res = progressCallResult{panicked: true, panicValue: r}
+			}
+			resultCh <- res
+		}()
+		res.resp = s.handleMessage(ctx, req, authHeader)
+	}()
+	return resultCh
+}
+
 // serveStreamableWithProgress executes a tools/call over POST /mcp while
 // owning the http.ResponseWriter exclusively on the request goroutine. If the
 // tool completes before the first progress tick, the response is written as
@@ -133,10 +158,7 @@ func (s *Server) serveStreamableWithProgress(
 	callCtx, cancelCall := context.WithCancel(ctx)
 	defer cancelCall()
 
-	resultCh := make(chan *jsonrpcResponse, 1)
-	go func() {
-		resultCh <- s.handleMessage(callCtx, req, authHeader)
-	}()
+	resultCh := s.startProgressCall(callCtx, req, authHeader)
 
 	ticker := time.NewTicker(s.effectiveProgressInterval())
 	defer ticker.Stop()
@@ -144,18 +166,32 @@ func (s *Server) serveStreamableWithProgress(
 	streamed := false
 	step := 0
 
-	finish := func(resp *jsonrpcResponse) {
-		if resp == nil {
+	handlePanic := func(val any) {
+		if !streamed {
+			panic(val)
+		}
+		s.logger.Error("mcp streamable tools/call worker panicked after sse headers flushed",
+			"tool", toolName,
+			"panic_type", fmt.Sprintf("%T", val),
+		)
+	}
+
+	finish := func(res progressCallResult) {
+		if res.panicked {
+			handlePanic(res.panicValue)
+			return
+		}
+		if res.resp == nil {
 			if !streamed {
 				w.WriteHeader(http.StatusAccepted)
 			}
 			return
 		}
 		if !streamed {
-			writeJSONRPCResponse(w, resp)
+			writeJSONRPCResponse(w, res.resp)
 			return
 		}
-		encoded, err := json.Marshal(resp)
+		encoded, err := json.Marshal(res.resp)
 		if err != nil {
 			return
 		}
@@ -166,17 +202,19 @@ func (s *Server) serveStreamableWithProgress(
 
 	for {
 		select {
-		case resp := <-resultCh:
-			finish(resp)
+		case res := <-resultCh:
+			finish(res)
 			return
 		case <-callCtx.Done():
 			cancelCall()
-			<-resultCh
+			if res := <-resultCh; res.panicked {
+				handlePanic(res.panicValue)
+			}
 			return
 		case <-ticker.C:
 			select {
-			case resp := <-resultCh:
-				finish(resp)
+			case res := <-resultCh:
+				finish(res)
 				return
 			default:
 			}
@@ -191,7 +229,9 @@ func (s *Server) serveStreamableWithProgress(
 			}
 			if err := writeSSEDataFrame(w, flusher, encoded); err != nil {
 				cancelCall()
-				<-resultCh
+				if res := <-resultCh; res.panicked {
+					handlePanic(res.panicValue)
+				}
 				return
 			}
 		}
@@ -213,10 +253,7 @@ func (s *Server) runSSEMessageWithProgress(
 	callCtx, cancelCall := context.WithCancel(ctx)
 	defer cancelCall()
 
-	resultCh := make(chan *jsonrpcResponse, 1)
-	go func() {
-		resultCh <- s.handleMessage(callCtx, req, authHeader)
-	}()
+	resultCh := s.startProgressCall(callCtx, req, authHeader)
 
 	ticker := time.NewTicker(s.effectiveProgressInterval())
 	defer ticker.Stop()
@@ -224,20 +261,30 @@ func (s *Server) runSSEMessageWithProgress(
 	step := 0
 	for {
 		select {
-		case resp := <-resultCh:
-			return resp, true
+		case res := <-resultCh:
+			if res.panicked {
+				panic(res.panicValue)
+			}
+			return res.resp, true
 		case <-callCtx.Done():
 			cancelCall()
-			<-resultCh
+			if res := <-resultCh; res.panicked {
+				panic(res.panicValue)
+			}
 			return nil, false
 		case <-sess.done:
 			cancelCall()
-			<-resultCh
+			if res := <-resultCh; res.panicked {
+				panic(res.panicValue)
+			}
 			return nil, false
 		case <-ticker.C:
 			select {
-			case resp := <-resultCh:
-				return resp, true
+			case res := <-resultCh:
+				if res.panicked {
+					panic(res.panicValue)
+				}
+				return res.resp, true
 			default:
 			}
 			step++
@@ -247,7 +294,9 @@ func (s *Server) runSSEMessageWithProgress(
 			}
 			if !sess.send(encoded) && sess.isClosed() {
 				cancelCall()
-				<-resultCh
+				if res := <-resultCh; res.panicked {
+					panic(res.panicValue)
+				}
 				return nil, false
 			}
 		}

@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -21,8 +22,9 @@ const (
 	mcpProtocolVersionHeader = "MCP-Protocol-Version"
 	mcpSessionIDHeader       = "Mcp-Session-Id"
 
-	defaultStreamableSessionTTL  = 30 * time.Minute
-	defaultMaxStreamableSessions = 4096
+	defaultStreamableSessionTTL              = 30 * time.Minute
+	defaultMaxStreamableSessions             = 4096
+	defaultMaxStreamableSessionsPerPrincipal = 64
 
 	// sessionNotFoundErrorCode sits in the JSON-RPC implementation-defined
 	// server error range alongside -32001 (principal mismatch) and -32002
@@ -53,6 +55,18 @@ func WithMaxStreamableSessions(limit int) ServerOption {
 	}
 }
 
+// WithMaxStreamableSessionsPerPrincipal caps the number of in-memory
+// Streamable HTTP sessions a single principal may hold concurrently. When a
+// principal hits this cap, its own least-recently-used session is evicted
+// before any other principal is affected. Values < 1 keep the default (64).
+func WithMaxStreamableSessionsPerPrincipal(limit int) ServerOption {
+	return func(s *Server) {
+		if limit >= 1 {
+			s.streamableSessions.maxPerPrincipal = limit
+		}
+	}
+}
+
 // StreamableSessionsActive reports the number of currently tracked Streamable
 // HTTP sessions (pruning expired entries first) for /healthz observability.
 func (s *Server) StreamableSessionsActive() int {
@@ -67,6 +81,7 @@ type streamableSession struct {
 	shape           resultshape.Mode
 	negotiatedShape resultshape.Mode
 	lastAccess      time.Time
+	lastSeq         uint64
 }
 
 type sessionLookupOutcome int
@@ -78,19 +93,24 @@ const (
 )
 
 type streamableSessionStore struct {
-	mu          sync.Mutex
-	sessions    map[string]*streamableSession
-	ttl         time.Duration
-	maxSessions int
-	now         func() time.Time
+	mu              sync.Mutex
+	sessions        map[string]*streamableSession
+	ttl             time.Duration
+	maxSessions     int
+	maxPerPrincipal int
+	nextSeq         uint64
+	logger          *slog.Logger
+	now             func() time.Time
 }
 
-func newStreamableSessionStore() *streamableSessionStore {
+func newStreamableSessionStore(logger *slog.Logger) *streamableSessionStore {
 	return &streamableSessionStore{
-		sessions:    make(map[string]*streamableSession),
-		ttl:         defaultStreamableSessionTTL,
-		maxSessions: defaultMaxStreamableSessions,
-		now:         time.Now,
+		sessions:        make(map[string]*streamableSession),
+		ttl:             defaultStreamableSessionTTL,
+		maxSessions:     defaultMaxStreamableSessions,
+		maxPerPrincipal: defaultMaxStreamableSessionsPerPrincipal,
+		logger:          logger,
+		now:             time.Now,
 	}
 }
 
@@ -108,6 +128,13 @@ func (st *streamableSessionStore) effectiveMax() int {
 	return st.maxSessions
 }
 
+func (st *streamableSessionStore) effectiveMaxPerPrincipal() int {
+	if st.maxPerPrincipal < 1 {
+		return defaultMaxStreamableSessionsPerPrincipal
+	}
+	return st.maxPerPrincipal
+}
+
 func (st *streamableSessionStore) pruneExpiredLocked(now time.Time) {
 	ttl := st.effectiveTTL()
 	for id, sess := range st.sessions {
@@ -117,29 +144,110 @@ func (st *streamableSessionStore) pruneExpiredLocked(now time.Time) {
 	}
 }
 
+func isOlderSession(candidate, current *streamableSession) bool {
+	if candidate.lastAccess.Equal(current.lastAccess) {
+		return candidate.lastSeq < current.lastSeq
+	}
+	return candidate.lastAccess.Before(current.lastAccess)
+}
+
+func (st *streamableSessionStore) countPrincipalLocked(principal string) int {
+	count := 0
+	for _, sess := range st.sessions {
+		if sess.principal == principal {
+			count++
+		}
+	}
+	return count
+}
+
+func (st *streamableSessionStore) oldestForPrincipalLocked(principal string) string {
+	var oldestID string
+	var oldest *streamableSession
+	for id, candidate := range st.sessions {
+		if candidate.principal != principal {
+			continue
+		}
+		if oldest == nil || isOlderSession(candidate, oldest) {
+			oldestID = id
+			oldest = candidate
+		}
+	}
+	return oldestID
+}
+
+func (st *streamableSessionStore) oldestGlobalLocked() (string, string) {
+	var oldestID string
+	var oldest *streamableSession
+	for id, candidate := range st.sessions {
+		if oldest == nil || isOlderSession(candidate, oldest) {
+			oldestID = id
+			oldest = candidate
+		}
+	}
+	if oldest == nil {
+		return "", ""
+	}
+	return oldestID, oldest.principal
+}
+
 func (st *streamableSessionStore) create(sess streamableSession) {
 	st.mu.Lock()
-	defer st.mu.Unlock()
 	now := st.now()
 	st.pruneExpiredLocked(now)
-	maxCap := st.effectiveMax()
-	for len(st.sessions) >= maxCap {
-		oldestID := ""
-		var oldestTime time.Time
-		for id, candidate := range st.sessions {
-			if oldestID == "" || candidate.lastAccess.Before(oldestTime) {
-				oldestID = id
-				oldestTime = candidate.lastAccess
-			}
-		}
+
+	perPrincipalCap := st.effectiveMaxPerPrincipal()
+	principalEvicted := 0
+	for st.countPrincipalLocked(sess.principal) >= perPrincipalCap {
+		oldestID := st.oldestForPrincipalLocked(sess.principal)
 		if oldestID == "" {
 			break
 		}
 		delete(st.sessions, oldestID)
+		principalEvicted++
 	}
+
+	maxCap := st.effectiveMax()
+	globalEvicted := 0
+	crossPrincipal := false
+	for len(st.sessions) >= maxCap {
+		oldestID, evictedPrincipal := st.oldestGlobalLocked()
+		if oldestID == "" {
+			break
+		}
+		if evictedPrincipal != sess.principal {
+			crossPrincipal = true
+		}
+		delete(st.sessions, oldestID)
+		globalEvicted++
+	}
+
+	st.nextSeq++
 	sess.lastAccess = now
+	sess.lastSeq = st.nextSeq
 	cp := sess
 	st.sessions[sess.id] = &cp
+	active := len(st.sessions)
+	logger := st.logger
+	st.mu.Unlock()
+
+	if logger != nil {
+		if principalEvicted > 0 {
+			logger.Debug("streamable mcp session evicted at per-principal cap",
+				"per_principal_cap", perPrincipalCap,
+				"evicted", principalEvicted,
+				"active", active,
+			)
+		}
+		if globalEvicted > 0 {
+			logger.Warn("streamable mcp session evicted at global cap",
+				"active", active,
+				"global_cap", maxCap,
+				"evicted", globalEvicted,
+				"cross_principal", crossPrincipal,
+			)
+		}
+	}
 }
 
 func (st *streamableSessionStore) lookup(id, principal string) (streamableSession, sessionLookupOutcome) {
@@ -157,7 +265,9 @@ func (st *streamableSessionStore) lookup(id, principal string) (streamableSessio
 	if sess.principal != "" && principal != sess.principal {
 		return streamableSession{}, sessionPrincipalMismatch
 	}
+	st.nextSeq++
 	sess.lastAccess = now
+	sess.lastSeq = st.nextSeq
 	return *sess, sessionFound
 }
 
