@@ -103,6 +103,48 @@ func TestRankAnchorMatchesAtMostOncePerTool(t *testing.T) {
 	}
 }
 
+func TestRankSharedAliasPropertyBoostsAtMostOnce(t *testing.T) {
+	t.Parallel()
+
+	// Both ARN and InstanceID alias to "resource". When both anchors are
+	// supplied, a tool exposing only "resource" must be boosted once (and its
+	// example must keep the higher-priority ARN via example.go's collision
+	// guard), so a tool accepting both distinct properties ("arn" and
+	// "instance_id") strictly outranks it despite sorting later by name.
+	const (
+		wantARN        = "arn:aws:ec2:us-east-1:123456789012:instance/i-0123456789abcdef0"
+		wantInstanceID = "i-0123456789abcdef0"
+	)
+	tools := []registry.ToolDefinition{
+		def("alpha_resource", "Locates the zebra.", "resource"),
+		def("beta_distinct", "Locates the zebra.", "arn", "instance_id"),
+	}
+	got := rankWith(t, tools, router.Query{
+		Intent: "zebra",
+		Anchors: router.Anchors{
+			ARN:        wantARN,
+			InstanceID: wantInstanceID,
+		},
+		Limit: 5,
+	})
+	if len(got) != 2 {
+		t.Fatalf("len(got) = %d, want 2", len(got))
+	}
+	if got[0].Name != "beta_distinct" {
+		t.Fatalf("order = %v (scores %v vs %v), want beta_distinct strictly ahead of alpha_resource",
+			names(got), got[0].Score, got[1].Score)
+	}
+	if got[0].Score <= got[1].Score {
+		t.Fatalf("beta_distinct score = %v, alpha_resource score = %v; want strictly greater", got[0].Score, got[1].Score)
+	}
+	if got[0].Example["arn"] != wantARN || got[0].Example["instance_id"] != wantInstanceID {
+		t.Errorf("beta_distinct Example = %v, want arn=%q and instance_id=%q", got[0].Example, wantARN, wantInstanceID)
+	}
+	if got[1].Example["resource"] != wantARN {
+		t.Errorf("alpha_resource Example[resource] = %#v, want ARN %q (first-writer wins collision guard)", got[1].Example["resource"], wantARN)
+	}
+}
+
 func TestRankRealRegistrySecurityCloudAnchorsRankMatchingFirst(t *testing.T) {
 	t.Parallel()
 

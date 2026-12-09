@@ -158,10 +158,22 @@ func (l *Lexical) Rank(ctx context.Context, q router.Query, tools []registry.Too
 		if s <= 0 {
 			continue
 		}
+		var claimed map[string]struct{}
 		for _, a := range anchors {
-			if matchesAnchor(d.props, a.props) {
-				s *= 1 + anchorBoost
+			prop, ok := matchAnchorProp(d.props, a.props)
+			if !ok {
+				continue
 			}
+			if len(anchors) > 1 {
+				if _, seen := claimed[prop]; seen {
+					continue
+				}
+				if claimed == nil {
+					claimed = make(map[string]struct{}, len(anchors))
+				}
+				claimed[prop] = struct{}{}
+			}
+			s *= 1 + anchorBoost
 		}
 		hits = append(hits, scored{d: d, score: s, key: int64(math.Round(s * scoreQuantum)), pos: pos})
 	}
@@ -281,8 +293,9 @@ type anchorSpec struct {
 
 // anchorSpecs maps each non-empty anchor to the candidate tool input-schema
 // property names that accept it, in priority order. Each anchor matches at
-// most one property per tool so a tool declaring both a primary name and an
-// alias is neither double-boosted nor duplicated in its example.
+// most one property per tool, and Rank/example claim each tool property at
+// most once so a tool declaring aliases or accepting a shared alias (such as
+// "resource") is neither double-boosted nor overwritten in its example.
 func anchorSpecs(a router.Anchors) []anchorSpec {
 	var out []anchorSpec
 	for _, s := range []anchorSpec{
@@ -304,13 +317,13 @@ func anchorSpecs(a router.Anchors) []anchorSpec {
 	return out
 }
 
-// matchesAnchor reports whether a tool's property set accepts any schema
-// property mapped to one supplied anchor.
-func matchesAnchor(toolProps map[string]struct{}, candidates []string) bool {
+// matchAnchorProp returns the highest-priority schema property accepted by the
+// tool for one supplied anchor.
+func matchAnchorProp(toolProps map[string]struct{}, candidates []string) (string, bool) {
 	for _, prop := range candidates {
 		if _, ok := toolProps[prop]; ok {
-			return true
+			return prop, true
 		}
 	}
-	return false
+	return "", false
 }

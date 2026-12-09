@@ -80,14 +80,22 @@ func TestInitializeIncludesBoundedInstructions(t *testing.T) {
 		}
 	}
 
-	// Every backtick-quoted tool name (without wildcards) that looks like a
-	// tool must be a real registered or router tool name.
+	// Every backtick-quoted identifier token (excluding wildcard patterns like
+	// `count_*`) must be either a registered/router tool name or an explicit
+	// response-envelope metadata field. Any typo in a tool name fails the test.
 	knownTools := map[string]bool{}
 	for _, tool := range registry.Definitions() {
 		knownTools[tool.Name] = true
 	}
 	for _, tool := range registry.RouterTools() {
 		knownTools[tool.Name] = true
+	}
+	allowedMetadata := map[string]bool{
+		"pagination":       true,
+		"next_args":        true,
+		"data":             true,
+		"omissions":        true,
+		"missing_evidence": true,
 	}
 	re := regexp.MustCompile("`([a-z][a-z0-9_]+)`")
 	matches := re.FindAllStringSubmatch(instructions, -1)
@@ -96,6 +104,10 @@ func TestInitializeIncludesBoundedInstructions(t *testing.T) {
 		token := m[1]
 		if knownTools[token] {
 			toolRefs++
+			continue
+		}
+		if !allowedMetadata[token] {
+			t.Errorf("instructions contains unrecognized backtick token %q (neither a known tool nor allowed envelope metadata)", token)
 		}
 	}
 	if toolRefs < 8 {
