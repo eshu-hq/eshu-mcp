@@ -64,6 +64,7 @@ Domain entry tools:
 - Security & hosts: ` + "`list_security_findings`" + `, ` + "`list_toxic_exposure_combinations`" + `, ` + "`investigate_host_blast_radius`" + `
 - Supply chain & CVEs: ` + "`count_supply_chain_impact_findings`" + `, ` + "`list_supply_chain_impact_findings`" + `, ` + "`list_advisory_evidence`" + `
 - Cloud & IaC: ` + "`count_cloud_resources`" + `, ` + "`find_infra_resources`" + `, ` + "`list_cloud_resources`" + `, ` + "`resolve_entity`" + `
+- Kubernetes: ` + "`count_kubernetes_resources`" + `, ` + "`list_kubernetes_resources`" + `, ` + "`get_kubernetes_topology`" + `
 - Code, repos & services: ` + "`get_repo_summary`" + `, ` + "`get_repo_story`" + `, ` + "`get_service_story`" + `, ` + "`search_file_content`" + `, ` + "`find_symbol`" + ``
 
 type mcpCapabilities struct {

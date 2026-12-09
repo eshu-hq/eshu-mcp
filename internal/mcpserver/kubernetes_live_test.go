@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"reflect"
+	"strings"
 	"testing"
 
 	registry "github.com/eshu-hq/eshu-mcp"
@@ -180,5 +181,18 @@ func TestKubernetesLiveToolsAdvertiseReadOnlyAndOutputSchema(t *testing.T) {
 		if !seen {
 			t.Errorf("projected tools/list missing %s", name)
 		}
+	}
+}
+
+// TestInitializeInstructionsNameKubernetesEntryTools pins the Kubernetes
+// domain entry line in the initialize playbook, count-first like the other
+// domains, so clients reach the live Kubernetes tools without a find_tool
+// round-trip.
+func TestInitializeInstructionsNameKubernetesEntryTools(t *testing.T) {
+	t.Parallel()
+
+	const want = "- Kubernetes: `count_kubernetes_resources`, `list_kubernetes_resources`, `get_kubernetes_topology`"
+	if !strings.Contains(serverInstructions, want) {
+		t.Errorf("serverInstructions missing Kubernetes entry line %q", want)
 	}
 }

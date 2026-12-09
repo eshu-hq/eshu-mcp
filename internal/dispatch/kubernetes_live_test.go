@@ -4,12 +4,21 @@
 package dispatch
 
 import (
+	"context"
+	"errors"
 	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 
 	registry "github.com/eshu-hq/eshu-mcp"
+	"github.com/eshu-hq/eshu-mcp/internal/readcontract"
 )
 
 // liveK8sOptionalKeys are the optional query keys the live Kubernetes routes
@@ -250,4 +259,63 @@ func TestKubernetesTopologyEmptyObjectIDKnownGap(t *testing.T) {
 	if route.Path != "/api/v0/kubernetes/topology/" || len(route.Query) != 0 {
 		t.Errorf("route = %s %s %v, want GET /api/v0/kubernetes/topology/ with no query", route.Method, route.Path, route.Query)
 	}
+}
+
+// TestKubernetesLiveDispatchCoreErrorsAndRawBudget pins two dispatch paths a
+// real caller hits: a core 400 (for example an invalid label selector) keeps
+// its error envelope and message, and a raw response over the 256 KiB budget
+// fails closed to mcp_response_over_budget without the adaptive limit-halving
+// retry, which only knownListToolSpecs tools get (the opaque cursor cannot be
+// re-minted from a kept row, so list_kubernetes_resources is not one).
+func TestKubernetesLiveDispatchCoreErrorsAndRawBudget(t *testing.T) {
+	t.Parallel()
+
+	t.Run("core_400_envelope", func(t *testing.T) {
+		t.Parallel()
+		stub := &stubCore{
+			status: 400,
+			body:   `{"data":null,"truth":null,"error":{"code":"invalid_argument","message":"label must be one key=value selector"}}`,
+		}
+		result, err := dispatchAgainstStub(t, stub, "list_kubernetes_resources", map[string]any{"label": "app"}, "Bearer k", DefaultOptions())
+		if err != nil {
+			t.Fatalf("Dispatch error = %v, want nil", err)
+		}
+		if !result.IsError || result.Envelope == nil || result.Envelope.Error == nil {
+			t.Fatalf("result = %+v, want error envelope", result)
+		}
+		if !strings.Contains(result.Envelope.Error.Message, "label must be one key=value selector") {
+			t.Errorf("Envelope.Error.Message = %q, want the core 400 message", result.Envelope.Error.Message)
+		}
+	})
+
+	t.Run("raw_over_budget_no_limit_halving", func(t *testing.T) {
+		t.Parallel()
+		big := `{"data":{"resources":[{"object_id":"` + strings.Repeat("x", readcontract.DefaultResponseByteBudget+1) + `"}]},"truth":null,"error":null}`
+		var calls atomic.Int32
+		var mu sync.Mutex
+		var queries []string
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			calls.Add(1)
+			mu.Lock()
+			queries = append(queries, r.URL.RawQuery)
+			mu.Unlock()
+			w.Header().Set("Content-Type", "application/json")
+			// The client stops reading at the byte budget and may close the
+			// connection, so a write error here is expected, not a failure.
+			if _, err := io.WriteString(w, big); err != nil {
+				return
+			}
+		}))
+		t.Cleanup(srv.Close)
+
+		result, err := Dispatch(context.Background(), testClient(t, srv.URL), "list_kubernetes_resources", map[string]any{"limit": 200}, "Bearer k", slog.New(slog.NewTextHandler(io.Discard, nil)), DefaultOptions())
+		if result != nil || !errors.Is(err, readcontract.ErrOverBudget) {
+			t.Fatalf("Dispatch = (%v, %v), want ErrOverBudget", result, err)
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		if got := calls.Load(); got != 1 || len(queries) != 1 || queries[0] != "limit=200" {
+			t.Errorf("core calls = %d, queries = %q; want one call with limit=200 (no halving retry)", got, queries)
+		}
+	})
 }
