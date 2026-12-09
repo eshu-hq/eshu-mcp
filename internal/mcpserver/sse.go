@@ -18,7 +18,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"strings"
 	"sync"
 	"time"
 
@@ -36,6 +35,7 @@ import (
 // client disconnects can never send on a closed channel.
 type sseSession struct {
 	ch        chan []byte
+	done      chan struct{}
 	principal string
 	// surface is the tool surface the client chose with GET /sse?surface=.
 	// It is empty when the client chose none, so the process surface applies.
@@ -46,9 +46,10 @@ type sseSession struct {
 	// shape applies. A POST that names its own shape still overrides it.
 	shape resultshape.Mode
 
-	mu              sync.Mutex
-	negotiatedShape resultshape.Mode
-	closed          bool
+	mu                        sync.Mutex
+	negotiatedShape           resultshape.Mode
+	negotiatedProtocolVersion string
+	closed                    bool
 }
 
 // send delivers msg to the SSE stream. It returns false when the session is
@@ -80,6 +81,9 @@ func (sess *sseSession) shutdown() {
 		return
 	}
 	sess.closed = true
+	if sess.done != nil {
+		close(sess.done)
+	}
 	close(sess.ch)
 }
 
@@ -116,6 +120,9 @@ func sseEndpointURL(sessionID string, surface router.Surface, shape resultshape.
 // telling the client where to POST JSON-RPC messages, then streams keepalive
 // events and any responses for the session.
 func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
+	if _, _, ok := s.validateProtocolVersionHeader(w, r); !ok {
+		return
+	}
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		http.Error(w, "streaming not supported", http.StatusInternalServerError)
@@ -149,7 +156,7 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	sess := &sseSession{ch: make(chan []byte, 64), principal: principalKey(r.Context()), surface: surface, shape: shape}
+	sess := &sseSession{ch: make(chan []byte, 64), done: make(chan struct{}), principal: principalKey(r.Context()), surface: surface, shape: shape}
 
 	// Insert the session and take the principal's slot in one critical section
 	// (sse_limit.go): a principal at its cap is refused before any stream
@@ -219,6 +226,10 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 // both sides of an unauthenticated deployment are equally open, so there is
 // nothing meaningful to bind.
 func (s *Server) handleHTTPMessage(w http.ResponseWriter, r *http.Request) {
+	headerVer, hasHeaderVer, ok := s.validateProtocolVersionHeader(w, r)
+	if !ok {
+		return
+	}
 	sessionID := r.URL.Query().Get("sessionId")
 	var sess *sseSession
 	if sessionID != "" {
@@ -271,6 +282,16 @@ func (s *Server) handleHTTPMessage(w http.ResponseWriter, r *http.Request) {
 	if shape != "" {
 		ctx = resultshape.WithOverride(ctx, shape)
 	}
+	effectiveVer := protocolVersion20241105
+	if sess != nil {
+		if ver := sess.getNegotiatedProtocolVersion(); ver != "" {
+			effectiveVer = ver
+		}
+	}
+	if hasHeaderVer {
+		effectiveVer = headerVer
+	}
+	ctx = withProtocolVersion(ctx, effectiveVer)
 
 	maxBytes := s.maxMessageBodyBytes()
 	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
@@ -293,7 +314,25 @@ func (s *Server) handleHTTPMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	resp := s.handleMessage(ctx, &req, r.Header.Get("Authorization"))
+	var resp *jsonrpcResponse
+	if sess != nil && req.Method == "tools/call" {
+		if token, toolName, hasToken := extractProgressTarget(req.Params); hasToken {
+			var completed bool
+			resp, completed = s.runSSEMessageWithProgress(ctx, sess, &req, r.Header.Get("Authorization"), token, toolName)
+			if !completed {
+				if r.Context().Err() == nil {
+					s.logger.Warn("sse session closed during tools/call",
+						"session_id", sessionID, "method", "mcp_message")
+					writeSessionNotFoundError(w)
+				}
+				return
+			}
+		} else {
+			resp = s.handleMessage(ctx, &req, r.Header.Get("Authorization"))
+		}
+	} else {
+		resp = s.handleMessage(ctx, &req, r.Header.Get("Authorization"))
+	}
 
 	if sess != nil {
 		if resp != nil {
@@ -379,6 +418,7 @@ func (w *statusRecorder) Flush() {
 var knownMCPMethods = map[string]bool{
 	"initialize":                true,
 	"notifications/initialized": true,
+	"notifications/cancelled":   true,
 	"tools/list":                true,
 	"tools/call":                true,
 	"resources/list":            true,
@@ -440,42 +480,4 @@ func peekMCPMethod(r *http.Request) (string, *http.Request) {
 		return "other", r
 	}
 	return peek.Method, r
-}
-
-// parseSurfaceParam reads the surface query parameter. It trims surrounding
-// whitespace first, so the query and the environment agree on what they
-// accept. It returns "" when the parameter is absent, empty, or only
-// whitespace, so the caller keeps the process surface, and an error naming
-// the allowed values when the value is unknown.
-func parseSurfaceParam(r *http.Request) (router.Surface, error) {
-	raw := strings.TrimSpace(r.URL.Query().Get("surface"))
-	if raw == "" {
-		return "", nil
-	}
-	return router.ParseSurface(raw)
-}
-
-// parseShapeParam reads the shape query parameter with the same contract as
-// parseSurfaceParam: trimmed, "" when absent or whitespace-only so the caller
-// keeps the process shape, an error naming the allowed values when unknown,
-// and a canonical (lower case) value otherwise.
-func parseShapeParam(r *http.Request) (resultshape.Mode, error) {
-	raw := strings.TrimSpace(r.URL.Query().Get("shape"))
-	if raw == "" {
-		return "", nil
-	}
-	return resultshape.Parse(raw)
-}
-
-// writeSurfaceError answers an unknown surface or shape value with a 400
-// JSON-RPC error whose message lists the allowed values.
-func writeSurfaceError(w http.ResponseWriter, err error) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusBadRequest)
-	if err := json.NewEncoder(w).Encode(jsonrpcResponse{
-		JSONRPC: "2.0",
-		Error:   &jsonrpcError{Code: -32602, Message: err.Error()},
-	}); err != nil {
-		return
-	}
 }

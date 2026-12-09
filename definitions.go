@@ -50,10 +50,11 @@ func cloneAnnotations(a *ToolAnnotations) *ToolAnnotations {
 // or where the requirement is an anyOf selector group the schema cannot
 // express (the description states the selector instead).
 type ToolDefinition struct {
-	Name        string           `json:"name"`
-	Description string           `json:"description"`
-	InputSchema any              `json:"inputSchema"`
-	Annotations *ToolAnnotations `json:"annotations,omitempty"`
+	Name         string           `json:"name"`
+	Description  string           `json:"description"`
+	InputSchema  any              `json:"inputSchema"`
+	OutputSchema map[string]any   `json:"outputSchema,omitempty"`
+	Annotations  *ToolAnnotations `json:"annotations,omitempty"`
 }
 
 type definitionsSourceBounds struct {

@@ -94,24 +94,30 @@ type mcpToolsListResult struct {
 	Tools []registry.ToolDefinition `json:"tools"`
 }
 
-type mcpToolCallParams struct {
-	Name      string         `json:"name"`
-	Arguments map[string]any `json:"arguments"`
+type mcpToolCallMeta struct {
+	ProgressToken json.RawMessage `json:"progressToken,omitempty"`
 }
+
+type mcpToolCallParams struct {
+	Name      string           `json:"name"`
+	Arguments map[string]any   `json:"arguments"`
+	Meta      *mcpToolCallMeta `json:"_meta,omitempty"`
+}
+
+const (
+	protocolVersion20241105 = "2024-11-05"
+	protocolVersion20250618 = "2025-06-18"
+)
 
 // supportedProtocolVersions lists the MCP protocol revisions this server
 // implements, oldest first. The last entry is the server's latest and is the
 // answer for a request that names no supported version.
 //
-// The list holds only 2024-11-05. Later revisions changed the wire contract
-// in ways this server does not implement: 2025-03-26 replaced the HTTP+SSE
-// transport with Streamable HTTP and added JSON-RPC batching, and 2025-06-18
-// removed batching and requires an MCP-Protocol-Version header on HTTP
-// requests. This server serves HTTP+SSE, decodes one JSON-RPC object per
-// POST, and reads no version header. The extra structuredContent field on tool
-// results is additive and does not make the server a 2025-06-18 server.
-// Add a version here only with the transport behavior that revision requires.
-var supportedProtocolVersions = []string{"2024-11-05"}
+// 2024-11-05 serves the legacy HTTP+SSE transport (GET /sse + POST /mcp/message).
+// 2025-06-18 serves Streamable HTTP (POST/DELETE/GET /mcp), validates the
+// MCP-Protocol-Version header, projects outputSchema on tools/list, and streams
+// notifications/progress keepalives when requested.
+var supportedProtocolVersions = []string{protocolVersion20241105, protocolVersion20250618}
 
 // negotiateProtocolVersion answers the initialize version negotiation: a
 // supported requested version is echoed back unchanged, and any other

@@ -2,7 +2,8 @@
 
 The destination builds, tests, and ships as its own module. It serves the
 pinned 184-tool registry and reaches core truth only through versioned HTTP
-read contracts. Tool dispatch, the router, the HTTP/SSE transport, and edge
+read contracts. Tool dispatch, the router, the Streamable HTTP and legacy
+HTTP/SSE transports, and edge
 credential handling are landed: this is the full read path, proven by the
 independent build, test, and image steps.
 
@@ -26,8 +27,11 @@ independent build, test, and image steps.
   `call_tool`/`find_tool` engine with the catalog-free lexical ranker
   (`internal/router/rank`, built from the versioned registry tools alone;
   a nil ranker still answers ranker-unavailable).
-- `internal/mcpserver/`: the HTTP transport (`GET /health`, `GET /sse`,
-  `POST /mcp/message`) with edge auth that refuses credential-less callers
+- `internal/mcpserver/`: the HTTP transports — Streamable HTTP `2025-06-18`
+  (`POST/DELETE/GET /mcp`, `MCP-Protocol-Version`, `Mcp-Session-Id`,
+  `outputSchema`, `notifications/progress`) alongside legacy `2024-11-05`
+  (`GET /sse`, `POST /mcp/message`) plus `GET /health` — with edge auth that
+  refuses credential-less callers
   and otherwise forwards the caller credential verbatim to core, plus the
   RFC 9728 OAuth discovery document and 401 challenge when
   `ESHU_AUTH_RESOURCE_URI` and `ESHU_AUTH_AUTHORIZATION_SERVERS` are set.

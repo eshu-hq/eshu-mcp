@@ -326,10 +326,17 @@ func TestInitializeNegotiates(t *testing.T) {
 	}
 
 	_, decoded = postMessage(t, mcp.Handler(nil),
-		`{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"1999-01-01"}}`, "Bearer k")
+		`{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}`, "Bearer k")
 	result = mustMap(t, decoded["result"])
-	if result["protocolVersion"] != "2024-11-05" {
-		t.Errorf("unsupported version answer = %v, want the server version", result["protocolVersion"])
+	if result["protocolVersion"] != "2025-06-18" {
+		t.Errorf("protocolVersion = %v, want 2025-06-18", result["protocolVersion"])
+	}
+
+	_, decoded = postMessage(t, mcp.Handler(nil),
+		`{"jsonrpc":"2.0","id":3,"method":"initialize","params":{"protocolVersion":"1999-01-01"}}`, "Bearer k")
+	result = mustMap(t, decoded["result"])
+	if result["protocolVersion"] != "2025-06-18" {
+		t.Errorf("unsupported version answer = %v, want the latest server version 2025-06-18", result["protocolVersion"])
 	}
 }
 

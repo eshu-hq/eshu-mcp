@@ -29,10 +29,12 @@ shows a non-zero tool count.
 
 ## 3. Connect your client
 
-Point your MCP client at `GET /sse` and `POST /mcp/message`, with an
-`Authorization: Bearer <token>` header on both. (`eshu mcp setup` in
-`eshu-cli` will generate this config for you, env-var reference
-included.)
+Point your MCP client at Streamable HTTP `2025-06-18` (`POST/DELETE/GET /mcp`,
+supporting `MCP-Protocol-Version`, `Mcp-Session-Id`, `outputSchema`, and
+SSE `notifications/progress`) or legacy `2024-11-05` HTTP+SSE (`GET /sse`
+and `POST /mcp/message`), with an `Authorization: Bearer <token>` header
+on every request. (`eshu mcp setup` in `eshu-cli` will generate this config
+for you, env-var reference included.)
 
 Your first calls will be `initialize`, then `tools/list`, then a
 `tools/call` — the full trip is told in

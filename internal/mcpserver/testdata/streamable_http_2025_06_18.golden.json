@@ -1,0 +1,386 @@
+{
+  "contract_version": "2025-06-18",
+  "initialize_2025_06_18": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Mcp-Protocol-Version": "2025-06-18",
+      "Mcp-Session-Id": "<session-id>"
+    },
+    "body": {
+      "id": 1,
+      "jsonrpc": "2.0",
+      "result": {
+        "capabilities": {
+          "prompts": {
+            "listChanged": false
+          },
+          "resources": {
+            "listChanged": false,
+            "subscribe": false
+          },
+          "tools": {
+            "listChanged": false
+          }
+        },
+        "instructions": "Eshu is a strictly read-only context graph for code, services, cloud infrastructure, and security.\n\nWorkflow:\n1. Discover: Call `find_tool` with a plain-English intent and known anchors (repo_id, service_id, workload_id, environment, cve_id, account_id, arn, instance_id, package_id, image_digest), then run chosen tools with `call_tool` (or directly when exposed).\n2. Summarize before listing: Prefer `count_*`, `get_*_inventory`, `get_*_summary`, and rollup tools before `list_*` or file-body reads to keep queries bounded and fast.\n3. Pagination: Inspect `pagination` metadata and advance pages by passing `next_args` verbatim. When `total_pages > 10`, switch to a `count_*` or inventory rollup or tighten filters instead of paging exhaustively.\n4. Truth envelope: Every tool returns {data, truth, error}. Read payloads from `data` and check `truth.level`, `omissions`, and `missing_evidence` before claiming absence or completeness.\n5. Parallel batching: All Eshu tools are read-only and idempotent; batch independent `call_tool` invocations in parallel.\n\nDomain entry tools:\n- Security & hosts: `list_security_findings`, `list_toxic_exposure_combinations`, `investigate_host_blast_radius`\n- Supply chain & CVEs: `count_supply_chain_impact_findings`, `list_supply_chain_impact_findings`, `list_advisory_evidence`\n- Cloud & IaC: `count_cloud_resources`, `find_infra_resources`, `list_cloud_resources`, `resolve_entity`\n- Code, repos & services: `get_repo_summary`, `get_repo_story`, `get_service_story`, `search_file_content`, `find_symbol`",
+        "protocolVersion": "2025-06-18",
+        "serverInfo": {
+          "name": "eshu-mcp",
+          "version": "test"
+        }
+      }
+    }
+  },
+  "tools_list_router_2025_06_18": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Mcp-Protocol-Version": "2025-06-18",
+      "Mcp-Session-Id": "<session-id>"
+    },
+    "body": {
+      "id": 2,
+      "jsonrpc": "2.0",
+      "result": {
+        "tools": [
+          {
+            "annotations": {
+              "destructiveHint": false,
+              "idempotentHint": true,
+              "openWorldHint": false,
+              "readOnlyHint": true
+            },
+            "description": "Find the Eshu tools that fit a task. Describe what you want to do in intent, optionally add known entity ids in anchors, and get back ranked candidates with a reason, cost, input schema, and example arguments. Then run one with call_tool.",
+            "inputSchema": {
+              "additionalProperties": false,
+              "properties": {
+                "anchors": {
+                  "description": "Optional identifiers you already know. They narrow the candidates to tools that accept them.",
+                  "properties": {
+                    "account_id": {
+                      "description": "Cloud account id (for example an AWS account id).",
+                      "type": "string"
+                    },
+                    "arn": {
+                      "description": "Cloud resource ARN.",
+                      "type": "string"
+                    },
+                    "cve_id": {
+                      "description": "Vulnerability CVE identifier (for example CVE-2024-1234).",
+                      "type": "string"
+                    },
+                    "environment": {
+                      "description": "Environment name.",
+                      "type": "string"
+                    },
+                    "image_digest": {
+                      "description": "Container image or artifact digest (for example sha256:...).",
+                      "type": "string"
+                    },
+                    "instance_id": {
+                      "description": "Compute instance id (for example an EC2 instance id).",
+                      "type": "string"
+                    },
+                    "package_id": {
+                      "description": "Package identifier.",
+                      "type": "string"
+                    },
+                    "repo_id": {
+                      "description": "Repository id.",
+                      "type": "string"
+                    },
+                    "service_id": {
+                      "description": "Service id.",
+                      "type": "string"
+                    },
+                    "workload_id": {
+                      "description": "Workload id.",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "intent": {
+                  "description": "What you want to learn or do, in plain words.",
+                  "type": "string"
+                },
+                "limit": {
+                  "default": 5,
+                  "description": "Maximum number of candidates to return (1-10).",
+                  "maximum": 10,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "name": {
+                  "description": "Exact registered tool name to inspect directly, returning its full inputSchema and example without intent ranking. Provide either name or intent.",
+                  "type": "string"
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "name": "find_tool",
+            "outputSchema": {
+              "properties": {
+                "candidates": {
+                  "items": {
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "candidates"
+              ],
+              "type": "object"
+            }
+          },
+          {
+            "annotations": {
+              "destructiveHint": false,
+              "idempotentHint": true,
+              "openWorldHint": false,
+              "readOnlyHint": true
+            },
+            "description": "Run one Eshu tool by name with its arguments, as found by find_tool. Arguments are checked against the tool's input schema first. The response is the same as calling the tool directly. It cannot call find_tool, call_tool, or ask.",
+            "inputSchema": {
+              "additionalProperties": false,
+              "properties": {
+                "arguments": {
+                  "description": "Arguments for the named tool, matching its input schema.",
+                  "type": "object"
+                },
+                "name": {
+                  "description": "Registered tool name from a find_tool candidate.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "arguments"
+              ],
+              "type": "object"
+            },
+            "name": "call_tool",
+            "outputSchema": {
+              "properties": {
+                "data": {},
+                "error": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                },
+                "truth": {
+                  "type": [
+                    "object",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "data",
+                "truth",
+                "error"
+              ],
+              "type": "object"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "tools_list_router_2024_11_05": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "application/json",
+      "Mcp-Protocol-Version": "2024-11-05"
+    },
+    "body": {
+      "id": 3,
+      "jsonrpc": "2.0",
+      "result": {
+        "tools": [
+          {
+            "annotations": {
+              "destructiveHint": false,
+              "idempotentHint": true,
+              "openWorldHint": false,
+              "readOnlyHint": true
+            },
+            "description": "Find the Eshu tools that fit a task. Describe what you want to do in intent, optionally add known entity ids in anchors, and get back ranked candidates with a reason, cost, input schema, and example arguments. Then run one with call_tool.",
+            "inputSchema": {
+              "additionalProperties": false,
+              "properties": {
+                "anchors": {
+                  "description": "Optional identifiers you already know. They narrow the candidates to tools that accept them.",
+                  "properties": {
+                    "account_id": {
+                      "description": "Cloud account id (for example an AWS account id).",
+                      "type": "string"
+                    },
+                    "arn": {
+                      "description": "Cloud resource ARN.",
+                      "type": "string"
+                    },
+                    "cve_id": {
+                      "description": "Vulnerability CVE identifier (for example CVE-2024-1234).",
+                      "type": "string"
+                    },
+                    "environment": {
+                      "description": "Environment name.",
+                      "type": "string"
+                    },
+                    "image_digest": {
+                      "description": "Container image or artifact digest (for example sha256:...).",
+                      "type": "string"
+                    },
+                    "instance_id": {
+                      "description": "Compute instance id (for example an EC2 instance id).",
+                      "type": "string"
+                    },
+                    "package_id": {
+                      "description": "Package identifier.",
+                      "type": "string"
+                    },
+                    "repo_id": {
+                      "description": "Repository id.",
+                      "type": "string"
+                    },
+                    "service_id": {
+                      "description": "Service id.",
+                      "type": "string"
+                    },
+                    "workload_id": {
+                      "description": "Workload id.",
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "intent": {
+                  "description": "What you want to learn or do, in plain words.",
+                  "type": "string"
+                },
+                "limit": {
+                  "default": 5,
+                  "description": "Maximum number of candidates to return (1-10).",
+                  "maximum": 10,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "name": {
+                  "description": "Exact registered tool name to inspect directly, returning its full inputSchema and example without intent ranking. Provide either name or intent.",
+                  "type": "string"
+                }
+              },
+              "required": [],
+              "type": "object"
+            },
+            "name": "find_tool"
+          },
+          {
+            "annotations": {
+              "destructiveHint": false,
+              "idempotentHint": true,
+              "openWorldHint": false,
+              "readOnlyHint": true
+            },
+            "description": "Run one Eshu tool by name with its arguments, as found by find_tool. Arguments are checked against the tool's input schema first. The response is the same as calling the tool directly. It cannot call find_tool, call_tool, or ask.",
+            "inputSchema": {
+              "additionalProperties": false,
+              "properties": {
+                "arguments": {
+                  "description": "Arguments for the named tool, matching its input schema.",
+                  "type": "object"
+                },
+                "name": {
+                  "description": "Registered tool name from a find_tool candidate.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name",
+                "arguments"
+              ],
+              "type": "object"
+            },
+            "name": "call_tool"
+          }
+        ]
+      }
+    }
+  },
+  "tools_call_progress_sse": {
+    "status": 200,
+    "headers": {
+      "Cache-Control": "no-cache",
+      "Connection": "keep-alive",
+      "Content-Type": "text/event-stream",
+      "Mcp-Protocol-Version": "2025-06-18",
+      "Mcp-Session-Id": "<session-id>",
+      "X-Accel-Buffering": "no"
+    },
+    "transcript": "event: message\ndata: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\",\"params\":{\"progressToken\":\"golden-tok-1\",\"progress\":1,\"message\":\"count_repositories_by_language in progress\"}}\n\nevent: message\ndata: {\"jsonrpc\":\"2.0\",\"id\":4,\"result\":{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"data\\\":{\\\"count\\\":4},\\\"truth\\\":null,\\\"error\\\":null}\"}],\"structuredContent\":{\"data\":{\"count\":4},\"error\":null,\"truth\":null}}}\n\n",
+    "frames": [
+      {
+        "jsonrpc": "2.0",
+        "method": "notifications/progress",
+        "params": {
+          "message": "count_repositories_by_language in progress",
+          "progress": 1,
+          "progressToken": "golden-tok-1"
+        }
+      },
+      {
+        "id": 4,
+        "jsonrpc": "2.0",
+        "result": {
+          "content": [
+            {
+              "text": "{\"data\":{\"count\":4},\"truth\":null,\"error\":null}",
+              "type": "text"
+            }
+          ],
+          "structuredContent": {
+            "data": {
+              "count": 4
+            },
+            "error": null,
+            "truth": null
+          }
+        }
+      }
+    ]
+  },
+  "delete_session_204": {
+    "status": 204
+  },
+  "post_delete_unknown_session_404": {
+    "status": 404,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "error": {
+        "code": -32004,
+        "message": "unknown or expired MCP session; re-initialize"
+      },
+      "jsonrpc": "2.0"
+    }
+  },
+  "unsupported_protocol_version_400": {
+    "status": 400,
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "error": {
+        "code": -32600,
+        "message": "unsupported MCP-Protocol-Version header; supported versions: 2024-11-05, 2025-06-18"
+      },
+      "jsonrpc": "2.0"
+    }
+  }
+}
