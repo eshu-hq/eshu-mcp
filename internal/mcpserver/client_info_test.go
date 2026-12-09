@@ -4,7 +4,6 @@
 package mcpserver
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -342,11 +341,8 @@ func TestSSESessionClientInfoShapeNegotiationAndOverrides(t *testing.T) {
 func TestInitializeLogsSanitizedClientInfo(t *testing.T) {
 	t.Parallel()
 
-	var logBuf bytes.Buffer
-	logger := slog.New(slog.NewJSONHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	core := &stubCore{t: t, status: 200, body: `{}`}
-	coreSrv := httptest.NewServer(http.HandlerFunc(core.handler))
-	defer coreSrv.Close()
+	logBuf := &lockedBuffer{}
+	logger := slog.New(slog.NewJSONHandler(logBuf, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	mcp := NewServer(registry.Definitions(), func(context.Context, string, map[string]any, string) (any, error) {
 		return nil, nil
 	}, logger, "eshu-mcp-test", "test", WithTransportAuth(EdgeAuthMiddleware("", logger)))
@@ -384,12 +380,87 @@ func TestInitializeLogsSanitizedClientInfo(t *testing.T) {
 	}
 }
 
+func findLogEntry(t *testing.T, rawLogs, wantMsg string) map[string]any {
+	t.Helper()
+	for _, line := range strings.Split(strings.TrimSpace(rawLogs), "\n") {
+		if strings.TrimSpace(line) == "" {
+			continue
+		}
+		var entry map[string]any
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			continue
+		}
+		if entry["msg"] == wantMsg {
+			return entry
+		}
+	}
+	t.Fatalf("log entry with msg=%q not found in:\n%s", wantMsg, rawLogs)
+	return nil
+}
+
+func TestInitializeLogsEffectiveNegotiatedShape(t *testing.T) {
+	t.Parallel()
+
+	const initBody = `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","clientInfo":{"name":"claude-code","version":"1.2.0"}}}`
+
+	cases := []struct {
+		name      string
+		sseURL    string
+		wantShape string
+	}{
+		{name: "standalone_post_logs_dual", sseURL: "", wantShape: "dual"},
+		{name: "sse_session_logs_structured", sseURL: "/sse", wantShape: "structured"},
+		{name: "sse_session_with_shape_dual_logs_dual", sseURL: "/sse?shape=dual", wantShape: "dual"},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			logBuf := &lockedBuffer{}
+			logger := slog.New(slog.NewJSONHandler(logBuf, &slog.HandlerOptions{Level: slog.LevelInfo}))
+			mcp := NewServer(registry.Definitions(), func(context.Context, string, map[string]any, string) (any, error) {
+				return nil, nil
+			}, logger, "eshu-mcp-test", "test", WithTransportAuth(EdgeAuthMiddleware("", logger)))
+			mux := mcp.Handler(nil)
+
+			if tc.sseURL == "" {
+				status, _ := postMessage(t, mux, initBody, "Bearer k")
+				if status != http.StatusOK {
+					t.Fatalf("standalone initialize status = %d, want 200", status)
+				}
+			} else {
+				endpoint, rec, cancel := openSSESession(t, mux, tc.sseURL, "Bearer k")
+				defer cancel()
+				req := httptest.NewRequest(http.MethodPost, endpoint, strings.NewReader(initBody))
+				req.Header.Set("Authorization", "Bearer k")
+				postRec := httptest.NewRecorder()
+				mux.ServeHTTP(postRec, req)
+				if postRec.Code != http.StatusAccepted {
+					t.Fatalf("SSE initialize status = %d, want 202", postRec.Code)
+				}
+				_ = waitForSSEMessage(t, rec, 1)
+			}
+
+			entry := findLogEntry(t, logBuf.String(), "mcp initialize")
+			if got := entry["negotiated_shape"]; got != tc.wantShape {
+				t.Errorf("logged negotiated_shape = %v, want %q (entry=%v)", got, tc.wantShape, entry)
+			}
+		})
+	}
+}
+
 func TestPostMessageMaxBytesCapReturns413(t *testing.T) {
 	t.Parallel()
 
-	core := &stubCore{t: t, status: 200, body: `{"data":{},"truth":null,"error":null}`}
-	mcp, cleanup := testServer(core, registry.Definitions(), WithMaxMessageBytes(256))
-	defer cleanup()
+	logBuf := &lockedBuffer{}
+	logger := slog.New(slog.NewJSONHandler(logBuf, &slog.HandlerOptions{Level: slog.LevelInfo}))
+	dispatched := 0
+	mcp := NewServer(registry.Definitions(), func(context.Context, string, map[string]any, string) (any, error) {
+		dispatched++
+		return nil, nil
+	}, logger, "eshu-mcp-test", "test",
+		WithTransportAuth(EdgeAuthMiddleware("", logger)),
+		WithMaxMessageBytes(256))
 	mux := mcp.Handler(nil)
 
 	// Within cap succeeds.
@@ -398,7 +469,7 @@ func TestPostMessageMaxBytesCapReturns413(t *testing.T) {
 		t.Fatalf("within-cap POST = %d %v, want 200 ok", status, decoded)
 	}
 
-	// Over cap returns 413 Request Entity Too Large with JSON-RPC error.
+	// Over cap returns 413 Request Entity Too Large with JSON-RPC error and warn log.
 	oversize := `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"find_code","arguments":{"query":"` + strings.Repeat("z", 512) + `"}}}`
 	req := httptest.NewRequest(http.MethodPost, "/mcp/message", strings.NewReader(oversize))
 	req.Header.Set("Authorization", "Bearer k")
@@ -415,7 +486,14 @@ func TestPostMessageMaxBytesCapReturns413(t *testing.T) {
 	if failure["code"] != float64(-32600) {
 		t.Errorf("413 JSON-RPC error code = %v, want -32600", failure["code"])
 	}
-	if core.calls != 0 {
-		t.Errorf("oversize request reached core (%d calls)", core.calls)
+	if dispatched != 0 {
+		t.Errorf("oversize request reached dispatcher (%d calls)", dispatched)
+	}
+	warn := findLogEntry(t, logBuf.String(), "mcp message body exceeds maximum size")
+	if warn["level"] != "WARN" {
+		t.Errorf("413 log level = %v, want WARN", warn["level"])
+	}
+	if warn["max_bytes"] != float64(256) {
+		t.Errorf("413 log max_bytes = %v, want 256", warn["max_bytes"])
 	}
 }

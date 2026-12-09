@@ -278,6 +278,7 @@ func (s *Server) handleHTTPMessage(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		var maxBytesErr *http.MaxBytesError
 		if errors.As(err, &maxBytesErr) {
+			s.logger.Warn("mcp message body exceeds maximum size", "max_bytes", maxBytes)
 			writeBodyTooLargeError(w, maxBytes)
 			return
 		}

@@ -155,9 +155,9 @@ func (e *Engine) Find(ctx context.Context, req Request, args map[string]any) Too
 				map[string]any{"tool": q.Name, "suggestions": e.closestAllowedNames(q.Name, allowed)})
 		}
 		tool := e.registry[q.Name]
-		cost := "high"
-		if catalogEntry, ok := registry.RouterCatalog()[tool.Name]; ok && catalogEntry.Cost != "" {
-			cost = catalogEntry.Cost
+		cost := e.costs[tool.Name]
+		if cost == "" {
+			cost = "high"
 		}
 		return jsonResult(findResponse{
 			Candidates: []candidateView{e.view(Candidate{

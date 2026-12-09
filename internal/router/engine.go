@@ -48,6 +48,7 @@ type Engine struct {
 	registry map[string]registry.ToolDefinition
 	names    []string
 	examples map[string]map[string]any
+	costs    map[string]string
 	resolve  ResolveFunc
 	ranker   Ranker
 	logger   *slog.Logger
@@ -80,9 +81,11 @@ func NewEngine(cfg Config) *Engine {
 	if logger == nil {
 		logger = slog.Default()
 	}
+	catalog := registry.RouterCatalog()
 	e := &Engine{
 		registry: make(map[string]registry.ToolDefinition, len(cfg.Registry)),
 		examples: make(map[string]map[string]any, len(cfg.Registry)),
+		costs:    make(map[string]string, len(cfg.Registry)),
 		resolve:  cfg.Resolve,
 		ranker:   cfg.Ranker,
 		logger:   logger,
@@ -92,6 +95,9 @@ func NewEngine(cfg Config) *Engine {
 		e.names = append(e.names, tool.Name)
 		if example, ok := registry.Example(tool.Name); ok {
 			e.examples[tool.Name] = example
+		}
+		if entry, ok := catalog[tool.Name]; ok && entry.Cost != "" {
+			e.costs[tool.Name] = entry.Cost
 		}
 	}
 	return e

@@ -266,12 +266,17 @@ func (s *Server) handleMessage(ctx context.Context, req *jsonrpcRequest, authHea
 				"requested_protocol_version", truncateForLog(requested), "negotiated_protocol_version", negotiated)
 		}
 		negotiatedShape := negotiateResultShape(initReq)
-		if sess := sseSessionFromContext(ctx); sess != nil {
+		sess := sseSessionFromContext(ctx)
+		if sess != nil {
 			sess.setNegotiatedShape(negotiatedShape)
 		}
-		effectiveShape := negotiatedShape
-		if s.hasExplicitShape() {
+		var effectiveShape resultshape.Mode
+		if override, ok := resultshape.FromContext(ctx); ok {
+			effectiveShape = resultshape.OrDual(override)
+		} else if s.hasExplicitShape() || sess == nil {
 			effectiveShape = s.processShape()
+		} else {
+			effectiveShape = negotiatedShape
 		}
 		s.logger.Info("mcp initialize",
 			"client_name", sanitizeClientInfoValue(initReq.ClientInfo.Name),
