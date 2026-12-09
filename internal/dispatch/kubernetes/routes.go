@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025-2026 eshu-hq
+
 package kubernetestools
 
 import (
@@ -6,13 +9,21 @@ import (
 	"github.com/eshu-hq/eshu-mcp/internal/routecontract"
 )
 
-// Route selects the internal HTTP request for a Kubernetes-correlation tool
-// without executing it. It reports handled only for tools owned by this
-// package.
+// Route selects the internal HTTP request for a Kubernetes tool without
+// executing it: the reducer-owned correlation read and the three live-object
+// reads (list_kubernetes_resources, count_kubernetes_resources,
+// get_kubernetes_topology, eshu-hq/eshu#12232). It reports handled only for
+// tools owned by this package.
 func Route(toolName string, args routecontract.Arguments) (routecontract.Request, bool) {
 	switch toolName {
 	case "list_kubernetes_correlations":
 		return correlationsRequest(args), true
+	case "list_kubernetes_resources":
+		return resourcesRequest(args), true
+	case "count_kubernetes_resources":
+		return resourceSummaryRequest(args), true
+	case "get_kubernetes_topology":
+		return topologyRequest(args), true
 	default:
 		return routecontract.Request{}, false
 	}

@@ -46,9 +46,14 @@ AFFECTED_12306_TOOLS = (
     "investigate_host_blast_radius",
 )
 AFFECTED_12405_NEW_TOOLS = ("list_security_findings",)
+AFFECTED_12426_NEW_TOOLS = (
+    "list_kubernetes_resources",
+    "count_kubernetes_resources",
+    "get_kubernetes_topology",
+)
 EXPECTED_SOURCE_NOTE = (
     "Served definitions are 21101490ed seed facts plus documented post-pin "
-    "#12312/#12314/#12315/#12303/#12308/#12306/#12405 overlays; tools/list serves registry_tools in order."
+    "#12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426 overlays; tools/list serves registry_tools in order."
 )
 
 
@@ -450,9 +455,9 @@ class RenderTest(unittest.TestCase):
                 rendered_tools["source"]["ownership_map"],
                 "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md",
             )
-            self.assertEqual(rendered_tools["registry"]["tool_count"], 184)
+            self.assertEqual(rendered_tools["registry"]["tool_count"], 187)
             self.assertEqual(
-                rendered_tools["registry"]["tool_order"][-8:],
+                rendered_tools["registry"]["tool_order"][-11:],
                 [
                     "list_dns_records",
                     "list_terraform_providers",
@@ -462,6 +467,9 @@ class RenderTest(unittest.TestCase):
                     "list_toxic_exposure_combinations",
                     "investigate_host_blast_radius",
                     "list_security_findings",
+                    "list_kubernetes_resources",
+                    "count_kubernetes_resources",
+                    "get_kubernetes_topology",
                 ],
             )
             rendered_defs = json.loads(run1["contracts/tool-registry/v1/tool_definitions.json"])
@@ -901,6 +909,7 @@ class RenderTest(unittest.TestCase):
             "list_deployment_config_inventory",
             *AFFECTED_12306_TOOLS,
             *AFFECTED_12405_NEW_TOOLS,
+            *AFFECTED_12426_NEW_TOOLS,
         }
         pre_180_defs["registry_tools"] = [
             t for t in pre_180_defs["registry_tools"] if t["name"] not in excluded_post_180
@@ -1063,7 +1072,7 @@ class RenderTest(unittest.TestCase):
         pre_181_defs["source"].pop("note", None)
         _strip_107_router_anchors(pre_181_defs)
         _strip_109_find_tool_name(pre_181_defs)
-        excluded_post_181 = {*AFFECTED_12306_TOOLS, *AFFECTED_12405_NEW_TOOLS}
+        excluded_post_181 = {*AFFECTED_12306_TOOLS, *AFFECTED_12405_NEW_TOOLS, *AFFECTED_12426_NEW_TOOLS}
         pre_181_defs["registry_tools"] = [
             t for t in pre_181_defs["registry_tools"] if t["name"] not in excluded_post_181
         ]
@@ -1215,6 +1224,7 @@ class RenderTest(unittest.TestCase):
             "investigate_host_blast_radius",
         )
 
+        excluded_post_183 = {*AFFECTED_12405_NEW_TOOLS, *AFFECTED_12426_NEW_TOOLS}
         untouched_183_defs = copy.deepcopy(defs_doc)
         untouched_183_defs["source"].pop("note", None)
         _strip_107_router_anchors(untouched_183_defs)
@@ -1222,9 +1232,9 @@ class RenderTest(unittest.TestCase):
         untouched_183_defs["registry_tools"] = [
             {"name": t["name"]} if t["name"] == "investigate_host_blast_radius" else t
             for t in untouched_183_defs["registry_tools"]
-            if t["name"] not in AFFECTED_12405_NEW_TOOLS
+            if t["name"] not in excluded_post_183
         ]
-        for name in AFFECTED_12405_NEW_TOOLS:
+        for name in excluded_post_183:
             untouched_183_defs["examples"].pop(name, None)
             untouched_183_defs["router_catalog"].pop(name, None)
         self.assertEqual(
@@ -1233,7 +1243,7 @@ class RenderTest(unittest.TestCase):
         )
 
         pre_183_sweep = copy.deepcopy(sweep_doc)
-        for name in AFFECTED_12405_NEW_TOOLS:
+        for name in excluded_post_183:
             pre_183_sweep.pop(name, None)
         self.assertEqual(
             _canonical_json_sha256(pre_183_sweep),
@@ -1246,9 +1256,9 @@ class RenderTest(unittest.TestCase):
         pre_183_defs["registry_tools"] = [
             copy.deepcopy(pre_host) if t["name"] == "investigate_host_blast_radius" else t
             for t in pre_183_defs["registry_tools"]
-            if t["name"] not in AFFECTED_12405_NEW_TOOLS
+            if t["name"] not in excluded_post_183
         ]
-        for name in AFFECTED_12405_NEW_TOOLS:
+        for name in excluded_post_183:
             pre_183_defs["examples"].pop(name, None)
             pre_183_defs["router_catalog"].pop(name, None)
 
@@ -1365,6 +1375,11 @@ class RenderTest(unittest.TestCase):
         snapshot_sweep = copy.deepcopy(future_sweep)
         self.assertEqual(render.apply_sweep_parity_12405(future_sweep), [])
         self.assertEqual(future_sweep, snapshot_sweep)
+
+
+# The #12426 cases live in test_render_12426.py (file-size budget); importing the
+# class here keeps them in the contract-parity workflow, which runs this file.
+from test_render_12426 import Render12426Test  # noqa: E402,F401
 
 
 if __name__ == "__main__":

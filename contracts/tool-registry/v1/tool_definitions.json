@@ -48,6 +48,7 @@
     "count_container_image_identities": {},
     "count_documentation_findings": {},
     "count_infra_resources": {},
+    "count_kubernetes_resources": {},
     "count_package_registry_packages": {},
     "count_repositories_by_language": {
       "language": "<language>"
@@ -168,6 +169,7 @@
     "get_index_status": {},
     "get_infra_resource_inventory": {},
     "get_ingester_status": {},
+    "get_kubernetes_topology": {},
     "get_operator_control_plane": {},
     "get_package_registry_package_inventory": {},
     "get_relationship_evidence": {
@@ -280,6 +282,7 @@
     "list_ingesters": {},
     "list_investigation_workflows": {},
     "list_kubernetes_correlations": {},
+    "list_kubernetes_resources": {},
     "list_observability_coverage_correlations": {},
     "list_package_registry_correlations": {},
     "list_package_registry_dependencies": {},
@@ -8467,6 +8470,164 @@
         "type": "object"
       },
       "name": "list_security_findings"
+    },
+    {
+      "description": "List live Kubernetes objects observed by the live collector, filtered by cluster, namespace, kind, name substring, label, image, service account, node, workload, environment, or deploying repository. Pages with an opaque cursor.",
+      "inputSchema": {
+        "properties": {
+          "cluster_id": {
+            "description": "Cluster ID of the live objects.",
+            "type": "string"
+          },
+          "cursor": {
+            "description": "next_cursor from a truncated page; only valid with the same filters.",
+            "type": "string"
+          },
+          "environment": {
+            "description": "Environment the cluster belongs to.",
+            "type": "string"
+          },
+          "image_ref": {
+            "description": "Container image reference the object runs.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Kubernetes kind such as Deployment, Pod, Service, or Ingress.",
+            "type": "string"
+          },
+          "label": {
+            "description": "One label selector in key=value form.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum live objects to return.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "namespace": {
+            "description": "Kubernetes namespace.",
+            "type": "string"
+          },
+          "node_name": {
+            "description": "Node the object is scheduled on.",
+            "type": "string"
+          },
+          "q": {
+            "description": "Case-insensitive substring of the object name; at least 3 characters.",
+            "type": "string"
+          },
+          "repo_id": {
+            "description": "Repository whose GitOps applications deploy the objects; resolved through the graph.",
+            "type": "string"
+          },
+          "service_account": {
+            "description": "Service account the object runs as.",
+            "type": "string"
+          },
+          "workload_id": {
+            "description": "Owning workload object ID.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_kubernetes_resources"
+    },
+    {
+      "description": "Count live Kubernetes objects grouped by cluster, namespace, kind, environment, or node instance type, with freshness from the latest observation.",
+      "inputSchema": {
+        "properties": {
+          "cluster_id": {
+            "description": "Cluster ID of the live objects.",
+            "type": "string"
+          },
+          "environment": {
+            "description": "Environment the cluster belongs to.",
+            "type": "string"
+          },
+          "group_by": {
+            "description": "Column to count live objects by.",
+            "enum": [
+              "cluster",
+              "namespace",
+              "kind",
+              "environment",
+              "node_instance_type"
+            ],
+            "type": "string"
+          },
+          "image_ref": {
+            "description": "Container image reference the object runs.",
+            "type": "string"
+          },
+          "kind": {
+            "description": "Kubernetes kind such as Deployment, Pod, Service, or Ingress.",
+            "type": "string"
+          },
+          "label": {
+            "description": "One label selector in key=value form.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum buckets to return.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "namespace": {
+            "description": "Kubernetes namespace.",
+            "type": "string"
+          },
+          "node_name": {
+            "description": "Node the object is scheduled on.",
+            "type": "string"
+          },
+          "q": {
+            "description": "Case-insensitive substring of the object name; at least 3 characters.",
+            "type": "string"
+          },
+          "repo_id": {
+            "description": "Repository whose GitOps applications deploy the objects; resolved through the graph.",
+            "type": "string"
+          },
+          "service_account": {
+            "description": "Service account the object runs as.",
+            "type": "string"
+          },
+          "workload_id": {
+            "description": "Owning workload object ID.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group_by"
+        ],
+        "type": "object"
+      },
+      "name": "count_kubernetes_resources"
+    },
+    {
+      "description": "Get the bounded graph neighborhood of one live Kubernetes object: namespace, ownership, exposure, storage, secrets, and GitOps sections, each capped and grant-filtered.",
+      "inputSchema": {
+        "properties": {
+          "cluster_id": {
+            "description": "Cluster ID; required when the object ID exists in more than one cluster.",
+            "type": "string"
+          },
+          "object_id": {
+            "description": "Live object ID emitted by the Kubernetes live collector.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "object_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_kubernetes_topology"
     }
   ],
   "router_catalog": {
@@ -8624,6 +8785,15 @@
         "infrastructure resource totals",
         "resource counts by provider",
         "count of cloud resources"
+      ]
+    },
+    "count_kubernetes_resources": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "count kubernetes objects by kind",
+        "how many pods per namespace",
+        "kubernetes inventory summary"
       ]
     },
     "count_package_registry_packages": {
@@ -9236,6 +9406,15 @@
         "status of one ingester",
         "ingester by name",
         "single ingester health"
+      ]
+    },
+    "get_kubernetes_topology": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "kubernetes object topology",
+        "what does this pod connect to",
+        "service ingress and secrets for a workload"
       ]
     },
     "get_operator_control_plane": {
@@ -9882,6 +10061,16 @@
         "kubernetes drift correlation"
       ]
     },
+    "list_kubernetes_resources": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "list live kubernetes objects",
+        "pods on node",
+        "live kubernetes resources in namespace",
+        "what is running in the cluster"
+      ]
+    },
     "list_observability_coverage_correlations": {
       "canonical": false,
       "cost": "moderate",
@@ -10485,7 +10674,7 @@
     },
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
     "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
-    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405 overlays; tools/list serves registry_tools in order.",
+    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426 overlays; tools/list serves registry_tools in order.",
     "repo": "github.com/eshu-hq/eshu",
     "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go"
   }

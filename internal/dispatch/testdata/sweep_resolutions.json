@@ -317,6 +317,22 @@
       }
     }
   ],
+  "count_kubernetes_resources": [
+    {
+      "arguments": {
+        "group_by": "kind",
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/kubernetes/resources/summary",
+      "query": {
+        "group_by": "kind",
+        "limit": "5"
+      }
+    }
+  ],
   "count_package_registry_packages": [
     {
       "arguments": {},
@@ -1337,6 +1353,18 @@
       "label": "default",
       "method": "GET",
       "path": "/api/v0/status/ingesters/repository"
+    }
+  ],
+  "get_kubernetes_topology": [
+    {
+      "arguments": {
+        "object_id": "sweep-missing-object"
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/kubernetes/topology/sweep-missing-object",
+      "query": {}
     }
   ],
   "get_operator_control_plane": [
@@ -2440,6 +2468,20 @@
         "scope_id": "$SCOPE",
         "source_digest": "",
         "workload_object_id": ""
+      }
+    }
+  ],
+  "list_kubernetes_resources": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/kubernetes/resources",
+      "query": {
+        "limit": "5"
       }
     }
   ],

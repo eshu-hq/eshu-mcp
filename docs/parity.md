@@ -554,6 +554,79 @@ Reseed details:
   `TestFindToolDiscoversSecurityFindings`, and
   `TestDirectAndRoutedSecurityFindings`.
 
+## Live Kubernetes object reads reseed (`eshu-hq/eshu#12232`, `eshu-hq/eshu#12426`)
+
+Appendix reseed from `eshu-hq/eshu#12232` (`4d6507d663`, PR `#12425`),
+appending three read-only tools at 0-based positions 184-186 (`184 -> 187`
+tools) after `list_security_findings`. Upstream registers them right after
+`list_kubernetes_correlations`; like every post-pin appendix, the satellite
+keeps shipped positions stable and appends until the next full reseed
+reconciles `tool_order`:
+
+- **`list_kubernetes_resources`** -> `GET /api/v0/kubernetes/resources`
+  (optional `cluster_id`, `namespace`, `kind`, `q`, `label`, `image_ref`,
+  `service_account`, `node_name`, `workload_id`, `environment`, `repo_id`,
+  opaque `cursor`, and `limit` 1..200 default `50`).
+- **`count_kubernetes_resources`** -> `GET /api/v0/kubernetes/resources/summary`
+  (the same filters plus required `group_by`
+  `cluster|namespace|kind|environment|node_instance_type`, and `limit` 1..200
+  default `50` buckets).
+- **`get_kubernetes_topology`** -> `GET /api/v0/kubernetes/topology/{object_id}`
+  (required `object_id`, path-escaped with `url.PathEscape` because live object
+  IDs carry `/`; optional `cluster_id`).
+
+Reseed details:
+- Definitions, descriptions, and router intents are verbatim from
+  `go/internal/mcp/kubernetes/live_tools.go` and
+  `go/internal/ask/catalog/annotations_intents_iac_drift.go` at `4d6507d663`;
+  the schemas stay open-world (no `additionalProperties`), matching upstream.
+  Router rows are `cost: moderate`, non-canonical.
+- `internal/dispatch/kubernetes/live_routes.go` is a verbatim port of
+  `go/internal/mcp/kubernetes/live_routes.go`. Every optional filter, `cursor`,
+  `group_by`, and topology `cluster_id` is sent only when non-empty: an omitted,
+  null, or empty value never reaches core as `key=` (the `#12232` R1 invariant;
+  core answers an empty `label=` with 400). Pinned at the route
+  (`TestRouteLiveToolsOmitUnsetFilters`, `TestRouteLiveToolsOmitEmptyAndNilFilters`)
+  and on the wire against a stub core's raw query and escaped path
+  (`internal/dispatch.TestKubernetesLiveDispatchWireQuery`,
+  `internal/mcpserver.TestKubernetesLiveToolsServe`).
+- `list_kubernetes_resources` pages with an opaque server cursor, so it stays
+  out of `knownListToolSpecs`: an over-budget page fails closed to
+  `mcp_response_over_budget` instead of trimming rows, and a truncated page
+  summary points at `next_cursor`
+  (`internal/dispatch.TestKubernetesLiveTruncatedPageSummaryAndBudget`).
+- `docs/source/CUTOVER_OWNERSHIP.md` synced verbatim from
+  `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` at `4d6507d663` (adding the
+  three routes, SHA-256
+  `7f3068c15ba91a87bb03817b59d661e9295b87c5ca7c4be407bb6cbb890801eb`).
+- `contracts/tool-registry/v1/tools.json`,
+  `contracts/tool-registry/v1/tool_definitions.json`, and
+  `internal/dispatch/testdata/sweep_resolutions.json` are rendered via
+  `scripts/seed/render.py` (`apply_contract_parity_12426` and
+  `apply_sweep_parity_12426` in `scripts/seed/parity_overlays_12426.py`),
+  reproducing all three byte-for-byte from the frozen pre-`#12426` (`d5a98f4`)
+  snapshot in `scripts/seed/testdata/pre_12426_affected_tools.json`
+  (`scripts/seed/test_render_12426.py`). `internal/dispatch/testdata/sweep_args.json`
+  gains the three upstream `catalog_sweep_args.json` default cases.
+- `internal/router/testdata/catalog_seeding_goldens.json` keeps all 14
+  `catalog_free_top5` and `seeded_top5` rankings unchanged under the
+  184 -> 187 corpus adjustment.
+- find_tool ranks each tool top-5 for Kubernetes, EKS, pod, deployment,
+  service, ingress, topology, and CRD phrasing and with the existing
+  `workload_id` and `repo_id` anchors, using upstream intents only
+  (`TestFindToolDiscoversKubernetesLiveTools`); no find_tool anchor key was
+  added.
+- Known gap, mirrored from upstream: an empty `object_id` passes the shared
+  `rejectEmptyPathSegment` guard (it catches `//`, not a trailing empty
+  segment), so `get_kubernetes_topology` with `object_id: ""` reaches core as
+  `GET /api/v0/kubernetes/topology/`. An absent `object_id` is refused by the
+  schema's `required` before dispatch.
+- Pinned by `TestRegistryReseedKubernetesLive`,
+  `TestKubernetesLiveToolsMirrorSourceSchemas`,
+  `TestKubernetesLiveToolsRouterCatalog`,
+  `TestKubernetesLiveToolsAdvertiseReadOnlyAndOutputSchema`, and the tests named
+  above.
+
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
 
 The tool descriptions now state, per family, which selector wins and when to
@@ -788,11 +861,11 @@ typo fails validation instead of dispatching into a route refusal. The router
 pair (`find_tool`, `call_tool`), `trace_repo_to_infrastructure`,
 `list_deployment_config_inventory`, `list_toxic_exposure_combinations`,
 `investigate_host_blast_radius`, and `list_security_findings` (5 of the
-184 target tools) declare `additionalProperties: false`, so undeclared argument
+187 target tools) declare `additionalProperties: false`, so undeclared argument
 keys on those tools fail edge schema validation before reaching dispatch or
 core. Following the declare-or-remove follow-ups (#76, #78, #79, #80) landed in
 the reseed above, the 3 whole-map pass-through tools declare
-`additionalProperties: true`, while the remaining 176 target tools keep
+`additionalProperties: true`, while the remaining 179 target tools keep
 open-world tolerance (`additionalProperties` omitted) until a follow-up adds
 `additionalProperties: false`, so a misspelled target selector such as
 `service` for `service_name` still reaches the route refusal for now. The
