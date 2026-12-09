@@ -185,6 +185,9 @@ func resolveListPagingSpec(toolName string, data map[string]any) (listPagingSpec
 			countKey: "count",
 		}, rows, true
 	}
+	if toolName == "search_entity_content" && data["partial"] != nil {
+		return listPagingSpec{}, nil, false
+	}
 
 	if pag, hasPag := data["pagination"].(map[string]any); hasPag {
 		switch strings.TrimSpace(stringVal(pag, "mode")) {
@@ -250,20 +253,21 @@ func resolvePrimaryRowSlice(data map[string]any, preferredKey string) (string, [
 		}
 	}
 
-	expectedCount := 0
+	expectedCount, hasExpectedCount := 0, false
 	if pag, ok := data["pagination"].(map[string]any); ok {
-		if n, has := optionalIntVal(pag, "returned"); has && n > 0 {
-			expectedCount = n
+		if n, has := optionalIntVal(pag, "returned"); has && n >= 0 {
+			expectedCount, hasExpectedCount = n, true
 		}
 	}
-	if expectedCount == 0 {
-		if n, ok := legacyExplicitCount(data); ok {
-			expectedCount = n
+	if !hasExpectedCount {
+		if n, ok := legacyExplicitCount(data); ok && n >= 0 {
+			expectedCount, hasExpectedCount = n, true
 		}
 	}
 
-	var fallbackKey string
-	var fallbackRows []any
+	var matchedKey, fallbackKey string
+	var matchedRows, fallbackRows []any
+	matchCount := 0
 	candidateCount := 0
 	for _, key := range candidateListArrayKeys {
 		rows, ok := data[key].([]any)
@@ -271,11 +275,19 @@ func resolvePrimaryRowSlice(data map[string]any, preferredKey string) (string, [
 			continue
 		}
 		if expectedCount > 0 && len(rows) == expectedCount {
-			return key, rows, true
+			matchedKey = key
+			matchedRows = rows
+			matchCount++
 		}
 		fallbackKey = key
 		fallbackRows = rows
 		candidateCount++
+	}
+	if hasExpectedCount {
+		if expectedCount > 0 && matchCount == 1 {
+			return matchedKey, matchedRows, true
+		}
+		return "", nil, false
 	}
 	if candidateCount == 1 {
 		return fallbackKey, fallbackRows, true

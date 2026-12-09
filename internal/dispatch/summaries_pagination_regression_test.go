@@ -171,6 +171,76 @@ func TestSummarizePaginationLegacyCursorFinalPageHonesty(t *testing.T) {
 			t.Errorf("summary = %q, want Returned 12 of 62 result(s) (complete).", got)
 		}
 	})
+
+	t.Run("offset_past_end_with_zero_returned_does_not_fabricate_total", func(t *testing.T) {
+		t.Parallel()
+		data := map[string]any{
+			"count":     float64(0),
+			"limit":     float64(50),
+			"offset":    float64(50),
+			"truncated": false,
+		}
+		got := summarizeToolText("list_security_findings", envelopeWith(data, freshTruth()))
+		if !strings.Contains(got, "Returned 0 result(s) (complete).") {
+			t.Errorf("summary = %q, want Returned 0 result(s) (complete).", got)
+		}
+		if strings.Contains(got, "of 50") {
+			t.Errorf("summary = %q, must not fabricate exact total from nonzero offset when returned=0", got)
+		}
+	})
+
+	t.Run("offset_zero_with_zero_returned_reports_exact_zero_total", func(t *testing.T) {
+		t.Parallel()
+		data := map[string]any{
+			"count":     float64(0),
+			"limit":     float64(50),
+			"offset":    float64(0),
+			"truncated": false,
+		}
+		got := summarizeToolText("list_security_findings", envelopeWith(data, freshTruth()))
+		if !strings.Contains(got, "Returned 0 of 0 result(s) (complete).") {
+			t.Errorf("summary = %q, want Returned 0 of 0 result(s) (complete).", got)
+		}
+	})
+
+	t.Run("grouped_rollup_total_not_treated_as_group_list_total", func(t *testing.T) {
+		t.Parallel()
+		groups := make([]any, 0, 12)
+		for i := 0; i < 12; i++ {
+			groups = append(groups, map[string]any{"key": fmt.Sprintf("type-%02d", i), "count": float64(400)})
+		}
+		data := map[string]any{
+			"group_by":  "resource_type",
+			"groups":    groups,
+			"count":     float64(12),
+			"total":     float64(5000),
+			"limit":     float64(100),
+			"truncated": false,
+		}
+		got := summarizeToolText("count_cloud_resources", envelopeWith(data, freshTruth()))
+		if strings.Contains(got, "of 5,000") {
+			t.Errorf("summary = %q, must not treat grouped rollup sum total=5000 as total groups", got)
+		}
+		if !strings.Contains(got, "Returned 12 result(s) (complete).") {
+			t.Errorf("summary = %q, want Returned 12 result(s) (complete).", got)
+		}
+	})
+
+	t.Run("ungrouped_legacy_total_still_used_for_total_pages", func(t *testing.T) {
+		t.Parallel()
+		data := map[string]any{
+			"count":       float64(10),
+			"total":       float64(250),
+			"limit":       float64(10),
+			"offset":      float64(0),
+			"truncated":   true,
+			"next_offset": float64(10),
+		}
+		got := summarizeToolText("list_security_findings", envelopeWith(data, freshTruth()))
+		if !strings.Contains(got, "Returned 10 of 250 result(s) (page 1 of 25, truncated).") {
+			t.Errorf("summary = %q, want exact total 250 on ungrouped payload", got)
+		}
+	})
 }
 
 func TestSummarizePaginationWithoutContinuationNeverSuggestsNextArgs(t *testing.T) {

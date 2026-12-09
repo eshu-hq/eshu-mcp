@@ -139,7 +139,7 @@ func parseLegacyPagination(data map[string]any) (paginationSummarySpec, bool) {
 		spec.totalCount = max(returned, offset+returned)
 		spec.hasTotalCount = true
 		spec.accuracy = "lower_bound"
-	case hasOffset:
+	case hasOffset && (offset == 0 || returned > 0):
 		spec.totalCount = max(returned, offset+returned)
 		spec.hasTotalCount = true
 		spec.accuracy = "exact"
@@ -192,10 +192,17 @@ func hasLegacyListCountKey(data map[string]any) bool {
 }
 
 func legacyExplicitTotal(data map[string]any) (int, bool) {
-	for _, key := range []string{"total_findings_count", "total"} {
-		if n, ok := optionalIntVal(data, key); ok && n >= 0 {
-			return n, true
-		}
+	if data == nil {
+		return 0, false
+	}
+	if n, ok := optionalIntVal(data, "total_findings_count"); ok && n >= 0 {
+		return n, true
+	}
+	if data["group_by"] != nil || data["groups"] != nil {
+		return 0, false
+	}
+	if n, ok := optionalIntVal(data, "total"); ok && n >= 0 {
+		return n, true
 	}
 	return 0, false
 }

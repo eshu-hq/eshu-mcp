@@ -62,7 +62,7 @@ func TestBudgetPagingFailClosedGuards(t *testing.T) {
 		data := map[string]any{
 			"results":   rows,
 			"count":     float64(len(rows)),
-			"partial":   map[string]any{"next_cursor": "part-1"},
+			"partial":   map[string]any{"cursor": map[string]any{"offset": float64(5)}},
 			"truncated": true,
 		}
 		env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
@@ -71,6 +71,47 @@ func TestBudgetPagingFailClosedGuards(t *testing.T) {
 		replaced := applyResponseBudget(full, "search_file_content", 4000, nil)
 		if !replaced.IsError || !isOverBudget(replaced) {
 			t.Fatalf("search_file_content(partial) = %+v, want mcp_response_over_budget", replaced.Envelope)
+		}
+	})
+
+	t.Run("search_entity_content_partial_fails_closed_without_rank_walk", func(t *testing.T) {
+		t.Parallel()
+		rows := textRows("ep", 6, 1500)
+		data := map[string]any{
+			"results":   rows,
+			"count":     float64(len(rows)),
+			"partial":   map[string]any{"cursor": map[string]any{"offset": float64(5)}},
+			"truncated": true,
+		}
+		env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
+		full := &Result{Value: env, Envelope: env, Shape: resultshape.Structured}
+
+		replaced := applyResponseBudget(full, "search_entity_content", 4000, nil)
+		if !replaced.IsError || !isOverBudget(replaced) {
+			t.Fatalf("search_entity_content(partial) = %+v, want mcp_response_over_budget", replaced.Envelope)
+		}
+	})
+
+	t.Run("search_entity_content_partial_still_pages_in_rank_walk_mode", func(t *testing.T) {
+		t.Parallel()
+		ids := []string{"e1", "e2", "e3", "e4", "e5"}
+		rows := make([]any, 0, len(ids))
+		for _, id := range ids {
+			rows = append(rows, map[string]any{"entity_id": id, "text": strings.Repeat("w", 2000)})
+		}
+		const mintedCursor = "rc1.AQEBAAUAAAAAAAAAAAAAAAAAAAAA-GI23p67wfMTRYhNBGQ99yhw8rAbyiR6"
+		data := map[string]any{
+			"results":   rows,
+			"count":     float64(len(rows)),
+			"partial":   map[string]any{"cursor": map[string]any{"offset": float64(5)}},
+			"rank_walk": map[string]any{"page_cursor": mintedCursor},
+		}
+		env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
+		full := &Result{Value: env, Envelope: env, Shape: resultshape.Structured}
+
+		paged := applyResponseBudget(full, "search_entity_content", 5000, nil)
+		if paged.IsError {
+			t.Fatalf("search_entity_content(rank_walk+partial) = %+v, want rank_walk budget page", paged.Envelope)
 		}
 	})
 
@@ -121,7 +162,7 @@ func TestBudgetPagingFailClosedGuards(t *testing.T) {
 			map[string]any{"id": "e3", "text": strings.Repeat("e", 1500)},
 		}
 		data := map[string]any{
-			"findings":  []any{map[string]any{"finding_id": "f-1", "blob": strings.Repeat("x", 1500)}},
+			"findings":  []any{map[string]any{"finding_id": "f-1", "blob": strings.Repeat("x", 2500)}},
 			"evidence":  secondary,
 			"count":     float64(1),
 			"offset":    float64(0),
@@ -130,12 +171,119 @@ func TestBudgetPagingFailClosedGuards(t *testing.T) {
 		env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
 		full := &Result{Value: env, Envelope: env, Shape: resultshape.Structured}
 
-		replaced := applyResponseBudget(full, "list_security_findings", 4000, nil)
+		// Budget 5000 fits findings(2500)+1 evidence(1500), so falling through to
+		// evidence would wrongly produce a trimmed page instead of failing closed.
+		replaced := applyResponseBudget(full, "list_security_findings", 5000, nil)
 		if !replaced.IsError || !isOverBudget(replaced) {
 			t.Fatalf("single-row primary with secondary slice = %+v, want mcp_response_over_budget", replaced.Envelope)
 		}
 		if len(secondary) != 3 {
 			t.Errorf("secondary slice mutated: len = %d, want 3", len(secondary))
+		}
+	})
+
+	t.Run("generic_pagination_tool_never_falls_through_to_secondary_slice", func(t *testing.T) {
+		t.Parallel()
+		paths := []any{
+			map[string]any{"path": "a.go", "snippet": strings.Repeat("p", 1500)},
+			map[string]any{"path": "b.go", "snippet": strings.Repeat("p", 1500)},
+			map[string]any{"path": "c.go", "snippet": strings.Repeat("p", 1500)},
+		}
+		data := map[string]any{
+			"items": []any{map[string]any{"id": "item-1", "blob": strings.Repeat("x", 2500)}},
+			"paths": paths,
+			"pagination": map[string]any{
+				"mode":      "offset",
+				"returned":  float64(1),
+				"limit":     float64(1),
+				"has_more":  true,
+				"next_args": map[string]any{"offset": float64(1)},
+			},
+		}
+		env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
+		full := &Result{Value: env, Envelope: env, Shape: resultshape.Structured}
+
+		// Budget 5000 fits items(2500)+1 path(1500), so falling through to paths
+		// would wrongly produce a trimmed page instead of failing closed.
+		replaced := applyResponseBudget(full, "list_custom_ordered_items", 5000, nil)
+		if !replaced.IsError || !isOverBudget(replaced) {
+			t.Fatalf("generic pagination single-row primary with secondary slice = %+v, want mcp_response_over_budget", replaced.Envelope)
+		}
+		if len(paths) != 3 {
+			t.Errorf("secondary paths slice mutated: len = %d, want 3", len(paths))
+		}
+	})
+
+	t.Run("generic_pagination_tool_tied_slice_lengths_fail_closed", func(t *testing.T) {
+		t.Parallel()
+		items := textRows("i", 3, 1500)
+		paths := textRows("p", 3, 1500)
+		data := map[string]any{
+			"items": items,
+			"paths": paths,
+			"pagination": map[string]any{
+				"mode":      "offset",
+				"returned":  float64(3),
+				"limit":     float64(3),
+				"has_more":  true,
+				"next_args": map[string]any{"offset": float64(3)},
+			},
+		}
+		env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
+		full := &Result{Value: env, Envelope: env, Shape: resultshape.Structured}
+
+		// Budget 7500 fits 1 item(1500)+3 paths(4500), so picking either tied slice
+		// would wrongly produce a trimmed page instead of failing closed.
+		replaced := applyResponseBudget(full, "list_custom_ordered_items", 7500, nil)
+		if !replaced.IsError || !isOverBudget(replaced) {
+			t.Fatalf("tied slice lengths = %+v, want mcp_response_over_budget", replaced.Envelope)
+		}
+	})
+
+	t.Run("generic_pagination_tool_without_expected_count_pages_sole_map_slice", func(t *testing.T) {
+		t.Parallel()
+		data := map[string]any{
+			"items": textRows("s", 6, 1500),
+			"paths": []any{"a.go", "b.go", "c.go"},
+			"pagination": map[string]any{
+				"mode":      "offset",
+				"limit":     float64(6),
+				"has_more":  true,
+				"next_args": map[string]any{"offset": float64(6)},
+			},
+		}
+		env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
+		full := &Result{Value: env, Envelope: env, Shape: resultshape.Structured}
+
+		paged := applyResponseBudget(full, "list_custom_ordered_items", 4500, nil)
+		if paged.IsError {
+			t.Fatalf("sole map slice without expectedCount = %+v, want budget page", paged.Envelope)
+		}
+		page := mustMap(t, paged.Envelope.Data, "data")
+		kept := mustSlice(t, page["items"], "items")
+		if len(kept) < 1 || len(kept) >= 6 {
+			t.Fatalf("kept = %d, want proper prefix of 6", len(kept))
+		}
+	})
+
+	t.Run("generic_pagination_tool_without_expected_count_and_two_slices_fails_closed", func(t *testing.T) {
+		t.Parallel()
+		data := map[string]any{
+			"items": textRows("a", 3, 1500),
+			"paths": textRows("b", 4, 1500),
+			"pagination": map[string]any{
+				"mode":      "offset",
+				"limit":     float64(3),
+				"has_more":  true,
+				"next_args": map[string]any{"offset": float64(3)},
+			},
+		}
+		env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
+		full := &Result{Value: env, Envelope: env, Shape: resultshape.Structured}
+
+		replaced := applyResponseBudget(full, "list_custom_ordered_items", 9000, nil)
+		if !replaced.IsError || !isOverBudget(replaced) {
+			t.Fatalf("two map slices without expectedCount = %+v, want mcp_response_over_budget", replaced.Envelope)
 		}
 	})
 }
