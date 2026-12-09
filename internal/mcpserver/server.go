@@ -49,6 +49,8 @@ type Server struct {
 	sseMaxPerPrincipal int
 	sseMaxTotal        int
 	maxMessageBytes    int64
+	streamableSessions *streamableSessionStore
+	progressInterval   time.Duration
 
 	// transportAuth wraps GET /sse and POST /mcp/message with the edge
 	// credential check. Nil leaves the transport unauthenticated, which the
@@ -71,13 +73,14 @@ func NewServer(tools []registry.ToolDefinition, dispatch Dispatcher, logger *slo
 		logger = slog.Default()
 	}
 	s := &Server{
-		tools:       tools,
-		name:        name,
-		version:     version,
-		logger:      logger,
-		dispatch:    dispatch,
-		sessions:    make(map[string]*sseSession),
-		estateCache: newEstateContextCache(),
+		tools:              tools,
+		name:               name,
+		version:            version,
+		logger:             logger,
+		dispatch:           dispatch,
+		sessions:           make(map[string]*sseSession),
+		streamableSessions: newStreamableSessionStore(),
+		estateCache:        newEstateContextCache(),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -155,7 +158,8 @@ func (s *Server) advertisedTools(ctx context.Context) []registry.ToolDefinition 
 	if override, ok := ctx.Value(surfaceContextKey{}).(router.Surface); ok {
 		surface = override
 	}
-	return ensureToolAnnotations(router.Advertise(s.tools, surface))
+	tools := ensureToolAnnotations(router.Advertise(s.tools, surface))
+	return applyProtocolToolProjection(tools, protocolVersionFromContext(ctx))
 }
 
 // ensureToolAnnotations guarantees every advertised tool carries read-only
@@ -245,12 +249,14 @@ func (s *Server) Handler(extra *http.ServeMux) *http.ServeMux {
 		}
 	})
 
-	// SSE transport endpoint and the JSON-RPC endpoint (standalone POST or
-	// SSE-linked POST) both require the edge credential check when transport
-	// auth is configured; authenticatedTransportHandler is a no-op wrap
-	// when s.transportAuth is nil.
+	// Legacy HTTP+SSE (2024-11-05) and Streamable HTTP (2025-06-18) endpoints
+	// all require the edge credential check when transport auth is configured;
+	// authenticatedTransportHandler is a no-op wrap when s.transportAuth is nil.
 	mux.HandleFunc("GET /sse", s.authenticatedTransportHandler("sse", s.handleSSE))
 	mux.HandleFunc("POST /mcp/message", s.authenticatedTransportHandler("", s.handleHTTPMessage))
+	mux.HandleFunc("POST /mcp", s.authenticatedTransportHandler("", s.handleStreamablePost))
+	mux.HandleFunc("DELETE /mcp", s.authenticatedTransportHandler("session_delete", s.handleStreamableDelete))
+	mux.HandleFunc("GET /mcp", s.authenticatedTransportHandler("mcp_get", s.handleStreamableGet))
 
 	return mux
 }
@@ -266,14 +272,20 @@ func (s *Server) handleMessage(ctx context.Context, req *jsonrpcRequest, authHea
 				"requested_protocol_version", truncateForLog(requested), "negotiated_protocol_version", negotiated)
 		}
 		negotiatedShape := negotiateResultShape(initReq)
-		sess := sseSessionFromContext(ctx)
-		if sess != nil {
+		hasSession := false
+		if sess := sseSessionFromContext(ctx); sess != nil {
 			sess.setNegotiatedShape(negotiatedShape)
+			sess.setNegotiatedProtocolVersion(negotiated)
+			hasSession = true
+		} else if initCap := streamableInitFromContext(ctx); initCap != nil {
+			initCap.protocolVersion = negotiated
+			initCap.negotiatedShape = negotiatedShape
+			hasSession = true
 		}
 		var effectiveShape resultshape.Mode
 		if override, ok := resultshape.FromContext(ctx); ok {
 			effectiveShape = resultshape.OrDual(override)
-		} else if s.hasExplicitShape() || sess == nil {
+		} else if s.hasExplicitShape() || !hasSession {
 			effectiveShape = s.processShape()
 		} else {
 			effectiveShape = negotiatedShape

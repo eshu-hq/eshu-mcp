@@ -264,6 +264,9 @@ func buildServer(logOut *slog.Logger, client *readcontract.Client, coreBaseURL, 
 			"active":   int64(sse.Active),
 			"rejected": sse.Rejected,
 		}
+		health["streamable_sessions"] = map[string]int64{
+			"active": int64(server.StreamableSessionsActive()),
+		}
 		if admission != nil {
 			stats := admission.Stats()
 			health["admission"] = map[string]int64{

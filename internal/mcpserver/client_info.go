@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
+	"github.com/eshu-hq/eshu-mcp/internal/router"
 )
 
 // maxLoggedClientInfoBytes bounds client-supplied clientInfo name/version
@@ -257,4 +258,62 @@ func (sess *sseSession) getNegotiatedShape() resultshape.Mode {
 	mode := sess.negotiatedShape
 	sess.mu.Unlock()
 	return mode
+}
+
+func (sess *sseSession) setNegotiatedProtocolVersion(ver string) {
+	sess.mu.Lock()
+	sess.negotiatedProtocolVersion = ver
+	sess.mu.Unlock()
+}
+
+func (sess *sseSession) getNegotiatedProtocolVersion() string {
+	sess.mu.Lock()
+	ver := sess.negotiatedProtocolVersion
+	sess.mu.Unlock()
+	return ver
+}
+
+func (sess *sseSession) isClosed() bool {
+	sess.mu.Lock()
+	closed := sess.closed
+	sess.mu.Unlock()
+	return closed
+}
+
+// parseSurfaceParam reads the surface query parameter. It trims surrounding
+// whitespace first, so the query and the environment agree on what they
+// accept. It returns "" when the parameter is absent, empty, or only
+// whitespace, so the caller keeps the process surface, and an error naming
+// the allowed values when the value is unknown.
+func parseSurfaceParam(r *http.Request) (router.Surface, error) {
+	raw := strings.TrimSpace(r.URL.Query().Get("surface"))
+	if raw == "" {
+		return "", nil
+	}
+	return router.ParseSurface(raw)
+}
+
+// parseShapeParam reads the shape query parameter with the same contract as
+// parseSurfaceParam: trimmed, "" when absent or whitespace-only so the caller
+// keeps the process shape, an error naming the allowed values when unknown,
+// and a canonical (lower case) value otherwise.
+func parseShapeParam(r *http.Request) (resultshape.Mode, error) {
+	raw := strings.TrimSpace(r.URL.Query().Get("shape"))
+	if raw == "" {
+		return "", nil
+	}
+	return resultshape.Parse(raw)
+}
+
+// writeSurfaceError answers an unknown surface or shape value with a 400
+// JSON-RPC error whose message lists the allowed values.
+func writeSurfaceError(w http.ResponseWriter, err error) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusBadRequest)
+	if err := json.NewEncoder(w).Encode(jsonrpcResponse{
+		JSONRPC: "2.0",
+		Error:   &jsonrpcError{Code: -32602, Message: err.Error()},
+	}); err != nil {
+		return
+	}
 }
