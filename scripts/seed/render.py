@@ -399,6 +399,37 @@ def apply_router_security_cloud_anchors(definitions):
     return applied
 
 
+ROUTER_FIND_TOOL_NAME_PROPERTY = {
+    "description": "Exact registered tool name to inspect directly, returning its full inputSchema and example without intent ranking. Provide either name or intent.",
+    "type": "string",
+}
+
+
+def apply_router_find_tool_exact_name(definitions):
+    """Re-apply the eshu-hq/eshu-mcp#109 exact-name lookup contract on find_tool.
+
+    Adds optional `name` property to find_tool.inputSchema.properties and
+    relaxes `required` from ["intent"] to [] (without introducing top-level
+    anyOf) so find_tool(name="...") passes schema validation while Go enforces
+    at least one of name or intent. Idempotent on re-run.
+    """
+    applied = []
+    for tool in definitions.get("router_tools", []):
+        if tool.get("name") != "find_tool":
+            continue
+        schema = tool.get("inputSchema")
+        if not isinstance(schema, dict):
+            continue
+        props = schema.setdefault("properties", {})
+        if "name" not in props:
+            props["name"] = copy.deepcopy(ROUTER_FIND_TOOL_NAME_PROPERTY)
+            applied.append(("find_tool", "property", "name"))
+        if schema.get("required") == ["intent"]:
+            schema["required"] = []
+            applied.append(("find_tool", "required", []))
+    return applied
+
+
 def sort_deep(value):
     if isinstance(value, dict):
         return {key: sort_deep(value[key]) for key in sorted(value)}
@@ -484,6 +515,7 @@ def main():
     selector_applied = apply_selector_contract(definitions)
     router_applied = apply_router_closed_world(definitions)
     router_anchors_applied = apply_router_security_cloud_anchors(definitions)
+    router_find_name_applied = apply_router_find_tool_exact_name(definitions)
 
     final_names = [tool["name"] for tool in definitions["registry_tools"]]
     if len(final_names) != len(set(final_names)):
@@ -545,6 +577,7 @@ def main():
     print(f"selector contract applications: {len(selector_applied)}")
     print(f"router closed-world applications: {len(router_applied)}")
     print(f"router security/cloud anchor applications: {len(router_anchors_applied)}")
+    print(f"router find_tool exact-name applications: {len(router_find_name_applied)}")
 
 
 if __name__ == "__main__":

@@ -47,7 +47,7 @@ func TestRouterPairCoversRouteReadKeys(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string][]string{
-		"find_tool": {"intent", "anchors", "limit"},
+		"find_tool": {"intent", "name", "anchors", "limit"},
 		"call_tool": {"name", "arguments"},
 	}
 	for _, tool := range RouterTools() {

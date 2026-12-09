@@ -93,6 +93,9 @@ func deadlinePartialResult(status int, body []byte, toolName string, mode result
 	if logger != nil {
 		logger.Debug("mcp tool dispatch deadline exceeded; surfacing bounded partial", "tool", toolName)
 	}
+	if _, exists := data["recovery_hint"]; !exists {
+		data["recovery_hint"] = timeoutRecoveryHint(toolName)
+	}
 	return applyResponseBudget(&Result{
 		Value:    envelope,
 		Envelope: envelope,
@@ -157,6 +160,13 @@ func dispatchErrorStructuredContent(err error) (map[string]any, bool) {
 	if errors.Is(dispatchErr.err, context.DeadlineExceeded) {
 		code = "mcp_dispatch_timeout"
 	}
+	details := map[string]any{
+		"tool":               dispatchErr.toolName,
+		"configured_timeout": dispatchErr.timeout.String(),
+	}
+	if code == "mcp_dispatch_timeout" {
+		details["recovery_hint"] = timeoutRecoveryHint(dispatchErr.toolName)
+	}
 	return map[string]any{
 		"data":  nil,
 		"truth": nil,
@@ -164,10 +174,24 @@ func dispatchErrorStructuredContent(err error) (map[string]any, bool) {
 			"code":       code,
 			"message":    dispatchErr.Error(),
 			"capability": "mcp.dispatch",
-			"details": map[string]any{
-				"tool":               dispatchErr.toolName,
-				"configured_timeout": dispatchErr.timeout.String(),
-			},
+			"details":    details,
 		},
 	}, true
+}
+
+// timeoutRecoveryHint returns a structured, bounded next-step guidance object
+// attached to timeout errors and deadline-truncated partial responses.
+func timeoutRecoveryHint(toolName string) map[string]any {
+	hint := map[string]any{
+		"summary": "Query exceeded the dispatch timeout. Narrow scope or filters (for example repo_id, service_id, account_id, or environment), lower limit, or start with a count_*/get_*_summary/get_*_inventory rollup tool before listing rows.",
+		"actions": []string{
+			"narrow_scope_or_filters",
+			"lower_limit",
+			"use_count_or_summary_rollup",
+		},
+	}
+	if toolName != "" {
+		hint["tool"] = toolName
+	}
+	return hint
 }

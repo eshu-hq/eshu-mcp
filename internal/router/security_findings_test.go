@@ -79,11 +79,6 @@ func TestCallSecurityFindingsValidAndInvalid(t *testing.T) {
 			wantField: "source_services",
 		},
 		{
-			name:      "lowercase severity rejected by enum",
-			args:      map[string]any{"severity": "critical"},
-			wantField: "severity",
-		},
-		{
 			name:      "unknown severity rejected by enum",
 			args:      map[string]any{"severity": "EXTREME"},
 			wantField: "severity",

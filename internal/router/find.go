@@ -73,6 +73,8 @@ type Anchors struct {
 
 // Query is one parsed find_tool request.
 type Query struct {
+	// Name is an optional exact registered tool name for 1-call schema lookup.
+	Name string
 	// Intent is the caller's free-text description of what it wants to do.
 	Intent string
 	// Anchors holds optional entity identifiers the caller already has.
@@ -143,14 +145,34 @@ func (e *Engine) Find(ctx context.Context, req Request, args map[string]any) Too
 		return invalidArgumentsResult(FindToolName, errs, truncated)
 	}
 	q := parseQuery(args)
-	if q.Intent == "" {
-		return invalidArgumentsResult(FindToolName, []FieldError{{Path: "intent", Keyword: "minLength", Message: "must not be blank"}}, false)
+	if q.Name == "" && q.Intent == "" {
+		return invalidArgumentsResult(FindToolName, []FieldError{{Path: "intent", Keyword: "minLength", Message: "must not be blank (provide intent or exact tool name)"}}, false)
+	}
+	allowed := e.allowedFunc(e.rankable(req.Visible))
+	if q.Name != "" {
+		if !allowed(q.Name) {
+			return errorResult("mcp_router_unknown_tool", "no registered tool is named "+q.Name,
+				map[string]any{"tool": q.Name, "suggestions": e.closestAllowedNames(q.Name, allowed)})
+		}
+		tool := e.registry[q.Name]
+		cost := "high"
+		if catalogEntry, ok := registry.RouterCatalog()[tool.Name]; ok && catalogEntry.Cost != "" {
+			cost = catalogEntry.Cost
+		}
+		return jsonResult(findResponse{
+			Candidates: []candidateView{e.view(Candidate{
+				Name:        tool.Name,
+				Why:         "exact tool name match",
+				Cost:        cost,
+				InputSchema: tool.InputSchema,
+				Score:       1.0,
+			})},
+		}, false)
 	}
 	if e.ranker == nil {
 		return errorResult("mcp_router_ranker_unavailable", "find_tool has no ranker configured on this server", nil)
 	}
 
-	allowed := e.allowedFunc(e.rankable(req.Visible))
 	// Hand the ranker the caller's visible slice unchanged on every call, so
 	// the ranker can key its index on it; allowed carries the per-call filter.
 	ranked, err := e.ranker.Rank(ctx, q, req.Visible, allowed)
@@ -210,6 +232,9 @@ func (e *Engine) view(c Candidate) candidateView {
 // closed anchor key set on a request that already passed schema validation.
 func boundFindRequest(args map[string]any) ([]FieldError, bool) {
 	errs := &errorSink{}
+	if name, ok := args["name"].(string); ok && len(name) > MaxToolNameBytes {
+		errs.add(FieldError{Path: "name", Keyword: "maxLength", Message: fmt.Sprintf("must be at most %d bytes", MaxToolNameBytes)})
+	}
 	if intent, ok := args["intent"].(string); ok && len(intent) > MaxIntentBytes {
 		errs.add(FieldError{Path: "intent", Keyword: "maxLength", Message: fmt.Sprintf("must be at most %d bytes", MaxIntentBytes)})
 	}
@@ -250,6 +275,9 @@ func anchorString(anchors map[string]any, key string) string {
 // parseQuery reads a find_tool request that already passed validation.
 func parseQuery(args map[string]any) Query {
 	q := Query{Limit: DefaultLimit}
+	if name, ok := args["name"].(string); ok {
+		q.Name = strings.TrimSpace(name)
+	}
 	if intent, ok := args["intent"].(string); ok {
 		q.Intent = intent
 	}

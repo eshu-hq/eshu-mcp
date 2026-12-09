@@ -121,17 +121,17 @@ func TestCallValidatesTargetArguments(t *testing.T) {
 	}
 }
 
-// TestCallInvalidArgumentsEchoIsCapped proves the #73 echo shrink: a
-// schema-invalid call no longer echoes the full input schema and example
-// (several kilobytes for the supply-chain tools). It answers the field
-// errors plus the argument names, capped at maxArgumentNames, and points to
-// find_tool for the full schema instead of carrying it inline.
+// TestCallInvalidArgumentsEchoIsCapped proves the bounded inline recovery
+// contract (eshu-hq/eshu-mcp#73, #109): a schema-invalid call does not echo
+// the full 22-property input_schema; it echoes only the failing field's schema
+// definition plus a bounded example, argument names capped at maxArgumentNames,
+// and a find_tool pointer, staying well under 4KB.
 func TestCallInvalidArgumentsEchoIsCapped(t *testing.T) {
 	t.Parallel()
 
 	engine := testEngine()
 	// get_supply_chain_impact_inventory declares 22 arguments with typed
-	// schemas and descriptions; the old echo was the largest in the catalog.
+	// schemas and descriptions; the full schema echo was >= 4KB.
 	out := engine.Call(context.Background(), Request{Dispatch: testDispatch(nil)},
 		map[string]any{
 			"name":      "get_supply_chain_impact_inventory",
@@ -145,22 +145,20 @@ func TestCallInvalidArgumentsEchoIsCapped(t *testing.T) {
 		t.Fatalf("marshal structured content: %v", marshalErr)
 	}
 	text := string(body)
-	// The full schema and example are gone from the echo: no property
-	// descriptions travel, and the schema-hint points at find_tool instead.
-	for _, gone := range []string{`"input_schema"`, `"example"`, `"description"`} {
-		if strings.Contains(text, gone) {
-			t.Errorf("Call() result still echoes %s: %s", gone, text)
-		}
+	// The full input_schema is never echoed; only the failing field's schema
+	// travels inline alongside a bounded example and the find_tool pointer.
+	if strings.Contains(text, `"input_schema"`) {
+		t.Errorf("Call() result still echoes full input_schema: %s", text)
 	}
-	for _, want := range []string{"argument_names", "schema_hint", "find_tool"} {
+	for _, want := range []string{"failing_field_schemas", "example", "argument_names", "schema_hint", "find_tool"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("Call() result lacks %q: %s", want, text)
 		}
 	}
-	// The capped echo is far smaller than the full schema plus example the
-	// old path shipped (>= 4KB for this tool alone).
+	// The bounded inline recovery payload stays far smaller than the full
+	// 22-property schema (>= 4KB for this tool alone).
 	if len(body) >= 4096 {
-		t.Errorf("Call() result is %d bytes, want the capped echo under 4KB: %s", len(body), text)
+		t.Errorf("Call() result is %d bytes, want the bounded echo under 4KB: %s", len(body), text)
 	}
 }
 

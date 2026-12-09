@@ -187,10 +187,14 @@ func runDispatch(
 	}
 
 	if envelope, ok := parseCanonicalEnvelope(raw); ok {
+		isErr := !dispatchStatusSucceeded(status)
+		if !isErr {
+			attachObservedValuesHints(toolName, args, envelope)
+		}
 		return applyResponseBudget(&Result{
 			Value:    envelope,
 			Envelope: envelope,
-			IsError:  !dispatchStatusSucceeded(status),
+			IsError:  isErr,
 			Shape:    mode,
 		}, toolName, options.ResponseByteBudget, logger), nil
 	}

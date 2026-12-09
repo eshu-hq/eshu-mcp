@@ -128,20 +128,6 @@ func negotiateProtocolVersion(requested string, supported []string) string {
 	return supported[len(supported)-1]
 }
 
-// requestedProtocolVersion reads params.protocolVersion from an initialize
-// request. A missing, malformed, or non-string value reads as empty, so the
-// caller negotiates the server's own version instead of rejecting the
-// handshake.
-func requestedProtocolVersion(params json.RawMessage) string {
-	var p struct {
-		ProtocolVersion string `json:"protocolVersion"`
-	}
-	if err := json.Unmarshal(params, &p); err != nil {
-		return ""
-	}
-	return p.ProtocolVersion
-}
-
 // maxLoggedVersionBytes bounds a client-supplied version string in a log line.
 const maxLoggedVersionBytes = 64
 

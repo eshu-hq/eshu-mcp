@@ -76,9 +76,13 @@ func wireServer(args []string, getenv func(string) string, logOut *slog.Logger) 
 	if err != nil {
 		return "", nil, nil, fmt.Errorf("eshu-mcp: invalid ESHU_MCP_TOOL_SURFACE: %w", err)
 	}
-	shape, err := resultshape.Parse(strings.TrimSpace(getenv("ESHU_MCP_RESULT_SHAPE")))
-	if err != nil {
-		return "", nil, nil, fmt.Errorf("eshu-mcp: invalid ESHU_MCP_RESULT_SHAPE: %w", err)
+	rawShape := strings.TrimSpace(getenv("ESHU_MCP_RESULT_SHAPE"))
+	var shape resultshape.Mode
+	if rawShape != "" {
+		shape, err = resultshape.Parse(rawShape)
+		if err != nil {
+			return "", nil, nil, fmt.Errorf("eshu-mcp: invalid ESHU_MCP_RESULT_SHAPE: %w", err)
+		}
 	}
 	profile := strings.TrimSpace(getenv("ESHU_MCP_QUERY_PROFILE"))
 	sseOpts, err := sseSessionOptions(getenv)
