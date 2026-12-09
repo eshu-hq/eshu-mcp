@@ -77,6 +77,22 @@ def _canonical_json_sha256(value):
     return hashlib.sha256(canonical).hexdigest()
 
 
+def _strip_107_router_anchors(defs_doc):
+    """Remove the 6 eshu-mcp#107 security/cloud anchors from find_tool in place."""
+    for tool in defs_doc.get("router_tools", []):
+        if tool.get("name") != "find_tool":
+            continue
+        anchor_props = (
+            tool.get("inputSchema", {})
+            .get("properties", {})
+            .get("anchors", {})
+            .get("properties")
+        )
+        if isinstance(anchor_props, dict):
+            for key in render.ROUTER_SECURITY_CLOUD_ANCHORS:
+                anchor_props.pop(key, None)
+
+
 def _untouched_definitions_sha256(defs_doc):
     """SHA-256 of every tool_definitions.json region outside the 3 #12319 tools and source.note."""
     untouched = copy.deepcopy(defs_doc)
@@ -127,6 +143,11 @@ def _build_pre_12319_seed_facts(defs_doc, sweep_doc, fixture, strip_advisory_edg
     for tool in defs_doc["router_tools"]:
         schema = copy.deepcopy(tool["inputSchema"])
         schema.pop("additionalProperties", None)
+        if tool["name"] == "find_tool":
+            anchor_props = schema.get("properties", {}).get("anchors", {}).get("properties")
+            if isinstance(anchor_props, dict):
+                for key in render.ROUTER_SECURITY_CLOUD_ANCHORS:
+                    anchor_props.pop(key, None)
         raw_router_pair.append(
             {
                 "name": tool["name"],
@@ -258,17 +279,58 @@ class RenderTest(unittest.TestCase):
         second = render.apply_router_closed_world(definitions)
         self.assertEqual(second, [])
 
+    def test_apply_router_security_cloud_anchors_sets_and_stays_idempotent(self):
+        definitions = {
+            "router_tools": [
+                {
+                    "name": "find_tool",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "anchors": {
+                                "type": "object",
+                                "properties": {
+                                    "environment": {"type": "string", "description": "Environment name."},
+                                    "repo_id": {"type": "string", "description": "Repository id."},
+                                    "service_id": {"type": "string", "description": "Service id."},
+                                    "workload_id": {"type": "string", "description": "Workload id."},
+                                },
+                            }
+                        },
+                    },
+                },
+                {"name": "call_tool", "inputSchema": {"type": "object", "properties": {}}},
+            ]
+        }
+        first = render.apply_router_security_cloud_anchors(definitions)
+        self.assertEqual(len(first), 6)
+        props = definitions["router_tools"][0]["inputSchema"]["properties"]["anchors"]["properties"]
+        for key in render.ROUTER_SECURITY_CLOUD_ANCHORS:
+            self.assertIn(key, props)
+            self.assertEqual(props[key]["type"], "string")
+
+        # Idempotent on re-run and preserves any future upstream description override.
+        self.assertEqual(render.apply_router_security_cloud_anchors(definitions), [])
+        props["cve_id"]["description"] = "Future upstream CVE wording."
+        self.assertEqual(render.apply_router_security_cloud_anchors(definitions), [])
+        self.assertEqual(props["cve_id"]["description"], "Future upstream CVE wording.")
+
     def test_render_cli_idempotent_and_rejects_duplicate_tools(self):
         tools_src = REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tools.json"
         defs_src = REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tool_definitions.json"
         tools_doc = json.loads(tools_src.read_text(encoding="utf-8"))
         defs_doc = json.loads(defs_src.read_text(encoding="utf-8"))
 
-        # Strip router_tools additionalProperties to simulate raw seed facts.
+        # Strip router_tools additionalProperties and #107 anchors to simulate raw seed facts.
         raw_router_pair = []
         for tool in defs_doc["router_tools"]:
-            schema = dict(tool["inputSchema"])
+            schema = copy.deepcopy(tool["inputSchema"])
             schema.pop("additionalProperties", None)
+            if tool["name"] == "find_tool":
+                anchor_props = schema.get("properties", {}).get("anchors", {}).get("properties")
+                if isinstance(anchor_props, dict):
+                    for key in render.ROUTER_SECURITY_CLOUD_ANCHORS:
+                        anchor_props.pop(key, None)
             raw_router_pair.append(
                 {
                     "name": tool["name"],
@@ -357,6 +419,10 @@ class RenderTest(unittest.TestCase):
             rendered_defs = json.loads(run1["contracts/tool-registry/v1/tool_definitions.json"])
             for tool in rendered_defs["router_tools"]:
                 self.assertIs(tool["inputSchema"]["additionalProperties"], False)
+                if tool["name"] == "find_tool":
+                    anchor_props = tool["inputSchema"]["properties"]["anchors"]["properties"]
+                    for key in render.ROUTER_SECURITY_CLOUD_ANCHORS:
+                        self.assertIn(key, anchor_props)
 
             bad_facts = dict(facts)
             bad_facts["registry"] = list(facts["registry"]) + [facts["registry"][0]]
@@ -779,6 +845,7 @@ class RenderTest(unittest.TestCase):
 
         pre_180_defs = copy.deepcopy(defs_doc)
         pre_180_defs["source"].pop("note", None)
+        _strip_107_router_anchors(pre_180_defs)
         excluded_post_180 = {
             "list_deployment_config_inventory",
             *AFFECTED_12306_TOOLS,
@@ -943,6 +1010,7 @@ class RenderTest(unittest.TestCase):
 
         pre_181_defs = copy.deepcopy(defs_doc)
         pre_181_defs["source"].pop("note", None)
+        _strip_107_router_anchors(pre_181_defs)
         excluded_post_181 = {*AFFECTED_12306_TOOLS, *AFFECTED_12405_NEW_TOOLS}
         pre_181_defs["registry_tools"] = [
             t for t in pre_181_defs["registry_tools"] if t["name"] not in excluded_post_181
@@ -1097,6 +1165,7 @@ class RenderTest(unittest.TestCase):
 
         untouched_183_defs = copy.deepcopy(defs_doc)
         untouched_183_defs["source"].pop("note", None)
+        _strip_107_router_anchors(untouched_183_defs)
         untouched_183_defs["registry_tools"] = [
             {"name": t["name"]} if t["name"] == "investigate_host_blast_radius" else t
             for t in untouched_183_defs["registry_tools"]

@@ -22,9 +22,14 @@ func example(schema map[string]any, anchors router.Anchors) map[string]any {
 	}
 	props := propertySchemas(schema)
 	out := map[string]any{}
-	for _, a := range anchorPairs(anchors) {
-		if _, ok := props[a.prop]; ok {
-			out[a.prop] = a.value
+	for _, a := range anchorSpecs(anchors) {
+		for _, prop := range a.props {
+			if _, ok := props[prop]; ok {
+				if _, set := out[prop]; !set {
+					out[prop] = a.value
+				}
+				break
+			}
 		}
 	}
 	for _, name := range requiredNames(schema) {

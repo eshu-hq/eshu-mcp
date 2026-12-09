@@ -142,7 +142,32 @@ func (s *Server) advertisedTools(ctx context.Context) []registry.ToolDefinition 
 	if override, ok := ctx.Value(surfaceContextKey{}).(router.Surface); ok {
 		surface = override
 	}
-	return router.Advertise(s.tools, surface)
+	return ensureToolAnnotations(router.Advertise(s.tools, surface))
+}
+
+// ensureToolAnnotations guarantees every advertised tool carries read-only
+// MCP tool annotations without mutating the underlying registry slice. On the
+// normal registry path (where Definitions and RouterTools already populate
+// Annotations), it returns tools with zero allocations.
+func ensureToolAnnotations(tools []registry.ToolDefinition) []registry.ToolDefinition {
+	missing := false
+	for _, tool := range tools {
+		if tool.Annotations == nil {
+			missing = true
+			break
+		}
+	}
+	if !missing {
+		return tools
+	}
+	out := make([]registry.ToolDefinition, len(tools))
+	for i, tool := range tools {
+		if tool.Annotations == nil {
+			tool.Annotations = registry.ReadOnlyAnnotations()
+		}
+		out[i] = tool
+	}
+	return out
 }
 
 // ToolSurfaceSummary reports the process surface, how many tools its
@@ -151,7 +176,7 @@ func (s *Server) advertisedTools(ctx context.Context) []registry.ToolDefinition 
 // which surface a deployment serves and what it costs a client.
 func (s *Server) ToolSurfaceSummary() (router.Surface, int, int) {
 	surface := s.processSurface()
-	tools := router.Advertise(s.tools, surface)
+	tools := ensureToolAnnotations(router.Advertise(s.tools, surface))
 	raw, err := json.Marshal(mcpToolsListResult{Tools: tools})
 	if err != nil {
 		return surface, len(tools), 0
@@ -238,6 +263,7 @@ func (s *Server) handleMessage(ctx context.Context, req *jsonrpcRequest, authHea
 					Name:    s.name,
 					Version: s.version,
 				},
+				Instructions: serverInstructions,
 			},
 		}
 

@@ -44,7 +44,27 @@ type mcpInitializeResult struct {
 	ProtocolVersion string          `json:"protocolVersion"`
 	Capabilities    mcpCapabilities `json:"capabilities"`
 	ServerInfo      mcpServerInfo   `json:"serverInfo"`
+	Instructions    string          `json:"instructions,omitempty"`
 }
+
+// serverInstructions is the deterministic, bounded operational playbook
+// returned in the MCP initialize handshake so clients follow Eshu's read-only
+// discovery, count-first, pagination, truth-envelope, and parallel batching
+// conventions without extra round-trips.
+const serverInstructions = `Eshu is a strictly read-only context graph for code, services, cloud infrastructure, and security.
+
+Workflow:
+1. Discover: Call ` + "`find_tool`" + ` with a plain-English intent and known anchors (repo_id, service_id, workload_id, environment, cve_id, account_id, arn, instance_id, package_id, image_digest), then run chosen tools with ` + "`call_tool`" + ` (or directly when exposed).
+2. Summarize before listing: Prefer ` + "`count_*`" + `, ` + "`get_*_inventory`" + `, ` + "`get_*_summary`" + `, and rollup tools before ` + "`list_*`" + ` or file-body reads to keep queries bounded and fast.
+3. Pagination: Inspect ` + "`pagination`" + ` metadata and advance pages by passing ` + "`next_args`" + ` verbatim. When ` + "`total_pages > 10`" + `, switch to a ` + "`count_*`" + ` or inventory rollup or tighten filters instead of paging exhaustively.
+4. Truth envelope: Every tool returns {data, truth, error}. Read payloads from ` + "`data`" + ` and check ` + "`truth.level`" + `, ` + "`omissions`" + `, and ` + "`missing_evidence`" + ` before claiming absence or completeness.
+5. Parallel batching: All Eshu tools are read-only and idempotent; batch independent ` + "`call_tool`" + ` invocations in parallel.
+
+Domain entry tools:
+- Security & hosts: ` + "`list_security_findings`" + `, ` + "`list_toxic_exposure_combinations`" + `, ` + "`investigate_host_blast_radius`" + `
+- Supply chain & CVEs: ` + "`count_supply_chain_impact_findings`" + `, ` + "`list_supply_chain_impact_findings`" + `, ` + "`list_advisory_evidence`" + `
+- Cloud & IaC: ` + "`count_cloud_resources`" + `, ` + "`find_infra_resources`" + `, ` + "`list_cloud_resources`" + `, ` + "`resolve_entity`" + `
+- Code, repos & services: ` + "`get_repo_summary`" + `, ` + "`get_repo_story`" + `, ` + "`get_service_story`" + `, ` + "`search_file_content`" + `, ` + "`find_symbol`" + ``
 
 type mcpCapabilities struct {
 	Tools *mcpToolsCap `json:"tools,omitempty"`
