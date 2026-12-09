@@ -62,12 +62,21 @@ func findingsRequest(args routecontract.Arguments) routecontract.Request {
 		"suppression_state":  args.String("suppression_state"),
 		"workload_id":        args.String("workload_id"),
 	}
-	// include_suppressed is omitted when the caller did not set it so the
-	// query string stays free of the empty key; the handler accepts a missing
-	// value as the documented default (false) and only rejects a non-true/false
-	// string.
+	// include_suppressed, kev, reachability, and detail are omitted when the
+	// caller did not set them so the query string stays free of empty keys;
+	// the handler accepts missing values as documented defaults and preserves
+	// the three-state distinction for booleans (explicit false vs omitted).
 	if encoded := boolStr(args, "include_suppressed"); encoded != "" {
 		query["include_suppressed"] = encoded
+	}
+	if encoded := boolStr(args, "kev"); encoded != "" {
+		query["kev"] = encoded
+	}
+	if reachability := args.String("reachability"); reachability != "" {
+		query["reachability"] = reachability
+	}
+	if detail := args.String("detail"); detail != "" {
+		query["detail"] = detail
 	}
 	return routecontract.Request{Method: "GET", Path: "/api/v0/supply-chain/impact/findings", Query: query}
 }
@@ -160,6 +169,12 @@ func aggregateFilterQuery(args routecontract.Arguments) map[string]string {
 	}
 	if encoded := boolStr(args, "include_suppressed"); encoded != "" {
 		query["include_suppressed"] = encoded
+	}
+	if encoded := boolStr(args, "kev"); encoded != "" {
+		query["kev"] = encoded
+	}
+	if reachability := args.String("reachability"); reachability != "" {
+		query["reachability"] = reachability
 	}
 	return query
 }

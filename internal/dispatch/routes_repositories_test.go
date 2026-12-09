@@ -77,3 +77,40 @@ func TestRepositoryContextEvidenceDetailDefault(t *testing.T) {
 		t.Fatalf("explicit evidence_detail = %q, want full", req.Query["evidence_detail"])
 	}
 }
+
+func TestTraceRepoToInfrastructureIncludeSecurityFindings(t *testing.T) {
+	t.Parallel()
+
+	req, handled, err := repositoryRoute("trace_repo_to_infrastructure", map[string]any{
+		"repo_id":                   "repo-1",
+		"include_security_findings": true,
+	})
+	if err != nil || !handled {
+		t.Fatalf("repositoryRoute(true) handled=%v err=%v", handled, err)
+	}
+	if req.Query["include_security_findings"] != "true" {
+		t.Errorf("include_security_findings = %q, want true", req.Query["include_security_findings"])
+	}
+
+	reqFalse, handled, err := repositoryRoute("trace_repo_to_infrastructure", map[string]any{
+		"repo_id":                   "repo-1",
+		"include_security_findings": false,
+	})
+	if err != nil || !handled {
+		t.Fatalf("repositoryRoute(false) handled=%v err=%v", handled, err)
+	}
+	if reqFalse.Query["include_security_findings"] != "false" {
+		t.Errorf("include_security_findings = %q, want false", reqFalse.Query["include_security_findings"])
+	}
+
+	reqOmitted, handled, err := repositoryRoute("trace_repo_to_infrastructure", map[string]any{
+		"repo_id":                   "repo-1",
+		"include_security_findings": nil,
+	})
+	if err != nil || !handled {
+		t.Fatalf("repositoryRoute(nil) handled=%v err=%v", handled, err)
+	}
+	if _, exists := reqOmitted.Query["include_security_findings"]; exists {
+		t.Errorf("include_security_findings should be omitted when nil, got %q", reqOmitted.Query["include_security_findings"])
+	}
+}

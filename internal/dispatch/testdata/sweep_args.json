@@ -1889,6 +1889,36 @@
           "object_id": "sweep-missing-object"
         }
       }
+    ],
+    "count_security_findings": [
+      {
+        "label": "default",
+        "arguments": {
+          "group_by": "severity"
+        }
+      }
+    ],
+    "correlate_cve_end_to_end": [
+      {
+        "label": "default",
+        "arguments": {
+          "cve_id": "CVE-2024-3094"
+        }
+      }
+    ],
+    "get_devsecops_posture": [
+      {
+        "label": "default",
+        "arguments": {}
+      }
+    ],
+    "rank_remediation_actions": [
+      {
+        "label": "default",
+        "arguments": {
+          "limit": 5
+        }
+      }
     ]
   }
 }

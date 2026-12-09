@@ -228,6 +228,17 @@
       "path": "/api/v0/replatforming/plans"
     }
   ],
+  "correlate_cve_end_to_end": [
+    {
+      "arguments": {
+        "cve_id": "CVE-2024-3094"
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/security/cve/CVE-2024-3094/correlation"
+    }
+  ],
   "count_ci_cd_run_correlations": [
     {
       "arguments": {},
@@ -413,6 +424,20 @@
         "provider_state": "",
         "reconciliation_status": "",
         "repository_id": ""
+      }
+    }
+  ],
+  "count_security_findings": [
+    {
+      "arguments": {
+        "group_by": "severity"
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/security/findings/summary",
+      "query": {
+        "group_by": "severity"
       }
     }
   ],
@@ -1094,6 +1119,16 @@
         "repository_id": "",
         "source_repository_id": ""
       }
+    }
+  ],
+  "get_devsecops_posture": [
+    {
+      "arguments": {},
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/security/posture",
+      "query": {}
     }
   ],
   "get_documentation_evidence_packet": [
@@ -3097,6 +3132,20 @@
       "label": "default",
       "method": "POST",
       "path": "/api/v0/iac/terraform-import-plan/candidates"
+    }
+  ],
+  "rank_remediation_actions": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/security/remediation/top-actions",
+      "query": {
+        "limit": "5"
+      }
     }
   ],
   "report_code_divergence": [

@@ -154,12 +154,13 @@ func TestHostBlastRadiusCoversRouteReadKeys(t *testing.T) {
 	assertIntBounds(t, name, props, "limit", float64(25), 1, 50)
 }
 
-// TestSecurityFindingsCoversRouteReadKeys pins the audited 9 schema properties,
+// TestSecurityFindingsCoversRouteReadKeys pins the audited 12 schema properties,
 // empty required list, additionalProperties: false, absence of maxLength or
-// undeclared scope_ids/source_services keys, severity and status enums, integer
-// limit (1..200, default 50) and offset (>= 0, default 0) bounds, absence of
-// top-level anyOf, and exact descriptions for list_security_findings
-// (eshu-hq/eshu#12406 / eshu-hq/eshu-mcp#103).
+// undeclared scope_ids/source_services keys, severity and status enums, boolean
+// exploit_available/fix_available/deduped_only filters, integer limit (1..200,
+// default 50) and offset (>= 0, default 0) bounds, absence of top-level anyOf,
+// and exact descriptions for list_security_findings
+// (eshu-hq/eshu#12406 / eshu-hq/eshu-mcp#103 / eshu-hq/eshu-mcp#106).
 func TestSecurityFindingsCoversRouteReadKeys(t *testing.T) {
 	t.Parallel()
 
@@ -171,6 +172,9 @@ func TestSecurityFindingsCoversRouteReadKeys(t *testing.T) {
 		"category",
 		"severity",
 		"status",
+		"exploit_available",
+		"fix_available",
+		"deduped_only",
 		"resource",
 		"limit",
 		"offset",
@@ -216,17 +220,26 @@ func TestSecurityFindingsCoversRouteReadKeys(t *testing.T) {
 	}
 
 	wantPropDescs := map[string]string{
-		"account_id":     "Optional AWS account ID filter.",
-		"region":         "Optional AWS region filter (e.g. us-east-1).",
-		"source_service": "Optional source service filter (e.g. guardduty, securityhub, inspector2, config), matched against primary and coalesced sources.",
-		"category":       "Optional finding category filter (threat, posture, vulnerability, health).",
-		"severity":       "Optional uppercase severity filter.",
-		"status":         "Optional finding record state filter (defaults to ACTIVE).",
-		"resource":       "Optional affected resource filter matching linked CloudResource ARN, resource ID, or UID.",
-		"limit":          "Maximum findings returned per page (1..200, default 50).",
-		"offset":         "Zero-based pagination offset.",
+		"account_id":        "Optional AWS account ID filter.",
+		"region":            "Optional AWS region filter (e.g. us-east-1).",
+		"source_service":    "Optional source service filter (e.g. guardduty, securityhub, inspector2, config), matched against primary and coalesced sources.",
+		"category":          "Optional finding category filter (threat, posture, vulnerability, health).",
+		"severity":          "Optional uppercase severity filter.",
+		"status":            "Optional finding record state filter (defaults to ACTIVE).",
+		"exploit_available": "Optional filter matching explicit exploit_available boolean equality (unpopulated findings are excluded).",
+		"fix_available":     "Optional filter matching explicit fix_available boolean equality (unpopulated findings are excluded).",
+		"deduped_only":      "Optional filter restricting to findings coalesced across multiple security tools (true keeps only cross-tool deduped findings).",
+		"resource":          "Optional affected resource filter matching linked CloudResource ARN, resource ID, or UID.",
+		"limit":             "Maximum findings returned per page (1..200, default 50).",
+		"offset":            "Zero-based pagination offset.",
 	}
 	assertPropertyDescriptions(t, name, props, wantPropDescs)
+	for _, boolKey := range []string{"exploit_available", "fix_available", "deduped_only"} {
+		propMap, ok := props[boolKey].(map[string]any)
+		if !ok || propMap["type"] != "boolean" {
+			t.Errorf("Definition(%s).%s schema = %#v, want boolean type", name, boolKey, props[boolKey])
+		}
+	}
 
 	sevProp, ok := props["severity"].(map[string]any)
 	if !ok {

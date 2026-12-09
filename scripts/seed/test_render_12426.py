@@ -20,6 +20,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
 import parity_overlays_12426 as overlay  # noqa: E402
+from test_render_106 import strip_106_overlay  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PRE_12426_FIXTURE_PATH = (
@@ -87,9 +88,10 @@ class Render12426Test(unittest.TestCase):
         self.assertEqual(fixture["tools_json"]["registry"]["tool_count"], 184)
         self.assertEqual(fixture["tools_json"]["registry"]["tool_order"][-1], "list_security_findings")
         self.assertEqual(tools_doc["registry"]["tool_order"][:184], fixture["tools_json"]["registry"]["tool_order"])
-        self.assertEqual(tools_doc["registry"]["tool_order"][184:], list(NEW_TOOLS))
+        self.assertEqual(tools_doc["registry"]["tool_order"][184:187], list(NEW_TOOLS))
 
-        pre_defs, pre_sweep = _strip_new_tools(defs_doc, sweep_doc)
+        pre_106_defs, pre_106_sweep = strip_106_overlay(defs_doc, sweep_doc)
+        pre_defs, pre_sweep = _strip_new_tools(pre_106_defs, pre_106_sweep)
         self.assertEqual(_canonical_json_sha256(pre_defs), fixture["untouched_184_definitions_sha256"])
         self.assertEqual(_canonical_json_sha256(pre_sweep), fixture["untouched_184_sweep_sha256"])
 

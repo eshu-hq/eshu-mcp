@@ -22,13 +22,16 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   seven domains with `active_security_findings`), plus the `#12426` appendix
   (`eshu-hq/eshu#12232`, `4d6507d663`, PR `#12425`, adding
   `list_kubernetes_resources`, `count_kubernetes_resources`, and
-  `get_kubernetes_topology`), bringing the served registry from 184 to 187
-  tools. Landed ahead of a full core reseed so parity stays isolated to
-  `eshu-hq/eshu#12426`; re-pin to the `eshu` `main` merge commit on the next
-  full reseed.
-  Prior seeds served 184 tools (`#12405`), 183 tools (`#12306`), 181 tools
-  (`#12308`), 180 tools (Wave 4 `#12222`), and 179 tools (Wave 3
-  `#12224`/`#12225`).
+  `get_kubernetes_topology`), plus the `#106` DevSecOps appendix (Wave 2-B of
+  `eshu-hq/eshu#12415`, adding `count_security_findings`,
+  `correlate_cve_end_to_end`, `get_devsecops_posture`, and
+  `rank_remediation_actions` plus Wave 0/1 & `#12350`/`#12419` filter parity),
+  bringing the served registry from 187 to 191 tools. Landed ahead of a full
+  core reseed so parity stays isolated to `eshu-hq/eshu-mcp#106`; re-pin to the
+  `eshu` `main` merge commit on the next full reseed.
+  Prior seeds served 187 tools (`#12426`), 184 tools (`#12405`), 183 tools
+  (`#12306`), 181 tools (`#12308`), 180 tools (Wave 4 `#12222`), and 179 tools
+  (Wave 3 `#12224`/`#12225`).
 - Ownership map: `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` (relocated from
   `go/cmd/api` in `eshu-hq/eshu#11578`, originally moved from
   `go/cmd/mcp-server` after `eshu-hq/eshu#9679`; the satellite keeps a
@@ -37,13 +40,14 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   `docs/internal/evidence/8873-eshu-mcp-destination-plan.md` in the source
   tree.
 
-Note: the served contract pins 187 tools (`census_count_constant = 187`,
+Note: the served contract pins 191 tools (`census_count_constant = 191`,
 combining the 176 tools at `21101490ed`, the three Wave 3 tools from
 `eshu#12224` and `eshu#12225`, the Wave 4 tool `trace_repo_to_infrastructure`
 from `eshu#12222`, `list_deployment_config_inventory` from `eshu#12308`,
 `list_toxic_exposure_combinations` + `investigate_host_blast_radius` from
-`eshu#12306`, `list_security_findings` from `eshu#12406`, and the three live
-Kubernetes tools from `eshu#12232`).
+`eshu#12306`, `list_security_findings` from `eshu#12406`, the three live
+Kubernetes tools from `eshu#12232`, and the four DevSecOps tools from
+`eshu-mcp#106`).
 The former appendix tools (`search_php_configuration`,
 `list_ssm_host_inventory` from `#9670`; `list_service_api_endpoints`
 from `#10477`; `list_service_downstream_consumers` from `#10535`) are
@@ -175,6 +179,21 @@ frozen pre-`#12426` (`d5a98f4`) seed facts is pinned in
 `scripts/seed/test_render_12426.py`, which `scripts/seed/test_render.py`
 imports so the contract-parity workflow runs it.
 
+Appendix (#106): Wave 2-B of `eshu-hq/eshu#12415` adds the four DevSecOps
+endpoints `GET /api/v0/security/findings/summary`,
+`GET /api/v0/security/cve/{cve_id}/correlation`, `GET /api/v0/security/posture`,
+and `GET /api/v0/security/remediation/top-actions` along with Wave 0/1 &
+`#12350`/`#12419` filter/grouping upgrades on six existing tools. `eshu-mcp`
+serves `count_security_findings`, `correlate_cve_end_to_end`,
+`get_devsecops_posture`, and `rank_remediation_actions` via
+`apply_contract_parity_106` and `apply_sweep_parity_106` in
+`scripts/seed/parity_overlays_106.py` as entries 188-191 (0-based indexes
+187-190, appended after `get_kubernetes_topology`). `tools.json` and
+`tool_definitions.json` serve 191 tools and `CUTOVER_OWNERSHIP.md` adds the
+four routes. Byte-for-byte re-render from frozen pre-`#106` (`73bd9c4`) seed
+facts is pinned in `scripts/seed/test_render_106.py`, imported by
+`scripts/seed/test_render.py`.
+
 ## File mapping
 
 | This file | Source | Class |
@@ -186,8 +205,9 @@ imports so the contract-parity workflow runs it.
 ## Hashes (source commit)
 
 - `CUTOVER_OWNERSHIP.md`:
-  `7f3068c15ba91a87bb03817b59d661e9295b87c5ca7c4be407bb6cbb890801eb`
-  (prior seeds: `5df6a854ef6bd5da6e22a13f001bc4e6a4fe40e4f4769c3dcefe63b26ea89933`
+  `01aa2f1e6e7beb5fc2bc48f8b1ec6fba7c3d8c7c25d3900675a7f09e1044ac5c`
+  (prior seeds: `7f3068c15ba91a87bb03817b59d661e9295b87c5ca7c4be407bb6cbb890801eb`
+  for `#12426`, `5df6a854ef6bd5da6e22a13f001bc4e6a4fe40e4f4769c3dcefe63b26ea89933`
   at `#12405`,
   `0773135b395079246e68881a33228b6975a0c97a73daad1834c223e3123f08bd`
   at `#12306`,

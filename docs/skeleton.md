@@ -1,7 +1,7 @@
 # Walking skeleton (Refs `eshu-hq/eshu#9498`, part of `eshu-hq/eshu#6707`)
 
 The destination builds, tests, and ships as its own module. It serves the
-pinned 187-tool registry and reaches core truth only through versioned HTTP
+pinned 191-tool registry and reaches core truth only through versioned HTTP
 read contracts. Tool dispatch, the router, the Streamable HTTP and legacy
 HTTP/SSE transports, and edge
 credential handling are landed: this is the full read path, proven by the
@@ -47,11 +47,13 @@ independent build, test, and image steps.
 ## Proof (local, this increment)
 
 - `go build ./...`, `go test ./... -count=1`, and the race suite pass.
-- `GET /healthz` answers the contract version, 187 tools, and the
+- `GET /healthz` answers the contract version, 191 tools, and the
   core origin from the built binary; unknown paths answer 404.
-- `python3 scripts/check-parity.py` passes: 187 tools, first `find_code`,
-  tail `list_kubernetes_resources` + `count_kubernetes_resources` +
-  `get_kubernetes_topology` (`eshu-hq/eshu#12232` / `#12426`) appended after
+- `python3 scripts/check-parity.py` passes: 191 tools, first `find_code`,
+  tail `count_security_findings` + `correlate_cve_end_to_end` +
+  `get_devsecops_posture` + `rank_remediation_actions` (`eshu-hq/eshu-mcp#106`)
+  appended after `list_kubernetes_resources` + `count_kubernetes_resources` +
+  `get_kubernetes_topology` (`eshu-hq/eshu#12232` / `#12426`),
   `list_security_findings` (`eshu-hq/eshu#12406` /
   `eshu-hq/eshu-mcp#103`), `list_toxic_exposure_combinations`
   and `investigate_host_blast_radius` (`eshu-hq/eshu#12306` / `#12396`),
