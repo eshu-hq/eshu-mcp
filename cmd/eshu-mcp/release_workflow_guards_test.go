@@ -238,7 +238,7 @@ func TestReleaseWorkflowPinsGateSettings(t *testing.T) {
 	body := relBody(t)
 	for _, want := range []string{
 		"\npermissions:\n  contents: read\n\nconcurrency:\n  group: image-publish-${{ github.ref }}\n  cancel-in-progress: false\n",
-		"          severity: HIGH,CRITICAL\n          exit-code: \"1\"\n",
+		"          severity: HIGH,CRITICAL\n          limit-severities-for-sarif: \"true\"\n          exit-code: \"1\"\n",
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("release.yml lost the pinned setting:\n%s", want)

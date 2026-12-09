@@ -168,6 +168,19 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
           platforms: linux/amd64
+      # Non-blocking: prints every severity (including UNKNOWN, LOW, and
+      # MEDIUM) to the run log so sub-HIGH findings stay visible. It runs
+      # first so the table is in the log even when the gate below fails.
+      - name: Report all-severity Trivy findings (non-blocking)
+        if: github.ref_type == 'tag' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
+        with:
+          image-ref: ${{ env.SCAN_IMAGE_REF }}
+          format: table
+          exit-code: "0"
+      # limit-severities-for-sarif must be the lowercase string "true": with
+      # format sarif the action otherwise unsets TRIVY_SEVERITY and builds an
+      # all-severity report, so exit-code 1 would fail on any finding.
       - name: Scan local image for HIGH/CRITICAL CVEs
         if: github.ref_type == 'tag' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # 0.36.0
@@ -176,6 +189,7 @@ jobs:
           format: sarif
           output: trivy-results.sarif
           severity: HIGH,CRITICAL
+          limit-severities-for-sarif: "true"
           exit-code: "1"
       - name: Upload Trivy SARIF on failure
         if: failure()
