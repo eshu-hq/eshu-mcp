@@ -37,7 +37,10 @@ func TestDevSecOps106DispatchAndSummaries(t *testing.T) {
 		if stub.seenMethod != "GET" || stub.seenPath != "/api/v0/security/findings/summary" {
 			t.Fatalf("wire = %s %s", stub.seenMethod, stub.seenPath)
 		}
-		gotQuery, _ := url.ParseQuery(stub.seenQuery)
+		gotQuery, err := url.ParseQuery(stub.seenQuery)
+		if err != nil {
+			t.Fatalf("url.ParseQuery(%q) err = %v", stub.seenQuery, err)
+		}
 		if gotQuery.Get("group_by") != "severity" || gotQuery.Get("exploit_available") != "true" || gotQuery.Get("deduped_only") != "false" {
 			t.Errorf("query = %v", gotQuery)
 		}
@@ -91,7 +94,10 @@ func TestDevSecOps106DispatchAndSummaries(t *testing.T) {
 		if stub.seenMethod != "GET" || stub.seenPath != "/api/v0/security/posture" {
 			t.Fatalf("wire = %s %s", stub.seenMethod, stub.seenPath)
 		}
-		gotQuery, _ := url.ParseQuery(stub.seenQuery)
+		gotQuery, err := url.ParseQuery(stub.seenQuery)
+		if err != nil {
+			t.Fatalf("url.ParseQuery(%q) err = %v", stub.seenQuery, err)
+		}
 		if gotQuery.Get("account_id") != "acct-demo-1" || gotQuery.Get("environment") != "prod" {
 			t.Errorf("query = %v", gotQuery)
 		}
@@ -119,7 +125,10 @@ func TestDevSecOps106DispatchAndSummaries(t *testing.T) {
 		if stub.seenMethod != "GET" || stub.seenPath != "/api/v0/security/remediation/top-actions" {
 			t.Fatalf("wire = %s %s", stub.seenMethod, stub.seenPath)
 		}
-		gotQuery, _ := url.ParseQuery(stub.seenQuery)
+		gotQuery, err := url.ParseQuery(stub.seenQuery)
+		if err != nil {
+			t.Fatalf("url.ParseQuery(%q) err = %v", stub.seenQuery, err)
+		}
 		if gotQuery.Get("limit") != "5" {
 			t.Errorf("limit = %q, want 5", gotQuery.Get("limit"))
 		}
@@ -311,7 +320,10 @@ func TestDispatchSelectorValidationForAlertReconciliationsUnmanagedAndCVE(t *tes
 				t.Errorf("Fields = %v, want %v", selErr.Fields, tc.wantFields)
 			}
 			res := ToolErrorResultForCall(resultshape.Structured, tc.tool, err, nil, DefaultOptions().ResponseByteBudget)
-			raw, _ := json.Marshal(res.StructuredContent)
+			raw, err := json.Marshal(res.StructuredContent)
+			if err != nil {
+				t.Fatalf("json.Marshal(StructuredContent) err = %v", err)
+			}
 			if !strings.Contains(string(raw), `"code":"mcp_router_invalid_arguments"`) ||
 				!strings.Contains(string(raw), `"schema_hint":"call find_tool with name=`+tc.tool) {
 				t.Errorf("rendered error missing code or schema_hint: %s", raw)

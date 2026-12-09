@@ -41,7 +41,10 @@ func TestDevSecOps106ToolsWireAnnotationsAndOutputSchema(t *testing.T) {
 	}
 	for _, raw := range mustSlice(t, mustMap(t, list2024["result"])["tools"]) {
 		tool := mustMap(t, raw)
-		name, _ := tool["name"].(string)
+		name, ok := tool["name"].(string)
+		if !ok {
+			t.Fatalf("2024-11-05 tool name is %T, want string", tool["name"])
+		}
 		if _, tracked := newTools[name]; !tracked {
 			continue
 		}
@@ -86,7 +89,10 @@ func TestDevSecOps106ToolsWireAnnotationsAndOutputSchema(t *testing.T) {
 	found2025 := 0
 	for _, raw := range mustSlice(t, mustMap(t, wire["result"])["tools"]) {
 		tool := mustMap(t, raw)
-		name, _ := tool["name"].(string)
+		name, ok := tool["name"].(string)
+		if !ok {
+			t.Fatalf("2025-06-18 tool name is %T, want string", tool["name"])
+		}
 		if _, tracked := newTools[name]; !tracked {
 			continue
 		}
@@ -163,24 +169,30 @@ func TestDevSecOps106WireSeverityCanonicalizationAndSelectorRefusals(t *testing.
 			defer cleanup()
 			mux := mcp.Handler(nil)
 
-			payload, _ := json.Marshal(map[string]any{
+			payload, err := json.Marshal(map[string]any{
 				"jsonrpc": "2.0",
 				"id":      1,
 				"method":  "tools/call",
 				"params":  map[string]any{"name": tc.tool, "arguments": tc.args},
 			})
+			if err != nil {
+				t.Fatalf("json.Marshal request: %v", err)
+			}
 			status, resp := postMessage(t, mux, string(payload), "Bearer k")
 			if status != http.StatusOK {
 				t.Fatalf("tools/call status=%d resp=%v", status, resp)
 			}
 			result := mustMap(t, resp["result"])
-			if isErr, _ := result["isError"].(bool); isErr {
+			if isErr, ok := result["isError"].(bool); ok && isErr {
 				t.Fatalf("tools/call returned isError=true: %v", result)
 			}
 			if core.seenPath != tc.wantPath {
 				t.Errorf("core path = %q, want %q", core.seenPath, tc.wantPath)
 			}
-			gotQuery, _ := url.ParseQuery(core.seenQuery)
+			gotQuery, err := url.ParseQuery(core.seenQuery)
+			if err != nil {
+				t.Fatalf("url.ParseQuery(%q): %v", core.seenQuery, err)
+			}
 			for k, want := range tc.wantQuery {
 				if got := gotQuery.Get(k); got != want {
 					t.Errorf("core query[%q] = %q, want %q (all=%v)", k, got, want, gotQuery)
@@ -206,12 +218,15 @@ func TestDevSecOps106WireSeverityCanonicalizationAndSelectorRefusals(t *testing.
 			defer cleanup()
 			mux := mcp.Handler(nil)
 
-			payload, _ := json.Marshal(map[string]any{
+			payload, err := json.Marshal(map[string]any{
 				"jsonrpc": "2.0",
 				"id":      1,
 				"method":  "tools/call",
 				"params":  map[string]any{"name": tc.tool, "arguments": tc.args},
 			})
+			if err != nil {
+				t.Fatalf("json.Marshal request: %v", err)
+			}
 			status, resp := postMessage(t, mux, string(payload), "Bearer k")
 			if status != http.StatusOK {
 				t.Fatalf("status=%d resp=%v", status, resp)
@@ -219,7 +234,10 @@ func TestDevSecOps106WireSeverityCanonicalizationAndSelectorRefusals(t *testing.
 			if core.calls != 0 {
 				t.Errorf("core was called %d time(s), want 0 (must fail fast locally)", core.calls)
 			}
-			raw, _ := json.Marshal(resp["result"])
+			raw, err := json.Marshal(resp["result"])
+			if err != nil {
+				t.Fatalf("json.Marshal result: %v", err)
+			}
 			if !strings.Contains(string(raw), "mcp_router_invalid_arguments") || !strings.Contains(string(raw), tc.want) {
 				t.Errorf("result = %s, want mcp_router_invalid_arguments naming %q", raw, tc.want)
 			}

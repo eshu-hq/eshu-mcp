@@ -47,7 +47,10 @@ func TestSchemaVsHandlerContractParity(t *testing.T) {
 				t.Errorf("%s: top-level %s is forbidden by OpenAI MCP contract", tool.Name, forbidden)
 			}
 		}
-		props, _ := schema["properties"].(map[string]any)
+		props, ok := schema["properties"].(map[string]any)
+		if !ok {
+			props = map[string]any{}
+		}
 		for _, req := range registry.RequiredArguments(tool.Name) {
 			if _, declared := props[req]; !declared {
 				t.Errorf("%s: required field %q is not declared in inputSchema.properties", tool.Name, req)
@@ -90,8 +93,14 @@ func TestSchemaVsHandlerContractParity(t *testing.T) {
 		if !slices.Equal(selErr.Fields, tc.fields) {
 			t.Errorf("%s: MissingSelectorError.Fields = %v, want %v", toolName, selErr.Fields, tc.fields)
 		}
-		schema := tool.InputSchema.(map[string]any)
-		props, _ := schema["properties"].(map[string]any)
+		schema, ok := tool.InputSchema.(map[string]any)
+		if !ok {
+			t.Fatalf("%s: InputSchema is %T, want map[string]any", toolName, tool.InputSchema)
+		}
+		props, ok := schema["properties"].(map[string]any)
+		if !ok {
+			props = map[string]any{}
+		}
 		required := registry.RequiredArguments(toolName)
 		descLower := strings.ToLower(tool.Description)
 
@@ -145,7 +154,14 @@ func TestSchemaVsHandlerContractParity(t *testing.T) {
 		if !ok {
 			t.Fatalf("tool %q missing from registry", tc.name)
 		}
-		props, _ := tool.InputSchema.(map[string]any)["properties"].(map[string]any)
+		toolSchema, ok := tool.InputSchema.(map[string]any)
+		if !ok {
+			t.Fatalf("%s: InputSchema is %T, want map[string]any", tc.name, tool.InputSchema)
+		}
+		props, ok := toolSchema["properties"].(map[string]any)
+		if !ok {
+			props = map[string]any{}
+		}
 		schemaKeys := make([]string, 0, len(props))
 		syntheticArgs := make(map[string]any, len(props))
 		wantWire := make(map[string]string, len(props))
@@ -217,7 +233,11 @@ func syntheticSentinelForProperty(t *testing.T, toolName, propName string, rawPr
 			}
 		}
 	}
-	switch typ, _ := prop["type"].(string); typ {
+	typ, ok := prop["type"].(string)
+	if !ok {
+		t.Fatalf("%s.%s: property schema type is %T, want string", toolName, propName, prop["type"])
+	}
+	switch typ {
 	case "string":
 		return "x", "x"
 	case "boolean":
