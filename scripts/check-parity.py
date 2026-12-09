@@ -74,6 +74,29 @@ def check_catalog(doc, order, label, sink=None):
         print(f"    bad intents: {bad_intents[:5]}")
 
 
+def check_titles(doc, label, sink=None):
+    """Tool-title invariants: every registry and router tool carries a non-empty title."""
+    for section in ("registry_tools", "router_tools"):
+        tools = doc.get(section)
+        check(isinstance(tools, list) and bool(tools), f"{label}: {section} section present", sink)
+        if not isinstance(tools, list):
+            continue
+        missing_titles = sorted(
+            tool.get("name", "<unnamed>")
+            for tool in tools
+            if not isinstance(tool, dict)
+            or not isinstance(tool.get("title"), str)
+            or not tool["title"].strip()
+        )
+        check(
+            not missing_titles,
+            f"{label}: every tool in {section} has a non-empty title",
+            sink,
+        )
+        if missing_titles and sink is None:
+            print(f"    missing titles in {section}: {missing_titles[:5]}")
+
+
 def main():
     tools_path = ROOT / "contracts" / "tool-registry" / "v1" / "tools.json"
     doc = json.loads(tools_path.read_text())
@@ -168,9 +191,10 @@ def main():
     defs = json.loads(defs_path.read_text())
     check(defs["contract_version"] == "v1", "definitions contract is v1")
     check_catalog(defs, order, "seeded contract")
+    check_titles(defs, "seeded contract")
 
     # Seeded-violation negative controls: the same validators must FAIL on
-    # a temp copy with one row deleted and on one with a corrupted cost.
+    # a temp copy with one row deleted, one corrupted cost, and one missing title.
     # A control that stays green means the validator is blind, so the
     # script fails closed. Without a seeded section there is nothing to
     # mutate; the missing-section failure above already covers that.
@@ -186,14 +210,29 @@ def main():
     spoiled["router_catalog"][order[1]]["cost"] = "priceless"
     spoiled_failures = []
     check_catalog(spoiled, order, "corrupt-cost control", spoiled_failures)
+    untitled_reg = copy.deepcopy(defs)
+    untitled_reg["registry_tools"][0].pop("title", None)
+    untitled_reg_failures = []
+    check_titles(untitled_reg, "untitled-registry control", untitled_reg_failures)
+    untitled_router = copy.deepcopy(defs)
+    untitled_router["router_tools"][0]["title"] = "   "
+    untitled_router_failures = []
+    check_titles(untitled_router, "untitled-router control", untitled_router_failures)
     check(
-        bool(doomed_failures) and bool(spoiled_failures),
-        "seeded-violation controls trip (deleted row, corrupt cost)",
+        bool(doomed_failures)
+        and bool(spoiled_failures)
+        and bool(untitled_reg_failures)
+        and bool(untitled_router_failures),
+        "seeded-violation controls trip (deleted row, corrupt cost, missing titles)",
     )
     if not doomed_failures:
         print("    control broken: deleted row stayed green")
     if not spoiled_failures:
         print("    control broken: corrupt cost stayed green")
+    if not untitled_reg_failures:
+        print("    control broken: untitled registry tool stayed green")
+    if not untitled_router_failures:
+        print("    control broken: untitled router tool stayed green")
 
     if FAILURES:
         print(f"{len(FAILURES)} failure(s)", file=sys.stderr)

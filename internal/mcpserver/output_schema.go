@@ -34,6 +34,19 @@ var findToolOutputSchema = map[string]any{
 	"required": []string{"candidates"},
 }
 
+// batchCallToolOutputSchema describes the batch_call_tools structuredContent
+// payload, which returns per-call results in input order.
+var batchCallToolOutputSchema = map[string]any{
+	"type": "object",
+	"properties": map[string]any{
+		"results": map[string]any{
+			"type":  "array",
+			"items": map[string]any{"type": "object"},
+		},
+	},
+	"required": []string{"results"},
+}
+
 // applyProtocolToolProjection projects tools for the negotiated MCP protocol
 // version without mutating the caller's slice.
 //
@@ -64,9 +77,12 @@ func applyProtocolToolProjection(tools []registry.ToolDefinition, protocolVersio
 	out := make([]registry.ToolDefinition, len(tools))
 	for i, tool := range tools {
 		if tool.OutputSchema == nil {
-			if tool.Name == router.FindToolName {
+			switch tool.Name {
+			case router.FindToolName:
 				tool.OutputSchema = findToolOutputSchema
-			} else {
+			case router.BatchCallToolName:
+				tool.OutputSchema = batchCallToolOutputSchema
+			default:
 				tool.OutputSchema = canonicalEnvelopeOutputSchema
 			}
 		}

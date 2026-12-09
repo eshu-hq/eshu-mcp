@@ -75,8 +75,8 @@ func TestStreamableHTTPEdgeCasesAndErrorPaths(t *testing.T) {
 		t.Fatalf("decode tools/list: %v", err)
 	}
 	tools := mustSlice(t, mustMap(t, listBody["result"])["tools"])
-	if len(tools) != 2 {
-		t.Errorf("session-inherited surface tools count = %d, want 2 (router)", len(tools))
+	if len(tools) != 3 {
+		t.Errorf("session-inherited surface tools count = %d, want 3 (router)", len(tools))
 	}
 
 	// GET /mcp with another principal's session -> 403; with unknown session -> 404.
@@ -188,8 +188,8 @@ func TestLegacySSESessionNegotiates20250618OutputSchema(t *testing.T) {
 	mux.ServeHTTP(httptest.NewRecorder(), listReq)
 	msg := waitForSSEMessage(t, rec, 2)
 	tools := mustSlice(t, mustMap(t, msg["result"])["tools"])
-	if len(tools) != 2 {
-		t.Fatalf("len(tools) = %d, want 2", len(tools))
+	if len(tools) != 3 {
+		t.Fatalf("len(tools) = %d, want 3", len(tools))
 	}
 	for _, rawTool := range tools {
 		toolMap := mustMap(t, rawTool)

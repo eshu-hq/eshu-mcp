@@ -14,15 +14,21 @@ import (
 	"encoding/json"
 	"log/slog"
 	"maps"
+	"time"
 
 	registry "github.com/eshu-hq/eshu-mcp"
 	"github.com/eshu-hq/eshu-mcp/internal/routecontract"
 )
 
-// refusedTargets are the names call_tool never dispatches and find_tool never
-// offers: the router tools themselves (recursion) and ask, which re-enters
-// the Ask engine and could call back into the router.
-var refusedTargets = map[string]bool{FindToolName: true, CallToolName: true, "ask": true}
+// refusedTargets are the names call_tool and batch_call_tools never dispatch
+// and find_tool never offers: the router tools themselves (recursion) and ask,
+// which re-enters the Ask engine and could call back into the router.
+var refusedTargets = map[string]bool{
+	FindToolName:      true,
+	CallToolName:      true,
+	BatchCallToolName: true,
+	"ask":             true,
+}
 
 // ResolveFunc maps a tool call to the HTTP route dispatch would send.
 type ResolveFunc func(name string, arguments map[string]any) (*routecontract.Request, error)
@@ -38,20 +44,38 @@ type Config struct {
 	// Ranker orders candidates for find_tool. Nil makes find_tool answer
 	// mcp_router_ranker_unavailable instead of inventing an order.
 	Ranker Ranker
+	// Readiness supplies per-principal collector-readiness badges for find_tool.
+	// Nil leaves every candidate annotated as "unknown".
+	Readiness ReadinessProvider
+	// BatchCallTimeout bounds each individual tool call inside batch_call_tools.
+	// Non-positive values default to DefaultBatchCallTimeout.
+	BatchCallTimeout time.Duration
+	// BatchResponseByteBudget caps the aggregate serialized wire bytes of a
+	// batch_call_tools ToolResult. Non-positive values default to
+	// DefaultBatchResponseByteBudget (256 KiB).
+	BatchResponseByteBudget int
+	// BatchPerCallByteBudget caps an individual batch item's marshaled payload
+	// bytes before aggregate budgeting. Non-positive values default to half of
+	// the aggregate budget.
+	BatchPerCallByteBudget int
 	// Logger receives router decisions. Nil uses slog.Default.
 	Logger *slog.Logger
 }
 
-// Engine serves find_tool and call_tool for one MCP server. It is safe for
-// concurrent use; per-request state travels in Request.
+// Engine serves find_tool, call_tool, and batch_call_tools for one MCP server.
+// It is safe for concurrent use; per-request state travels in Request.
 type Engine struct {
-	registry map[string]registry.ToolDefinition
-	names    []string
-	examples map[string]map[string]any
-	costs    map[string]string
-	resolve  ResolveFunc
-	ranker   Ranker
-	logger   *slog.Logger
+	registry                map[string]registry.ToolDefinition
+	names                   []string
+	examples                map[string]map[string]any
+	costs                   map[string]string
+	resolve                 ResolveFunc
+	ranker                  Ranker
+	readiness               ReadinessProvider
+	batchCallTimeout        time.Duration
+	batchResponseByteBudget int
+	batchPerCallByteBudget  int
+	logger                  *slog.Logger
 }
 
 // Request carries the per-call inputs the MCP root owns.
@@ -59,9 +83,12 @@ type Request struct {
 	// Visible is the tool list the server's query profile exposes. find_tool
 	// ranks only these tools.
 	Visible []registry.ToolDefinition
-	// Session keys the caller's last find_tool result. The root passes the
-	// credential's principal key.
+	// Session keys per-principal router caches (including collector readiness).
+	// The root passes a principal/auth-isolated key.
 	Session string
+	// AuthHeader is the caller's opaque Authorization header forwarded verbatim
+	// to core for readiness probes and never logged.
+	AuthHeader string
 	// Dispatch runs a registered tool through the same path as tools/call.
 	Dispatch Dispatcher
 }
@@ -81,14 +108,30 @@ func NewEngine(cfg Config) *Engine {
 	if logger == nil {
 		logger = slog.Default()
 	}
+	batchTimeout := cfg.BatchCallTimeout
+	if batchTimeout <= 0 {
+		batchTimeout = DefaultBatchCallTimeout
+	}
+	batchBudget := cfg.BatchResponseByteBudget
+	if batchBudget <= 0 {
+		batchBudget = DefaultBatchResponseByteBudget
+	}
+	perCallBudget := cfg.BatchPerCallByteBudget
+	if perCallBudget <= 0 {
+		perCallBudget = max(batchBudget/2, 1)
+	}
 	catalog := registry.RouterCatalog()
 	e := &Engine{
-		registry: make(map[string]registry.ToolDefinition, len(cfg.Registry)),
-		examples: make(map[string]map[string]any, len(cfg.Registry)),
-		costs:    make(map[string]string, len(cfg.Registry)),
-		resolve:  cfg.Resolve,
-		ranker:   cfg.Ranker,
-		logger:   logger,
+		registry:                make(map[string]registry.ToolDefinition, len(cfg.Registry)),
+		examples:                make(map[string]map[string]any, len(cfg.Registry)),
+		costs:                   make(map[string]string, len(cfg.Registry)),
+		resolve:                 cfg.Resolve,
+		ranker:                  cfg.Ranker,
+		readiness:               cfg.Readiness,
+		batchCallTimeout:        batchTimeout,
+		batchResponseByteBudget: batchBudget,
+		batchPerCallByteBudget:  perCallBudget,
+		logger:                  logger,
 	}
 	for _, tool := range cfg.Registry {
 		e.registry[tool.Name] = tool

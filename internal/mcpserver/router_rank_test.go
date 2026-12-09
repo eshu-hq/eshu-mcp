@@ -33,8 +33,8 @@ func TestRouterSurfaceWithRankerRanks(t *testing.T) {
 
 	_, listed := postMessage(t, mux, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, "Bearer test")
 	served := mustSlice(t, mustMap(t, listed["result"])["tools"])
-	if len(served) != 2 {
-		t.Fatalf("router tools/list serves %d tools, want [find_tool call_tool]", len(served))
+	if len(served) != 3 {
+		t.Fatalf("router tools/list serves %d tools, want [find_tool call_tool batch_call_tools]", len(served))
 	}
 
 	_, decoded := postMessage(t, mux,

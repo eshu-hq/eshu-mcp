@@ -134,7 +134,8 @@
                 "candidates"
               ],
               "type": "object"
-            }
+            },
+            "title": "Find Tool"
           },
           {
             "annotations": {
@@ -185,7 +186,65 @@
                 "error"
               ],
               "type": "object"
-            }
+            },
+            "title": "Call Tool"
+          },
+          {
+            "annotations": {
+              "destructiveHint": false,
+              "idempotentHint": true,
+              "openWorldHint": false,
+              "readOnlyHint": true
+            },
+            "description": "Run 1 to 5 read-only Eshu tools concurrently in one bounded batch and return per-call results in input order with partial failure isolation. Arguments for each call are canonicalized and validated against the target tool's input schema first. Cannot call find_tool, call_tool, batch_call_tools, or ask, and enforces the aggregate 256 KiB response byte budget.",
+            "inputSchema": {
+              "additionalProperties": false,
+              "properties": {
+                "calls": {
+                  "description": "Ordered list of 1 to 5 read-only tool calls to execute concurrently.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "arguments": {
+                        "description": "Arguments for the named tool, matching its input schema. Defaults to an empty object when omitted.",
+                        "type": "object"
+                      },
+                      "name": {
+                        "description": "Registered tool name to execute.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 5,
+                  "minItems": 1,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "calls"
+              ],
+              "type": "object"
+            },
+            "name": "batch_call_tools",
+            "outputSchema": {
+              "properties": {
+                "results": {
+                  "items": {
+                    "type": "object"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "results"
+              ],
+              "type": "object"
+            },
+            "title": "Batch Call Tools"
           }
         ]
       }
@@ -278,7 +337,8 @@
               "required": [],
               "type": "object"
             },
-            "name": "find_tool"
+            "name": "find_tool",
+            "title": "Find Tool"
           },
           {
             "annotations": {
@@ -306,7 +366,51 @@
               ],
               "type": "object"
             },
-            "name": "call_tool"
+            "name": "call_tool",
+            "title": "Call Tool"
+          },
+          {
+            "annotations": {
+              "destructiveHint": false,
+              "idempotentHint": true,
+              "openWorldHint": false,
+              "readOnlyHint": true
+            },
+            "description": "Run 1 to 5 read-only Eshu tools concurrently in one bounded batch and return per-call results in input order with partial failure isolation. Arguments for each call are canonicalized and validated against the target tool's input schema first. Cannot call find_tool, call_tool, batch_call_tools, or ask, and enforces the aggregate 256 KiB response byte budget.",
+            "inputSchema": {
+              "additionalProperties": false,
+              "properties": {
+                "calls": {
+                  "description": "Ordered list of 1 to 5 read-only tool calls to execute concurrently.",
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "arguments": {
+                        "description": "Arguments for the named tool, matching its input schema. Defaults to an empty object when omitted.",
+                        "type": "object"
+                      },
+                      "name": {
+                        "description": "Registered tool name to execute.",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 5,
+                  "minItems": 1,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "calls"
+              ],
+              "type": "object"
+            },
+            "name": "batch_call_tools",
+            "title": "Batch Call Tools"
           }
         ]
       }

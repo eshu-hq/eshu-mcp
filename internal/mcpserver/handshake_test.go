@@ -161,14 +161,14 @@ func TestToolsListEmitsReadOnlyAnnotationsAcrossSurfaces(t *testing.T) {
 		{
 			name:      "router",
 			surface:   router.SurfaceRouter,
-			wantCount: 2,
-			wantNames: []string{"find_tool", "call_tool"},
+			wantCount: 3,
+			wantNames: []string{"find_tool", "call_tool", "batch_call_tools"},
 		},
 		{
 			name:      "core_router",
 			surface:   router.SurfaceCoreRouter,
-			wantCount: len(registry.CoreRouterNames()) + 2,
-			wantNames: []string{"find_tool", "call_tool", "search_file_content"},
+			wantCount: len(registry.CoreRouterNames()) + 3,
+			wantNames: []string{"find_tool", "call_tool", "batch_call_tools", "find_code", "search_file_content", "get_devsecops_posture", "correlate_cve_end_to_end"},
 		},
 	}
 
@@ -210,6 +210,9 @@ func TestToolsListEmitsReadOnlyAnnotationsAcrossSurfaces(t *testing.T) {
 				toolMap := mustMap(t, item)
 				if name, ok := toolMap["name"].(string); ok {
 					seen[name] = true
+				}
+				if title, ok := toolMap["title"].(string); !ok || strings.TrimSpace(title) == "" {
+					t.Errorf("surface=%s tool=%v missing non-empty title", tc.name, toolMap["name"])
 				}
 				assertWireToolAnnotations(t, tc.name, toolMap)
 			}

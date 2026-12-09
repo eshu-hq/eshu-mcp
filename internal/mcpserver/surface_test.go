@@ -18,6 +18,7 @@ func surfaceTestTools() []registry.ToolDefinition {
 	return []registry.ToolDefinition{
 		{Name: "find_tool"},
 		{Name: "call_tool"},
+		{Name: "batch_call_tools"},
 		{Name: "search_code"},
 	}
 }
@@ -41,7 +42,7 @@ func TestWithToolSurfaceNarrowsAdvertisement(t *testing.T) {
 		t.Fatalf("full=%d narrow=%d, want full to advertise more", got, want)
 	}
 	for _, tool := range narrow.advertisedTools(ctx) {
-		if tool.Name != "find_tool" && tool.Name != "call_tool" {
+		if tool.Name != "find_tool" && tool.Name != "call_tool" && tool.Name != "batch_call_tools" {
 			t.Fatalf("router surface advertises %q", tool.Name)
 		}
 	}
