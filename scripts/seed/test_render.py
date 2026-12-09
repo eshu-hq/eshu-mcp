@@ -51,9 +51,15 @@ AFFECTED_12426_NEW_TOOLS = (
     "count_kubernetes_resources",
     "get_kubernetes_topology",
 )
+AFFECTED_106_NEW_TOOLS = (
+    "count_security_findings",
+    "correlate_cve_end_to_end",
+    "get_devsecops_posture",
+    "rank_remediation_actions",
+)
 EXPECTED_SOURCE_NOTE = (
     "Served definitions are 21101490ed seed facts plus documented post-pin "
-    "#12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426 overlays; tools/list serves registry_tools in order."
+    "#12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106 overlays; tools/list serves registry_tools in order."
 )
 
 
@@ -455,9 +461,9 @@ class RenderTest(unittest.TestCase):
                 rendered_tools["source"]["ownership_map"],
                 "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md",
             )
-            self.assertEqual(rendered_tools["registry"]["tool_count"], 187)
+            self.assertEqual(rendered_tools["registry"]["tool_count"], 191)
             self.assertEqual(
-                rendered_tools["registry"]["tool_order"][-11:],
+                rendered_tools["registry"]["tool_order"][-15:],
                 [
                     "list_dns_records",
                     "list_terraform_providers",
@@ -470,6 +476,10 @@ class RenderTest(unittest.TestCase):
                     "list_kubernetes_resources",
                     "count_kubernetes_resources",
                     "get_kubernetes_topology",
+                    "count_security_findings",
+                    "correlate_cve_end_to_end",
+                    "get_devsecops_posture",
+                    "rank_remediation_actions",
                 ],
             )
             rendered_defs = json.loads(run1["contracts/tool-registry/v1/tool_definitions.json"])
@@ -901,8 +911,7 @@ class RenderTest(unittest.TestCase):
             "trace_repo_to_infrastructure",
         )
 
-        pre_180_defs = copy.deepcopy(defs_doc)
-        pre_180_defs["source"].pop("note", None)
+        pre_180_defs, pre_180_sweep = strip_106_overlay(defs_doc, sweep_doc)
         _strip_107_router_anchors(pre_180_defs)
         _strip_109_find_tool_name(pre_180_defs)
         excluded_post_180 = {
@@ -922,7 +931,6 @@ class RenderTest(unittest.TestCase):
             fixture_12308["untouched_180_definitions_sha256"],
         )
 
-        pre_180_sweep = copy.deepcopy(sweep_doc)
         for excluded_name in excluded_post_180:
             pre_180_sweep.pop(excluded_name, None)
         self.assertEqual(
@@ -1068,8 +1076,7 @@ class RenderTest(unittest.TestCase):
             "list_deployment_config_inventory",
         )
 
-        pre_181_defs = copy.deepcopy(defs_doc)
-        pre_181_defs["source"].pop("note", None)
+        pre_181_defs, pre_181_sweep = strip_106_overlay(defs_doc, sweep_doc)
         _strip_107_router_anchors(pre_181_defs)
         _strip_109_find_tool_name(pre_181_defs)
         excluded_post_181 = {*AFFECTED_12306_TOOLS, *AFFECTED_12405_NEW_TOOLS, *AFFECTED_12426_NEW_TOOLS}
@@ -1084,7 +1091,6 @@ class RenderTest(unittest.TestCase):
             fixture_12306["untouched_181_definitions_sha256"],
         )
 
-        pre_181_sweep = copy.deepcopy(sweep_doc)
         for name in excluded_post_181:
             pre_181_sweep.pop(name, None)
         self.assertEqual(
@@ -1225,8 +1231,7 @@ class RenderTest(unittest.TestCase):
         )
 
         excluded_post_183 = {*AFFECTED_12405_NEW_TOOLS, *AFFECTED_12426_NEW_TOOLS}
-        untouched_183_defs = copy.deepcopy(defs_doc)
-        untouched_183_defs["source"].pop("note", None)
+        untouched_183_defs, pre_183_sweep = strip_106_overlay(defs_doc, sweep_doc)
         _strip_107_router_anchors(untouched_183_defs)
         _strip_109_find_tool_name(untouched_183_defs)
         untouched_183_defs["registry_tools"] = [
@@ -1242,7 +1247,6 @@ class RenderTest(unittest.TestCase):
             fixture_12405["untouched_183_definitions_sha256"],
         )
 
-        pre_183_sweep = copy.deepcopy(sweep_doc)
         for name in excluded_post_183:
             pre_183_sweep.pop(name, None)
         self.assertEqual(
@@ -1250,8 +1254,7 @@ class RenderTest(unittest.TestCase):
             fixture_12405["untouched_183_sweep_sha256"],
         )
 
-        pre_183_defs = copy.deepcopy(defs_doc)
-        pre_183_defs["source"].pop("note", None)
+        pre_183_defs, _ = strip_106_overlay(defs_doc, sweep_doc)
         pre_host = fixture_12405["registry_tools"]["investigate_host_blast_radius"]
         pre_183_defs["registry_tools"] = [
             copy.deepcopy(pre_host) if t["name"] == "investigate_host_blast_radius" else t
@@ -1377,8 +1380,10 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(future_sweep, snapshot_sweep)
 
 
-# The #12426 cases live in test_render_12426.py (file-size budget); importing the
-# class here keeps them in the contract-parity workflow, which runs this file.
+# The #12426 and #106 cases live in sibling modules (file-size budget);
+# importing the classes here keeps them in the contract-parity workflow, which
+# runs this file.
+from test_render_106 import Render106Test, strip_106_overlay  # noqa: E402,F401
 from test_render_12426 import Render12426Test  # noqa: E402,F401
 
 

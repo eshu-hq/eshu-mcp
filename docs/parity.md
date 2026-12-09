@@ -627,6 +627,64 @@ Reseed details:
   `TestKubernetesLiveToolsAdvertiseReadOnlyAndOutputSchema`, and the tests named
   above.
 
+## DevSecOps summary, CVE correlation, posture, remediation, and filter parity (`eshu-hq/eshu-mcp#106`, Wave 2-B of `eshu-hq/eshu#12415`)
+
+Appendix overlay appending four closed-world read-only DevSecOps tools at
+0-based positions 187-190 (`187 -> 191` tools) after `get_kubernetes_topology`:
+
+- **`count_security_findings`** -> `GET /api/v0/security/findings/summary`
+  (grouped counts by `account_id`, `source_service`, `severity`, `finding_type`,
+  `resource_type`, or `category`, with full filter parity including
+  `exploit_available`, `fix_available`, and `deduped_only`).
+- **`correlate_cve_end_to_end`** -> `GET /api/v0/security/cve/{cve_id}/correlation`
+  (required `cve_id` validated against `^[Cc][Vv][Ee]-[0-9]{4}-[0-9]{4,}$` and
+  path-escaped with `url.PathEscape`; no query parameters).
+- **`get_devsecops_posture`** -> `GET /api/v0/security/posture`
+  (optional `account_id` and `environment`).
+- **`rank_remediation_actions`** -> `GET /api/v0/security/remediation/top-actions`
+  (optional `limit` 1..50 default `10`, `account_id`, and `environment`).
+
+Existing tool parity upgrades:
+- `list_security_findings`: exposes `exploit_available`, `fix_available`, and
+  `deduped_only` booleans.
+- `list_supply_chain_impact_findings`: exposes `kev`, `reachability`
+  (`reachable|unreachable|unknown`, matching `#12350`), and `detail`
+  (`handles|summary|full`, default `full`).
+- `count_supply_chain_impact_findings` and `get_supply_chain_impact_inventory`:
+  expose `kev` and `reachability`, and `get_supply_chain_impact_inventory` adds
+  `cve_id` and `package_id` to `group_by.enum`.
+- `trace_repo_to_infrastructure`: exposes `include_security_findings` (boolean,
+  default `false`).
+- `count_cloud_resources`: adds `provider` to `group_by.enum` (`#12419`).
+
+Overlay, validation, and summary details:
+- `docs/source/CUTOVER_OWNERSHIP.md` synced verbatim with the four security
+  routes (SHA-256
+  `01aa2f1e6e7beb5fc2bc48f8b1ec6fba7c3d8c7c25d3900675a7f09e1044ac5c`).
+- `scripts/seed/parity_overlays_106.py` + `scripts/seed/render.py` reproduce
+  `tools.json`, `tool_definitions.json`, and `sweep_resolutions.json`
+  byte-for-byte from the frozen pre-`#106` (`73bd9c4`) snapshot in
+  `scripts/seed/testdata/pre_106_affected_tools.json`
+  (`scripts/seed/test_render_106.py`).
+- All four new tools have dedicated bounded summarizers in
+  `internal/dispatch/summaries_security.go`, stay outside `knownListToolSpecs`
+  (non-paged rollups/dossiers), advertise read-only annotations (`#107`), and
+  project `outputSchema` on `2025-06-18` (`#112`).
+- `find_unmanaged_resources` and `list_security_alert_reconciliations` enforce
+  their multi-selector anchor contracts at dispatch time with
+  `routecontract.MissingSelectorError` + inline `schema_hint` while keeping
+  top-level `anyOf`/`oneOf` absent per the OpenAI MCP contract.
+- `internal/router/testdata/catalog_seeding_goldens.json` adjusts slot 5 of
+  `plan developer change` from `investigate_service` to `find_change_surface`
+  under the 187 -> 191 BM25 corpus update; all other 13 goldens stay unchanged.
+- Pinned by `TestRegistryReseedDevSecOps106`,
+  `TestDevSecOps106NewToolsCoverRouteReadKeys`,
+  `TestDevSecOps106ExistingToolFilterParity`,
+  `internal/dispatch.TestSchemaVsHandlerContractParity`,
+  `internal/dispatch.TestDevSecOps106DispatchAndSummaries`,
+  `internal/router_test.TestSeverityCaseInsensitiveCanonicalizationAcrossSecurityAndSupplyChain`,
+  and `internal/mcpserver.TestDevSecOps106WireSeverityCanonicalizationAndSelectorRefusals`.
+
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
 
 The tool descriptions now state, per family, which selector wins and when to
@@ -860,8 +918,10 @@ with an `additionalProperties` field error naming it, so a `call_tool` wrapper
 typo fails validation instead of dispatching into a route refusal. The router
 pair (`find_tool`, `call_tool`), `trace_repo_to_infrastructure`,
 `list_deployment_config_inventory`, `list_toxic_exposure_combinations`,
-`investigate_host_blast_radius`, and `list_security_findings` (5 of the
-187 target tools) declare `additionalProperties: false`, so undeclared argument
+`investigate_host_blast_radius`, `list_security_findings`,
+`count_security_findings`, `correlate_cve_end_to_end`, `get_devsecops_posture`,
+and `rank_remediation_actions` (9 of the
+191 target tools) declare `additionalProperties: false`, so undeclared argument
 keys on those tools fail edge schema validation before reaching dispatch or
 core. Following the declare-or-remove follow-ups (#76, #78, #79, #80) landed in
 the reseed above, the 3 whole-map pass-through tools declare

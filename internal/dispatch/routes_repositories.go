@@ -17,6 +17,7 @@ var deployedInfrastructureFilterKeys = []string{
 	"resource_type",
 	"environment",
 	"include_dns",
+	"include_security_findings",
 	"limit",
 	"cursor",
 }

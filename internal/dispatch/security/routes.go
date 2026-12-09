@@ -7,15 +7,23 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"net/url"
 	"strconv"
 
 	"github.com/eshu-hq/eshu-mcp/internal/routecontract"
 )
 
-// Route maps list_toxic_exposure_combinations to
-// GET /api/v0/security/toxic-combinations and list_security_findings to
-// GET /api/v0/security/findings, forwarding every present non-nil filter
-// argument verbatim so invalid types/bounds fail loudly at HTTP.
+// Route maps the security family tools to their versioned core HTTP routes:
+//   - list_toxic_exposure_combinations -> GET /api/v0/security/toxic-combinations
+//   - list_security_findings           -> GET /api/v0/security/findings
+//   - count_security_findings          -> GET /api/v0/security/findings/summary
+//   - correlate_cve_end_to_end         -> GET /api/v0/security/cve/{cve_id}/correlation
+//   - get_devsecops_posture            -> GET /api/v0/security/posture
+//   - rank_remediation_actions         -> GET /api/v0/security/remediation/top-actions
+//
+// Present non-nil filter arguments are forwarded verbatim so invalid types or
+// bounds fail loudly at HTTP, while absent/nil arguments are omitted so core
+// handlers checking q.Has(...) never receive empty query keys.
 func Route(toolName string, args routecontract.Arguments) (routecontract.Request, bool) {
 	switch toolName {
 	case ToolName:
@@ -29,6 +37,29 @@ func Route(toolName string, args routecontract.Arguments) (routecontract.Request
 			Method: "GET",
 			Path:   "/api/v0/security/findings",
 			Query:  buildFilterQuery(args, FindingsFilterKeys),
+		}, true
+	case FindingsSummaryToolName:
+		return routecontract.Request{
+			Method: "GET",
+			Path:   "/api/v0/security/findings/summary",
+			Query:  buildFilterQuery(args, FindingsSummaryFilterKeys),
+		}, true
+	case CVECorrelationToolName:
+		return routecontract.Request{
+			Method: "GET",
+			Path:   "/api/v0/security/cve/" + url.PathEscape(args.String("cve_id")) + "/correlation",
+		}, true
+	case PostureToolName:
+		return routecontract.Request{
+			Method: "GET",
+			Path:   "/api/v0/security/posture",
+			Query:  buildFilterQuery(args, PostureFilterKeys),
+		}, true
+	case RemediationToolName:
+		return routecontract.Request{
+			Method: "GET",
+			Path:   "/api/v0/security/remediation/top-actions",
+			Query:  buildFilterQuery(args, RemediationFilterKeys),
 		}, true
 	default:
 		return routecontract.Request{}, false

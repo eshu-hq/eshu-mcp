@@ -9,6 +9,7 @@ package dispatch
 import (
 	"errors"
 	"net/url"
+	"strings"
 
 	deadcodetools "github.com/eshu-hq/eshu-mcp/internal/dispatch/code/dead"
 	codedivergencetools "github.com/eshu-hq/eshu-mcp/internal/dispatch/code/divergence"
@@ -37,7 +38,43 @@ func ResolveRoute(toolName string, args map[string]any) (*routecontract.Request,
 	if err := rejectEmptyPathSegment(toolName, args, route); err != nil {
 		return nil, err
 	}
+	if err := validateDispatchSelectors(toolName, args); err != nil {
+		return nil, err
+	}
 	return route, nil
+}
+
+// validateDispatchSelectors enforces multi-selector ("anyOf") anchor contracts
+// at dispatch time for tools whose MCP inputSchema cannot declare top-level
+// anyOf/oneOf (OpenAI MCP contract). Returning *routecontract.MissingSelectorError
+// lets both call_tool and direct tools/call surface structured
+// mcp_router_invalid_arguments with the valid selector fields and schema hint
+// without spending a round-trip to core.
+func validateDispatchSelectors(toolName string, args map[string]any) error {
+	switch toolName {
+	case "find_unmanaged_resources":
+		if strings.TrimSpace(str(args, "scope_id")) == "" &&
+			strings.TrimSpace(str(args, "account_id")) == "" {
+			return &routecontract.MissingSelectorError{
+				Tool:    toolName,
+				Fields:  []string{"scope_id", "account_id"},
+				Message: "find_unmanaged_resources requires scope_id or account_id",
+			}
+		}
+	case "list_security_alert_reconciliations":
+		fields := []string{"repository_id", "provider", "package_id", "cve_id", "ghsa_id"}
+		for _, field := range fields {
+			if strings.TrimSpace(str(args, field)) != "" {
+				return nil
+			}
+		}
+		return &routecontract.MissingSelectorError{
+			Tool:    toolName,
+			Fields:  fields,
+			Message: "list_security_alert_reconciliations requires at least one of repository_id, provider, package_id, cve_id, or ghsa_id (provider_state and reconciliation_status are filters only)",
+		}
+	}
+	return nil
 }
 
 // selectRoute picks the route for a tool by walking the family selectors and

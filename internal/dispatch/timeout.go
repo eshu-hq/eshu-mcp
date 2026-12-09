@@ -146,8 +146,9 @@ func dispatchErrorStructuredContent(err error) (map[string]any, bool) {
 				"message":    selectorErr.Message,
 				"capability": "mcp.router",
 				"details": map[string]any{
-					"tool":   selectorErr.Tool,
-					"fields": fields,
+					"tool":        selectorErr.Tool,
+					"fields":      fields,
+					"schema_hint": "call find_tool with name=" + selectorErr.Tool + " to see the full input schema and example",
 				},
 			},
 		}, true

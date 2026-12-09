@@ -199,35 +199,32 @@ func TestRegistryReseedCloudSecurityFindings(t *testing.T) {
 	}
 }
 
-// TestRegistryReseedKubernetesLive pins the #12426 reseed (eshu-hq/eshu#12232
-// at 4d6507d663 on top of #12405, #12306, #12308, Wave 4 #12222, Wave 3
-// #12224/#12225, and eshu#12223 base commit 21101490ed): the contract carries
-// all 187 tools in registration order, updates ownership_map_sha256 for the
-// three live Kubernetes routes, preserves the #10477/#10535 pair at 117..118,
-// the prior tail at 169..172, the #12223 cloud/IaC tail at 173..175, the
-// #12224/#12225 DNS/Terraform tail at 176..178, trace_repo_to_infrastructure
-// at 179, list_deployment_config_inventory at 180, and
-// list_toxic_exposure_combinations + investigate_host_blast_radius at 181..182,
-// and list_security_findings at 183, and appends list_kubernetes_resources,
-// count_kubernetes_resources, and get_kubernetes_topology at 184..186.
-func TestRegistryReseedKubernetesLive(t *testing.T) {
+// TestRegistryReseedDevSecOps106 pins the eshu-mcp#106 reseed (Wave 2-B of
+// eshu-hq/eshu#12415 on top of #12426, #12405, #12306, #12308, Wave 4 #12222,
+// Wave 3 #12224/#12225, and eshu#12223 base commit 21101490ed): the contract
+// carries all 191 tools in registration order, updates ownership_map_sha256 for
+// the four DevSecOps security routes, preserves all prior tail segments through
+// positions 184..186 (live Kubernetes), and appends count_security_findings,
+// correlate_cve_end_to_end, get_devsecops_posture, and rank_remediation_actions
+// at 187..190.
+func TestRegistryReseedDevSecOps106(t *testing.T) {
 	t.Parallel()
 
 	decoded, repoRoot := loadToolsContract(t)
 	if decoded.Source.Commit != "21101490edc904cc23f932a26ce32d2215a62ccd" {
 		t.Errorf("source.commit = %q, want eshu#12223 base commit 21101490ed", decoded.Source.Commit)
 	}
-	if decoded.Source.CensusCountConstant != 187 {
-		t.Errorf("source.census_count_constant = %d, want 187", decoded.Source.CensusCountConstant)
+	if decoded.Source.CensusCountConstant != 191 {
+		t.Errorf("source.census_count_constant = %d, want 191", decoded.Source.CensusCountConstant)
 	}
 	if decoded.Source.OwnershipMap != "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md" {
 		t.Errorf("source.ownership_map = %q, want go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMap)
 	}
-	if decoded.Registry.ToolCount != 187 {
-		t.Errorf("registry.tool_count = %d, want 187", decoded.Registry.ToolCount)
+	if decoded.Registry.ToolCount != 191 {
+		t.Errorf("registry.tool_count = %d, want 191", decoded.Registry.ToolCount)
 	}
-	if len(decoded.Registry.ToolOrder) != 187 {
-		t.Fatalf("len(tool_order) = %d, want 187", len(decoded.Registry.ToolOrder))
+	if len(decoded.Registry.ToolOrder) != 191 {
+		t.Fatalf("len(tool_order) = %d, want 191", len(decoded.Registry.ToolOrder))
 	}
 	if pair := decoded.Registry.ToolOrder[117:119]; len(pair) != 2 || pair[0] != "list_service_api_endpoints" || pair[1] != "list_service_downstream_consumers" {
 		t.Errorf("tool_order[117:119] = %q, want the in-census #10477/#10535 pair", pair)
@@ -253,11 +250,14 @@ func TestRegistryReseedKubernetesLive(t *testing.T) {
 	if decoded.Registry.ToolOrder[183] != "list_security_findings" {
 		t.Errorf("tool_order[183] = %q, want list_security_findings", decoded.Registry.ToolOrder[183])
 	}
-	if tail := decoded.Registry.ToolOrder[184:]; len(tail) != 3 || tail[0] != "list_kubernetes_resources" || tail[1] != "count_kubernetes_resources" || tail[2] != "get_kubernetes_topology" {
-		t.Errorf("tool_order[184:] = %q, want [list_kubernetes_resources count_kubernetes_resources get_kubernetes_topology]", tail)
+	if k8sTail := decoded.Registry.ToolOrder[184:187]; len(k8sTail) != 3 || k8sTail[0] != "list_kubernetes_resources" || k8sTail[1] != "count_kubernetes_resources" || k8sTail[2] != "get_kubernetes_topology" {
+		t.Errorf("tool_order[184:187] = %q, want [list_kubernetes_resources count_kubernetes_resources get_kubernetes_topology]", k8sTail)
 	}
-	if decoded.Source.OwnershipMapSHA256 != "7f3068c15ba91a87bb03817b59d661e9295b87c5ca7c4be407bb6cbb890801eb" {
-		t.Errorf("ownership_map_sha256 = %q, want the #12426 map (eshu 4d6507d663); resync docs/source/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMapSHA256)
+	if tail := decoded.Registry.ToolOrder[187:]; len(tail) != 4 || tail[0] != "count_security_findings" || tail[1] != "correlate_cve_end_to_end" || tail[2] != "get_devsecops_posture" || tail[3] != "rank_remediation_actions" {
+		t.Errorf("tool_order[187:] = %q, want [count_security_findings correlate_cve_end_to_end get_devsecops_posture rank_remediation_actions]", tail)
+	}
+	if decoded.Source.OwnershipMapSHA256 != "01aa2f1e6e7beb5fc2bc48f8b1ec6fba7c3d8c7c25d3900675a7f09e1044ac5c" {
+		t.Errorf("ownership_map_sha256 = %q, want the #106 map; resync docs/source/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMapSHA256)
 	}
 	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "source", "CUTOVER_OWNERSHIP.md"))
 	if err != nil {
@@ -267,9 +267,13 @@ func TestRegistryReseedKubernetesLive(t *testing.T) {
 		"`GET /api/v0/kubernetes/resources`",
 		"`GET /api/v0/kubernetes/resources/summary`",
 		"`GET /api/v0/kubernetes/topology/{object_id}`",
+		"`GET /api/v0/security/findings/summary`",
+		"`GET /api/v0/security/cve/{cve_id}/correlation`",
+		"`GET /api/v0/security/posture`",
+		"`GET /api/v0/security/remediation/top-actions`",
 	} {
 		if !strings.Contains(string(ownershipRaw), route) {
-			t.Errorf("CUTOVER_OWNERSHIP.md missing #12426 route %s", route)
+			t.Errorf("CUTOVER_OWNERSHIP.md missing route %s", route)
 		}
 	}
 }

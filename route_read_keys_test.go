@@ -184,6 +184,7 @@ func TestTraceRepoToInfrastructureCoversRouteReadKeys(t *testing.T) {
 		"resource_type",
 		"environment",
 		"include_dns",
+		"include_security_findings",
 		"limit",
 		"cursor",
 	}
@@ -219,6 +220,14 @@ func TestTraceRepoToInfrastructureCoversRouteReadKeys(t *testing.T) {
 	}
 	if dnsProp["type"] != "boolean" || dnsProp["default"] != true {
 		t.Errorf("Definition(%s) include_dns schema = %#v, want boolean default=true", name, dnsProp)
+	}
+
+	secProp, ok := props["include_security_findings"].(map[string]any)
+	if !ok {
+		t.Fatalf("Definition(%s) include_security_findings property is %T, want map[string]any", name, props["include_security_findings"])
+	}
+	if secProp["type"] != "boolean" || secProp["default"] != false {
+		t.Errorf("Definition(%s) include_security_findings schema = %#v, want boolean default=false", name, secProp)
 	}
 
 	limitProp, ok := props["limit"].(map[string]any)

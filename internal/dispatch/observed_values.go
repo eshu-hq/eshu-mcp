@@ -58,7 +58,7 @@ func knownLowCardinalityValues(toolName, field string) []string {
 	case "ecosystem":
 		return canonicalEcosystems
 	case "source_service":
-		if toolName == "list_security_findings" {
+		if toolName == "list_security_findings" || toolName == "count_security_findings" {
 			return canonicalSecuritySourceServices
 		}
 		return nil

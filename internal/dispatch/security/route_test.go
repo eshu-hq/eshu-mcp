@@ -222,9 +222,129 @@ func TestRouteMatchesSeed(t *testing.T) {
 			}
 		}
 	}
-	if claimed < 2 {
-		t.Errorf("family claims %d sweep cases, want at least 2 (toxic combinations and security findings)", claimed)
+	if claimed < 6 {
+		t.Errorf("family claims %d sweep cases, want at least 6 (toxic combinations, security findings, and the 4 #106 DevSecOps tools)", claimed)
 	}
+}
+
+func TestRouteFindingsBooleanFiltersAndNew106Tools(t *testing.T) {
+	t.Parallel()
+
+	t.Run("list_security_findings_boolean_filters", func(t *testing.T) {
+		t.Parallel()
+		req, handled := Route(FindingsToolName, routecontract.Arguments{
+			"severity":          "CRITICAL",
+			"exploit_available": true,
+			"fix_available":     false,
+			"deduped_only":      true,
+			"region":            nil,
+		})
+		if !handled {
+			t.Fatal("list_security_findings not handled")
+		}
+		if req.Method != "GET" || req.Path != "/api/v0/security/findings" {
+			t.Fatalf("route = %s %s, want GET /api/v0/security/findings", req.Method, req.Path)
+		}
+		want := map[string]string{
+			"severity":          "CRITICAL",
+			"exploit_available": "true",
+			"fix_available":     "false",
+			"deduped_only":      "true",
+		}
+		if !reflect.DeepEqual(req.Query, want) {
+			t.Errorf("Query = %#v, want %#v", req.Query, want)
+		}
+	})
+
+	t.Run("count_security_findings", func(t *testing.T) {
+		t.Parallel()
+		req, handled := Route(FindingsSummaryToolName, routecontract.Arguments{
+			"group_by":          "source_service",
+			"account_id":        "acct-demo-1",
+			"region":            "us-east-1",
+			"source_service":    "inspector2",
+			"category":          "vulnerability",
+			"severity":          "HIGH",
+			"status":            "ACTIVE",
+			"exploit_available": true,
+			"fix_available":     true,
+			"deduped_only":      false,
+		})
+		if !handled {
+			t.Fatal("count_security_findings not handled")
+		}
+		if req.Method != "GET" || req.Path != "/api/v0/security/findings/summary" {
+			t.Fatalf("route = %s %s", req.Method, req.Path)
+		}
+		want := map[string]string{
+			"group_by":          "source_service",
+			"account_id":        "acct-demo-1",
+			"region":            "us-east-1",
+			"source_service":    "inspector2",
+			"category":          "vulnerability",
+			"severity":          "HIGH",
+			"status":            "ACTIVE",
+			"exploit_available": "true",
+			"fix_available":     "true",
+			"deduped_only":      "false",
+		}
+		if !reflect.DeepEqual(req.Query, want) {
+			t.Errorf("Query = %#v, want %#v", req.Query, want)
+		}
+	})
+
+	t.Run("correlate_cve_end_to_end_path_escaped", func(t *testing.T) {
+		t.Parallel()
+		req, handled := Route(CVECorrelationToolName, routecontract.Arguments{
+			"cve_id": "CVE-2024/3094",
+		})
+		if !handled {
+			t.Fatal("correlate_cve_end_to_end not handled")
+		}
+		if req.Method != "GET" || req.Path != "/api/v0/security/cve/CVE-2024%2F3094/correlation" {
+			t.Fatalf("route = %s %s", req.Method, req.Path)
+		}
+		if req.Query != nil {
+			t.Errorf("Query = %#v, want nil", req.Query)
+		}
+	})
+
+	t.Run("get_devsecops_posture", func(t *testing.T) {
+		t.Parallel()
+		req, handled := Route(PostureToolName, routecontract.Arguments{
+			"account_id":  "acct-demo-1",
+			"environment": "staging",
+		})
+		if !handled {
+			t.Fatal("get_devsecops_posture not handled")
+		}
+		if req.Method != "GET" || req.Path != "/api/v0/security/posture" {
+			t.Fatalf("route = %s %s", req.Method, req.Path)
+		}
+		want := map[string]string{"account_id": "acct-demo-1", "environment": "staging"}
+		if !reflect.DeepEqual(req.Query, want) {
+			t.Errorf("Query = %#v, want %#v", req.Query, want)
+		}
+	})
+
+	t.Run("rank_remediation_actions", func(t *testing.T) {
+		t.Parallel()
+		req, handled := Route(RemediationToolName, routecontract.Arguments{
+			"limit":       float64(15),
+			"account_id":  "acct-demo-1",
+			"environment": nil,
+		})
+		if !handled {
+			t.Fatal("rank_remediation_actions not handled")
+		}
+		if req.Method != "GET" || req.Path != "/api/v0/security/remediation/top-actions" {
+			t.Fatalf("route = %s %s", req.Method, req.Path)
+		}
+		want := map[string]string{"limit": "15", "account_id": "acct-demo-1"}
+		if !reflect.DeepEqual(req.Query, want) {
+			t.Errorf("Query = %#v, want %#v", req.Query, want)
+		}
+	})
 }
 
 func wireEqual(got, want map[string]any) bool {

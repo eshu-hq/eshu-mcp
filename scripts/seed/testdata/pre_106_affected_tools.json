@@ -1,0 +1,845 @@
+{
+  "note": "Exact pre-#106 (73bd9c4) tools.json snapshot, source.note, the 6 existing registry tool definitions updated by #106, and canonical JSON SHA-256 digests of the untouched 187-tool definitions (source.note removed) and sweep resolutions before applying #106.",
+  "source_commit": "73bd9c4",
+  "source_note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426 overlays; tools/list serves registry_tools in order.",
+  "tools_json": {
+    "contract_version": "v1",
+    "source": {
+      "repo": "github.com/eshu-hq/eshu",
+      "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
+      "census_test": "go/internal/mcp/tool_registry_census_test.go",
+      "census_count_constant": 187,
+      "ownership_map": "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md",
+      "ownership_map_sha256": "7f3068c15ba91a87bb03817b59d661e9295b87c5ca7c4be407bb6cbb890801eb",
+      "note": "Tool order is part of the contract and must stay byte-stable with the source census."
+    },
+    "registry": {
+      "tool_count": 187,
+      "tool_order": [
+        "find_code",
+        "find_symbol",
+        "inspect_code_inventory",
+        "investigate_import_dependencies",
+        "inspect_call_graph_metrics",
+        "trace_route_callers",
+        "investigate_code_topic",
+        "investigate_hardcoded_secrets",
+        "get_code_relationship_story",
+        "analyze_code_relationships",
+        "find_dead_code",
+        "investigate_dead_code",
+        "find_cross_repo_dead_code",
+        "find_dead_iac",
+        "find_unmanaged_resources",
+        "get_iac_management_status",
+        "explain_iac_management_status",
+        "propose_terraform_import_plan",
+        "compose_replatforming_plan",
+        "list_aws_runtime_drift_findings",
+        "list_terraform_config_state_drift_findings",
+        "get_replatforming_rollups",
+        "find_unmanaged_resource_owners",
+        "calculate_cyclomatic_complexity",
+        "find_most_complex_functions",
+        "inspect_code_quality",
+        "find_code_divergence",
+        "investigate_code_divergence",
+        "report_code_divergence",
+        "execute_cypher_query",
+        "visualize_graph_query",
+        "search_registry_bundles",
+        "list_indexed_repositories",
+        "get_repository_stats",
+        "execute_language_query",
+        "find_function_call_chain",
+        "compare_code_paths",
+        "dispatch_taint_path",
+        "dispatch_reaching_def",
+        "dispatch_cfg_summary",
+        "dispatch_pdg_summary",
+        "count_repositories_by_language",
+        "list_repositories_by_language",
+        "get_repository_language_inventory",
+        "get_ecosystem_overview",
+        "get_graph_summary_packet",
+        "investigate_contract_impact",
+        "trace_deployment_chain",
+        "investigate_deployment_config",
+        "find_blast_radius",
+        "find_infra_resources",
+        "investigate_resource",
+        "analyze_infra_relationships",
+        "get_repo_summary",
+        "get_repo_context",
+        "get_relationship_evidence",
+        "analyze_pre_change_impact",
+        "plan_developer_change",
+        "list_package_registry_packages",
+        "list_package_registry_versions",
+        "get_repo_story",
+        "get_repository_coverage",
+        "trace_resource_to_code",
+        "explain_dependency_path",
+        "find_change_surface",
+        "investigate_change_surface",
+        "compare_environments",
+        "count_infra_resources",
+        "get_infra_resource_inventory",
+        "list_cloud_resource_inventory",
+        "list_cloud_runtime_drift_findings",
+        "list_package_registry_dependencies",
+        "list_package_registry_correlations",
+        "list_admission_decisions",
+        "count_package_registry_packages",
+        "get_package_registry_package_inventory",
+        "list_ci_cd_run_correlations",
+        "count_ci_cd_run_correlations",
+        "get_ci_cd_run_correlation_inventory",
+        "list_service_catalog_correlations",
+        "list_codeowners_ownership",
+        "list_kubernetes_correlations",
+        "list_secrets_iam_identity_trust_chains",
+        "list_secrets_iam_privilege_posture_observations",
+        "list_secrets_iam_secret_access_paths",
+        "list_secrets_iam_posture_gaps",
+        "count_secrets_iam_posture",
+        "list_observability_coverage_correlations",
+        "get_vulnerability_scanner_read_contract",
+        "list_container_image_identities",
+        "list_container_image_tag_history",
+        "list_supply_chain_impact_findings",
+        "list_advisory_evidence",
+        "explain_supply_chain_impact",
+        "list_security_alert_reconciliations",
+        "list_sbom_attestation_attachments",
+        "count_supply_chain_impact_findings",
+        "get_supply_chain_impact_inventory",
+        "count_security_alert_reconciliations",
+        "get_security_alert_reconciliation_inventory",
+        "count_container_image_identities",
+        "get_container_image_identity_inventory",
+        "count_sbom_attestation_attachments",
+        "get_sbom_attestation_attachment_inventory",
+        "get_incident_context",
+        "list_work_item_evidence",
+        "derive_visualization_packet",
+        "get_generation_lifecycle",
+        "get_changed_since",
+        "get_repository_freshness",
+        "get_service_changed_since",
+        "resolve_entity",
+        "get_entity_context",
+        "get_workload_context",
+        "get_workload_story",
+        "get_service_context",
+        "get_service_story",
+        "list_service_api_endpoints",
+        "list_service_downstream_consumers",
+        "investigate_service",
+        "get_service_intelligence_report",
+        "get_file_content",
+        "get_file_lines",
+        "get_entity_content",
+        "build_evidence_citation_packet",
+        "search_file_content",
+        "search_entity_content",
+        "list_documentation_findings",
+        "list_documentation_facts",
+        "get_documentation_evidence_packet",
+        "check_documentation_evidence_packet_freshness",
+        "list_query_playbooks",
+        "resolve_query_playbook",
+        "list_investigation_workflows",
+        "resolve_investigation_workflow",
+        "export_supply_chain_impact_packet",
+        "export_deployable_unit_packet",
+        "export_cloud_runtime_drift_packet",
+        "list_semantic_documentation_observations",
+        "list_semantic_code_hints",
+        "search_semantic_context",
+        "count_documentation_findings",
+        "get_documentation_finding_inventory",
+        "list_component_extensions",
+        "get_component_extension_diagnostics",
+        "list_collector_extraction_readiness",
+        "get_collector_extraction_readiness",
+        "list_fact_schema_versions",
+        "get_fact_schema_version",
+        "list_collectors",
+        "list_ingesters",
+        "get_ingester_status",
+        "get_index_status",
+        "get_hosted_readiness",
+        "get_collector_readiness",
+        "get_operator_control_plane",
+        "list_dead_letter_work_items",
+        "list_reducer_input_invalid_facts",
+        "list_changed_since_poisoned_links",
+        "get_freshness_causality",
+        "get_hosted_governance_status",
+        "get_semantic_capability_status",
+        "get_answer_narration_status",
+        "get_capability_catalog",
+        "get_surface_inventory",
+        "trace_exposure_path",
+        "ask",
+        "list_relationship_edges",
+        "list_repository_files",
+        "list_runtime_version_declarations",
+        "search_dockerfile_installs",
+        "search_php_configuration",
+        "list_ssm_host_inventory",
+        "list_cloud_resources",
+        "count_cloud_resources",
+        "list_iac_resources",
+        "list_dns_records",
+        "list_terraform_providers",
+        "list_terraform_modules",
+        "trace_repo_to_infrastructure",
+        "list_deployment_config_inventory",
+        "list_toxic_exposure_combinations",
+        "investigate_host_blast_radius",
+        "list_security_findings",
+        "list_kubernetes_resources",
+        "count_kubernetes_resources",
+        "get_kubernetes_topology"
+      ]
+    },
+    "router_surface": {
+      "find_tool": "find_tool",
+      "call_tool": "call_tool",
+      "default_limit": 5,
+      "max_limit": 10,
+      "note": "Router tools are intercepted before dispatch; pinned by TestToolRegistryCensusRouterSurface."
+    },
+    "dispatch_bounds": {
+      "default_timeout": "30s",
+      "default_response_byte_budget": 262144,
+      "note": "Pinned by TestToolRegistryCensusDispatchBounds."
+    },
+    "envelope": {
+      "mime_type": "application/eshu.envelope+json",
+      "accept_header": "application/eshu.envelope+json",
+      "note": "Every dispatch requests the canonical eshu envelope; pinned by TestToolRegistryCensusDispatchEnvelope."
+    }
+  },
+  "affected_existing_tools": {
+    "list_security_findings": {
+      "description": "List materialized cloud security findings coalesced across GuardDuty, Security Hub, Inspector2, and AWS Config via GET /api/v0/security/findings. Supports optional filters account_id, region, source_service, category (threat|posture|vulnerability|health), severity (CRITICAL|HIGH|MEDIUM|LOW|INFORMATIONAL), status (ACTIVE|ARCHIVED|ALL, default ACTIVE), resource (linked CloudResource ARN, resource ID, or UID), limit (1..200, default 50), and offset pagination. Returns deterministic findings sorted by severity rank, recency, and UID with linked affected_resources and truth.omissions for absent or truncated results.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "description": "Optional AWS account ID filter.",
+            "type": "string"
+          },
+          "category": {
+            "description": "Optional finding category filter (threat, posture, vulnerability, health).",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum findings returned per page (1..200, default 50).",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based pagination offset.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "region": {
+            "description": "Optional AWS region filter (e.g. us-east-1).",
+            "type": "string"
+          },
+          "resource": {
+            "description": "Optional affected resource filter matching linked CloudResource ARN, resource ID, or UID.",
+            "type": "string"
+          },
+          "severity": {
+            "description": "Optional uppercase severity filter.",
+            "enum": [
+              "CRITICAL",
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              "INFORMATIONAL"
+            ],
+            "type": "string"
+          },
+          "source_service": {
+            "description": "Optional source service filter (e.g. guardduty, securityhub, inspector2, config), matched against primary and coalesced sources.",
+            "type": "string"
+          },
+          "status": {
+            "default": "ACTIVE",
+            "description": "Optional finding record state filter (defaults to ACTIVE).",
+            "enum": [
+              "ACTIVE",
+              "ARCHIVED",
+              "ALL"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "list_security_findings"
+    },
+    "list_supply_chain_impact_findings": {
+      "description": "List reducer-owned vulnerability impact findings by CVE, package, repository, image digest, or impact status. The default precise profile requires supported exact-version evidence such as npm, Maven, Cargo, Pub pubspec.lock, NuGet, or Swift Package.resolved. Each row carries `vulnerable_range`, a reachability envelope with states such as reachable, not_called, unknown, unavailable, and missing_evidence, and an advisory-only remediation block (issue #595). Reachability does not change impact truth; JavaScript/TypeScript parser/SCIP package API evidence is partial prioritization evidence, and not_called is emitted only when an ecosystem-specific scanner proves stronger semantics. Exact Kubernetes digest-runtime evidence includes `kubernetes_runtime_workload_refs` plus `kubernetes_runtime_probe.candidate_limit`, bounded across the serialized page to 200 refs; repeated findings share that budget while every eligible finding retains at least one exact ref. Nullable `workload_refs_truncated` never discloses hidden scoped candidates. Suppression decisions (VEX, operator-policy, provider dismissal evidence) are attached to each row; set include_suppressed=true to surface findings hidden by operator suppression and use suppression_state to filter by a specific decision. Findings are seeded by the opt-in vulnerability_intelligence and security_alert collectors (off in a default deploy; enable with ESHU_COLLECTOR_INSTANCES_JSON plus advisory-feed or provider credentials), so a default git-only deploy returns an empty page whose readiness envelope reports not_configured rather than a false fresh-zero. Provide at least one of cve_id, advisory_id, package_id, repository_id, subject_digest, image_ref, impact_status, ecosystem, workload_id, service_id, environment, severity, priority_bucket, or min_priority_score above zero; calls with none are rejected.",
+      "inputSchema": {
+        "properties": {
+          "advisory_id": {
+            "description": "Exact source advisory identifier such as GHSA, OSV, GLAD, vendor advisory, or CVE id.",
+            "type": "string"
+          },
+          "after_finding_id": {
+            "description": "Finding ID from next_cursor when continuing a truncated page.",
+            "type": "string"
+          },
+          "cve_id": {
+            "description": "CVE or advisory identifier to inspect.",
+            "type": "string"
+          },
+          "ecosystem": {
+            "description": "Package ecosystem from reducer-owned impact facts, such as npm, maven, cargo, nuget, pypi, rubygems, swift, or rpm.",
+            "type": "string"
+          },
+          "environment": {
+            "description": "Reducer-admitted environment anchor. Environment names are not inferred from tags or repository names. Normalization follows the environment-alias contract.",
+            "type": "string"
+          },
+          "ghsa_id": {
+            "description": "GHSA advisory identifier alias for advisory_id.",
+            "type": "string"
+          },
+          "image_ref": {
+            "description": "Exact image reference stored on reducer-owned impact findings.",
+            "type": "string"
+          },
+          "impact_status": {
+            "description": "Optional reducer impact status filter.",
+            "enum": [
+              "affected_exact",
+              "affected_derived",
+              "possibly_affected",
+              "not_affected_known_fixed",
+              "unknown_impact"
+            ],
+            "type": "string"
+          },
+          "include_suppressed": {
+            "default": false,
+            "description": "Include findings hidden by operator-asserted VEX or policy suppression (not_affected, accepted_risk, false_positive, ignored) or by a source retraction of the advisory (advisory_retracted; a retracted finding keeps its computed priority_bucket, so read suppression.state). Expired, provider-dismissed, and scope-mismatched findings are visible regardless because they keep audit signal.",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum impact rows to return.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "min_priority_score": {
+            "default": 0,
+            "description": "Minimum reducer priority score from 0 through 100. Zero is the default no-op value and does not bound a request by itself.",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "osv_id": {
+            "description": "OSV advisory identifier alias for advisory_id.",
+            "type": "string"
+          },
+          "package_id": {
+            "description": "Normalized package identity such as pkg:npm/example.",
+            "type": "string"
+          },
+          "priority_bucket": {
+            "description": "Optional reducer triage priority filter. Priority explains urgency and does not change impact truth.",
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low",
+              "informational"
+            ],
+            "type": "string"
+          },
+          "profile": {
+            "default": "precise",
+            "description": "Detection profile filter. precise (default) returns only findings backed by an exact installed-version anchor; comprehensive also returns range-only, SBOM/CPE-derived, malformed, and missing-version rows. Unsupported ecosystems remain readiness gaps.",
+            "enum": [
+              "precise",
+              "comprehensive"
+            ],
+            "type": "string"
+          },
+          "repository_id": {
+            "description": "Canonical repository id or human repository selector: name, repo slug, indexed path, local path, or remote URL.",
+            "type": "string"
+          },
+          "service_id": {
+            "description": "Reducer-admitted service anchor derived from workload/service evidence.",
+            "type": "string"
+          },
+          "severity": {
+            "description": "CVSS-derived severity bucket for impact findings.",
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low",
+              "none"
+            ],
+            "type": "string"
+          },
+          "sort": {
+            "description": "Optional result ordering. Priority sorts are secondary triage views over reducer-owned impact facts.",
+            "enum": [
+              "finding_id",
+              "priority",
+              "priority_score_desc",
+              "priority_score_asc"
+            ],
+            "type": "string"
+          },
+          "subject_digest": {
+            "description": "Image or artifact digest from SBOM/runtime evidence.",
+            "type": "string"
+          },
+          "suppression_state": {
+            "description": "Optional reducer suppression-state filter. Hidden states (not_affected, accepted_risk, false_positive, ignored, advisory_retracted) require include_suppressed=true to appear.",
+            "enum": [
+              "active",
+              "not_affected",
+              "accepted_risk",
+              "false_positive",
+              "ignored",
+              "expired",
+              "provider_dismissed",
+              "scope_mismatch",
+              "advisory_retracted"
+            ],
+            "type": "string"
+          },
+          "workload_id": {
+            "description": "Reducer-admitted workload anchor. Missing runtime mapping remains missing evidence.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_supply_chain_impact_findings"
+    },
+    "count_supply_chain_impact_findings": {
+      "description": "Return reducer-owned vulnerability impact totals for one optional scope without paging through individual findings. Provides total, affected, not_affected, by-priority-bucket counts, and a CVSS severity rollup (critical/high/medium/low/none). Use before list_supply_chain_impact_findings when the question is a count, not a list.",
+      "inputSchema": {
+        "properties": {
+          "advisory_id": {
+            "description": "Optional exact source advisory identifier such as GHSA or OSV.",
+            "type": "string"
+          },
+          "cve_id": {
+            "description": "Optional CVE or advisory identifier to scope the totals.",
+            "type": "string"
+          },
+          "ecosystem": {
+            "description": "Optional package ecosystem filter.",
+            "type": "string"
+          },
+          "environment": {
+            "description": "Optional reducer-admitted environment anchor.",
+            "type": "string"
+          },
+          "ghsa_id": {
+            "description": "Optional GHSA advisory identifier alias for advisory_id.",
+            "type": "string"
+          },
+          "image_ref": {
+            "description": "Optional exact image reference stored on reducer-owned impact findings.",
+            "type": "string"
+          },
+          "impact_status": {
+            "description": "Optional reducer impact status filter.",
+            "enum": [
+              "affected_exact",
+              "affected_derived",
+              "possibly_affected",
+              "not_affected_known_fixed",
+              "unknown_impact"
+            ],
+            "type": "string"
+          },
+          "include_suppressed": {
+            "default": false,
+            "description": "Include findings hidden by operator-asserted VEX or policy suppression, or by a source retraction of the advisory (advisory_retracted; by_priority_bucket counts it under the bucket it computed, so use suppression_state=advisory_retracted to isolate it).",
+            "type": "boolean"
+          },
+          "min_priority_score": {
+            "default": 0,
+            "description": "Minimum reducer priority score from 0 through 100. Zero is the default no-op value.",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "osv_id": {
+            "description": "Optional OSV advisory identifier alias for advisory_id.",
+            "type": "string"
+          },
+          "package_id": {
+            "description": "Optional normalized package identity such as pkg:npm/example.",
+            "type": "string"
+          },
+          "priority_bucket": {
+            "description": "Optional reducer triage priority filter. Priority explains urgency and does not change impact truth.",
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low",
+              "informational"
+            ],
+            "type": "string"
+          },
+          "profile": {
+            "default": "precise",
+            "description": "Detection profile selector. precise (default) counts only exact installed-version anchors resolved by supported matchers; comprehensive also counts range-only, SBOM/CPE-derived, malformed, and missing-version rows. Unsupported ecosystems remain readiness gaps.",
+            "enum": [
+              "precise",
+              "comprehensive"
+            ],
+            "type": "string"
+          },
+          "repository_id": {
+            "description": "Optional canonical repository id or human repository selector: name, repo slug, indexed path, local path, or remote URL.",
+            "type": "string"
+          },
+          "service_id": {
+            "description": "Optional reducer-admitted service anchor.",
+            "type": "string"
+          },
+          "severity": {
+            "description": "Optional CVSS-derived severity bucket.",
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low",
+              "none"
+            ],
+            "type": "string"
+          },
+          "subject_digest": {
+            "description": "Optional image or artifact digest from SBOM or runtime evidence.",
+            "type": "string"
+          },
+          "suppression_state": {
+            "description": "Optional reducer suppression-state filter. Hidden states (operator suppressions and advisory_retracted) require include_suppressed=true to be counted.",
+            "enum": [
+              "active",
+              "not_affected",
+              "accepted_risk",
+              "false_positive",
+              "ignored",
+              "expired",
+              "provider_dismissed",
+              "scope_mismatch",
+              "advisory_retracted"
+            ],
+            "type": "string"
+          },
+          "workload_id": {
+            "description": "Optional reducer-admitted workload anchor.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "count_supply_chain_impact_findings"
+    },
+    "get_supply_chain_impact_inventory": {
+      "description": "Return a paginated grouped count of reducer-owned vulnerability impact findings along one dimension (impact_status, priority_bucket, severity, repository_id, ecosystem, service_id, workload_id, environment). Replaces the page-and-iterate caller pattern for ecosystem-level inventory questions. The service_id, workload_id, and environment dimensions resolve at read time, count a multi-service finding in every group, and add per-bucket completeness plus distinct_findings, the distinct finding count over the whole filtered set (equal to the count tool total_findings; an unscoped call can lag it while the winners read model is stale, an unscoped call with image_ref reads the per-support read model, and an unscoped call with the default precise profile reads the winners read model plus a supplement of the best precise copy of each finding whose canonical copy is not precise; a scoped-token call is served from the per-support read model, which serves both filters and agrees under a scope-id grant), ordered by max_priority_score, count, then value; compose them with a filter such as group_by=environment with service_id.",
+      "inputSchema": {
+        "properties": {
+          "advisory_id": {
+            "description": "Optional exact source advisory identifier such as GHSA or OSV.",
+            "type": "string"
+          },
+          "cve_id": {
+            "description": "Optional CVE or advisory identifier to scope the inventory.",
+            "type": "string"
+          },
+          "ecosystem": {
+            "description": "Optional package ecosystem filter.",
+            "type": "string"
+          },
+          "environment": {
+            "description": "Optional reducer-admitted environment anchor.",
+            "type": "string"
+          },
+          "ghsa_id": {
+            "description": "Optional GHSA advisory identifier alias for advisory_id.",
+            "type": "string"
+          },
+          "group_by": {
+            "default": "impact_status",
+            "description": "Grouping dimension. impact_status (default) groups by reducer status; priority_bucket groups by triage bucket; severity groups by CVSS severity bucket; repository_id groups by repository; ecosystem groups by package ecosystem; service_id, workload_id, and environment group by the runtime service, workload, or deployment environment each finding resolves to. A finding with two services counts in both service buckets, so bucket counts can sum above distinct_findings. Those three dimensions return per-bucket completeness (complete, partial, unattributed, read_model_unavailable) and an unattributed bucket (value empty, unattributed true) for findings with no resolved group; the unattributed bucket is never complete. They answer 503 when the grouped read model is not available (for example, when ESHU_SUPPLY_CHAIN_IMPACT_WINNERS_READ is explicitly disabled or before the winners read model is populated), for an unscoped call with image_ref or profile=precise (the default profile), and for a scoped-token call while the per-support read model is not ready.",
+            "enum": [
+              "impact_status",
+              "priority_bucket",
+              "severity",
+              "repository_id",
+              "ecosystem",
+              "service_id",
+              "workload_id",
+              "environment"
+            ],
+            "type": "string"
+          },
+          "image_ref": {
+            "description": "Optional exact image reference stored on reducer-owned impact findings.",
+            "type": "string"
+          },
+          "impact_status": {
+            "description": "Optional reducer impact status filter applied before grouping.",
+            "enum": [
+              "affected_exact",
+              "affected_derived",
+              "possibly_affected",
+              "not_affected_known_fixed",
+              "unknown_impact"
+            ],
+            "type": "string"
+          },
+          "include_suppressed": {
+            "default": false,
+            "description": "Include findings hidden by operator-asserted VEX or policy suppression, or by a source retraction of the advisory (advisory_retracted; a retracted finding keeps its computed priority_bucket), before grouping.",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Maximum buckets to return per page.",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "min_priority_score": {
+            "default": 0,
+            "description": "Minimum reducer priority score from 0 through 100. Zero is the default no-op value.",
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result offset for paging.",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "osv_id": {
+            "description": "Optional OSV advisory identifier alias for advisory_id.",
+            "type": "string"
+          },
+          "package_id": {
+            "description": "Optional normalized package identity.",
+            "type": "string"
+          },
+          "priority_bucket": {
+            "description": "Optional reducer triage priority filter applied before grouping.",
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low",
+              "informational"
+            ],
+            "type": "string"
+          },
+          "profile": {
+            "default": "precise",
+            "description": "Detection profile selector. precise (default) includes only exact installed-version anchors; comprehensive includes range-only, SBOM/CPE-derived, malformed, and missing-version rows.",
+            "enum": [
+              "precise",
+              "comprehensive"
+            ],
+            "type": "string"
+          },
+          "repository_id": {
+            "description": "Optional canonical repository id or human repository selector: name, repo slug, indexed path, local path, or remote URL.",
+            "type": "string"
+          },
+          "service_id": {
+            "description": "Optional reducer-admitted service anchor.",
+            "type": "string"
+          },
+          "severity": {
+            "description": "Optional CVSS-derived severity bucket.",
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low",
+              "none"
+            ],
+            "type": "string"
+          },
+          "subject_digest": {
+            "description": "Optional image or artifact digest.",
+            "type": "string"
+          },
+          "suppression_state": {
+            "description": "Optional reducer suppression-state filter applied before grouping. Hidden states (operator suppressions and advisory_retracted) require include_suppressed=true to be included.",
+            "enum": [
+              "active",
+              "not_affected",
+              "accepted_risk",
+              "false_positive",
+              "ignored",
+              "expired",
+              "provider_dismissed",
+              "scope_mismatch",
+              "advisory_retracted"
+            ],
+            "type": "string"
+          },
+          "workload_id": {
+            "description": "Optional reducer-admitted workload anchor.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_supply_chain_impact_inventory"
+    },
+    "trace_repo_to_infrastructure": {
+      "description": "Trace live deployed CloudResource, TerraformStateResource, and DNSRecord infrastructure owned by, provisioned by, built from, or consumed by a repository via GET /api/v0/repositories/{repo_id}/deployed-infrastructure. Covers IaC ownership (MATCHES_STATE, TRACKS_STATE, APPLIED_AS, owning_repo_id), runtime container image provenance (BUILT_FROM, RUNS_IMAGE, AWS_lambda_function_uses_image, USES), workload instance usage (DEFINES, INSTANCE_OF, USES), and DNS hops (ROUTES_TO, IN_ZONE, owning_repo_id). Supports provider, account_id, region, resource_type, environment, include_dns (default true), limit (1..200, default 50), and keyset cursor pagination.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "description": "Optional cloud account identifier filter.",
+            "type": "string"
+          },
+          "cursor": {
+            "description": "Opaque keyset pagination cursor returned by next_cursor.",
+            "type": "string"
+          },
+          "environment": {
+            "description": "Optional deployment environment filter.",
+            "type": "string"
+          },
+          "include_dns": {
+            "default": true,
+            "description": "Whether to include linked DNSRecord nodes via ROUTES_TO, IN_ZONE, or owning_repo_id. Defaults to true.",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum number of deployed-infrastructure items returned per page.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "provider": {
+            "description": "Optional cloud provider filter (for example aws, gcp, azure).",
+            "type": "string"
+          },
+          "region": {
+            "description": "Optional cloud region filter.",
+            "type": "string"
+          },
+          "repo_id": {
+            "description": "Repository selector: canonical ID, name, repo slug, or indexed path.",
+            "type": "string"
+          },
+          "resource_type": {
+            "description": "Optional resource or DNS record type filter (for example aws_lb, A).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo_id"
+        ],
+        "type": "object"
+      },
+      "name": "trace_repo_to_infrastructure"
+    },
+    "count_cloud_resources": {
+      "description": "Return grouped counts of cloud provider resources via GET /api/v0/cloud/resources/summary without paging individual rows. Supports group_by in {resource_type (default), account_id, region, management_origin} and optional filters provider, resource_type, region, account_id, service_kind, state, management_origin, owning_repo_id, and q.",
+      "inputSchema": {
+        "properties": {
+          "account_id": {
+            "description": "Cloud account, project, or subscription identifier filter.",
+            "type": "string"
+          },
+          "group_by": {
+            "default": "resource_type",
+            "description": "Grouping dimension: resource_type (default), account_id, region, or management_origin.",
+            "enum": [
+              "resource_type",
+              "account_id",
+              "region",
+              "management_origin"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Maximum grouped buckets to return.",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "management_origin": {
+            "description": "IaC management origin filter: declared, applied, or observed.",
+            "enum": [
+              "declared",
+              "applied",
+              "observed"
+            ],
+            "type": "string"
+          },
+          "owning_repo_id": {
+            "description": "Canonical owning repository id filter.",
+            "type": "string"
+          },
+          "provider": {
+            "description": "Cloud collector provider filter (for example aws, gcp, azure).",
+            "type": "string"
+          },
+          "q": {
+            "description": "Case-insensitive substring search across name, id, arn, resource_type, service_name, service_kind, region, account_id, and state.",
+            "type": "string"
+          },
+          "region": {
+            "description": "Cloud region filter.",
+            "type": "string"
+          },
+          "resource_type": {
+            "description": "Exact resource type filter.",
+            "type": "string"
+          },
+          "service_kind": {
+            "description": "Collector service kind filter.",
+            "type": "string"
+          },
+          "state": {
+            "description": "Provider resource state filter.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "count_cloud_resources"
+    }
+  },
+  "untouched_187_definitions_sha256": "b729bf27eaefd91abd1d0e2a1b0fb6877740d19e6bc3d4679ede47223958cf69",
+  "untouched_187_sweep_sha256": "81caf04e1e01e7380a2834fa6dafbea55b0d89067e47b91793e7d8300c7a81e4"
+}

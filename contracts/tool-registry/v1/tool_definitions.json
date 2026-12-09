@@ -43,6 +43,9 @@
       "account_id": "<account_id>",
       "scope_kind": "account"
     },
+    "correlate_cve_end_to_end": {
+      "cve_id": "CVE-2024-3094"
+    },
     "count_ci_cd_run_correlations": {},
     "count_cloud_resources": {},
     "count_container_image_identities": {},
@@ -58,6 +61,9 @@
       "scope_id": "<scope_id>"
     },
     "count_security_alert_reconciliations": {},
+    "count_security_findings": {
+      "group_by": "severity"
+    },
     "count_supply_chain_impact_findings": {},
     "derive_visualization_packet": {
       "source_response": {},
@@ -133,6 +139,7 @@
       "component_id": "<component_id>"
     },
     "get_container_image_identity_inventory": {},
+    "get_devsecops_posture": {},
     "get_documentation_evidence_packet": {
       "finding_id": "<finding_id>"
     },
@@ -337,6 +344,9 @@
     "list_work_item_evidence": {},
     "plan_developer_change": {},
     "propose_terraform_import_plan": {},
+    "rank_remediation_actions": {
+      "limit": 10
+    },
     "report_code_divergence": {
       "repo_id": "<repo_id>"
     },
@@ -4500,6 +4510,16 @@
             "description": "CVE or advisory identifier to inspect.",
             "type": "string"
           },
+          "detail": {
+            "default": "full",
+            "description": "Response detail projection mode: handles (~1 KiB/row core identifiers, repository name, package, CVE, severity, status), summary (omits bulky evidence/trace arrays), or full (default, unmodified finding rows). Non-full modes disclose omitted sections in truth.omissions.",
+            "enum": [
+              "handles",
+              "summary",
+              "full"
+            ],
+            "type": "string"
+          },
           "ecosystem": {
             "description": "Package ecosystem from reducer-owned impact facts, such as npm, maven, cargo, nuget, pypi, rubygems, swift, or rpm.",
             "type": "string"
@@ -4530,6 +4550,10 @@
           "include_suppressed": {
             "default": false,
             "description": "Include findings hidden by operator-asserted VEX or policy suppression (not_affected, accepted_risk, false_positive, ignored) or by a source retraction of the advisory (advisory_retracted; a retracted finding keeps its computed priority_bucket, so read suppression.state). Expired, provider-dismissed, and scope-mismatched findings are visible regardless because they keep audit signal.",
+            "type": "boolean"
+          },
+          "kev": {
+            "description": "Known-exploited rank filter on the picked finding row. true narrows the page to known-exploited findings, false excludes them; omitted disables the filter. Never satisfies the scope anchor on its own.",
             "type": "boolean"
           },
           "limit": {
@@ -4571,6 +4595,15 @@
             "enum": [
               "precise",
               "comprehensive"
+            ],
+            "type": "string"
+          },
+          "reachability": {
+            "description": "Coarse reachability rank filter on the picked finding row: reachable admits only proven-reachable findings, unreachable only proven-uncalled findings, unknown everything else. Omitted disables the filter.",
+            "enum": [
+              "reachable",
+              "unreachable",
+              "unknown"
             ],
             "type": "string"
           },
@@ -4911,6 +4944,10 @@
             "description": "Include findings hidden by operator-asserted VEX or policy suppression, or by a source retraction of the advisory (advisory_retracted; by_priority_bucket counts it under the bucket it computed, so use suppression_state=advisory_retracted to isolate it).",
             "type": "boolean"
           },
+          "kev": {
+            "description": "Known-exploited rank filter on the picked finding row. true narrows the totals to known-exploited findings, false excludes them; omitted disables the filter.",
+            "type": "boolean"
+          },
           "min_priority_score": {
             "default": 0,
             "description": "Minimum reducer priority score from 0 through 100. Zero is the default no-op value.",
@@ -4943,6 +4980,15 @@
             "enum": [
               "precise",
               "comprehensive"
+            ],
+            "type": "string"
+          },
+          "reachability": {
+            "description": "Coarse reachability rank filter on the picked finding row: reachable admits only proven-reachable findings, unreachable only proven-uncalled findings, unknown everything else. Omitted disables the filter.",
+            "enum": [
+              "reachable",
+              "unreachable",
+              "unknown"
             ],
             "type": "string"
           },
@@ -4994,7 +5040,7 @@
       "name": "count_supply_chain_impact_findings"
     },
     {
-      "description": "Return a paginated grouped count of reducer-owned vulnerability impact findings along one dimension (impact_status, priority_bucket, severity, repository_id, ecosystem, service_id, workload_id, environment). Replaces the page-and-iterate caller pattern for ecosystem-level inventory questions. The service_id, workload_id, and environment dimensions resolve at read time, count a multi-service finding in every group, and add per-bucket completeness plus distinct_findings, the distinct finding count over the whole filtered set (equal to the count tool total_findings; an unscoped call can lag it while the winners read model is stale, an unscoped call with image_ref reads the per-support read model, and an unscoped call with the default precise profile reads the winners read model plus a supplement of the best precise copy of each finding whose canonical copy is not precise; a scoped-token call is served from the per-support read model, which serves both filters and agrees under a scope-id grant), ordered by max_priority_score, count, then value; compose them with a filter such as group_by=environment with service_id.",
+      "description": "Return a paginated grouped count of reducer-owned vulnerability impact findings along one dimension (impact_status, priority_bucket, severity, repository_id, ecosystem, cve_id, package_id, service_id, workload_id, environment). Replaces the page-and-iterate caller pattern for ecosystem-level inventory questions. The service_id, workload_id, and environment dimensions resolve at read time, count a multi-service finding in every group, and add per-bucket completeness plus distinct_findings, the distinct finding count over the whole filtered set (equal to the count tool total_findings; an unscoped call can lag it while the winners read model is stale, an unscoped call with image_ref reads the per-support read model, and an unscoped call with the default precise profile reads the winners read model plus a supplement of the best precise copy of each finding whose canonical copy is not precise; a scoped-token call is served from the per-support read model, which serves both filters and agrees under a scope-id grant), ordered by max_priority_score, count, then value; compose them with a filter such as group_by=environment with service_id.",
       "inputSchema": {
         "properties": {
           "advisory_id": {
@@ -5019,13 +5065,15 @@
           },
           "group_by": {
             "default": "impact_status",
-            "description": "Grouping dimension. impact_status (default) groups by reducer status; priority_bucket groups by triage bucket; severity groups by CVSS severity bucket; repository_id groups by repository; ecosystem groups by package ecosystem; service_id, workload_id, and environment group by the runtime service, workload, or deployment environment each finding resolves to. A finding with two services counts in both service buckets, so bucket counts can sum above distinct_findings. Those three dimensions return per-bucket completeness (complete, partial, unattributed, read_model_unavailable) and an unattributed bucket (value empty, unattributed true) for findings with no resolved group; the unattributed bucket is never complete. They answer 503 when the grouped read model is not available (for example, when ESHU_SUPPLY_CHAIN_IMPACT_WINNERS_READ is explicitly disabled or before the winners read model is populated), for an unscoped call with image_ref or profile=precise (the default profile), and for a scoped-token call while the per-support read model is not ready.",
+            "description": "Grouping dimension. impact_status (default) groups by reducer status; priority_bucket groups by triage bucket; severity groups by CVSS severity bucket; repository_id groups by repository; ecosystem groups by package ecosystem; cve_id groups by CVE identifier; package_id groups by affected package identity; service_id, workload_id, and environment group by the runtime service, workload, or deployment environment each finding resolves to. A finding with two services counts in both service buckets, so bucket counts can sum above distinct_findings. Those three dimensions return per-bucket completeness (complete, partial, unattributed, read_model_unavailable) and an unattributed bucket (value empty, unattributed true) for findings with no resolved group; the unattributed bucket is never complete. They answer 503 when the grouped read model is not available (for example, when ESHU_SUPPLY_CHAIN_IMPACT_WINNERS_READ is explicitly disabled or before the winners read model is populated), for an unscoped call with image_ref or profile=precise (the default profile), and for a scoped-token call while the per-support read model is not ready.",
             "enum": [
               "impact_status",
               "priority_bucket",
               "severity",
               "repository_id",
               "ecosystem",
+              "cve_id",
+              "package_id",
               "service_id",
               "workload_id",
               "environment"
@@ -5050,6 +5098,10 @@
           "include_suppressed": {
             "default": false,
             "description": "Include findings hidden by operator-asserted VEX or policy suppression, or by a source retraction of the advisory (advisory_retracted; a retracted finding keeps its computed priority_bucket), before grouping.",
+            "type": "boolean"
+          },
+          "kev": {
+            "description": "Known-exploited rank filter on the picked finding row, applied before grouping. true narrows the buckets to known-exploited findings, false excludes them; omitted disables the filter. Not supported with the service_id, workload_id, or environment groupings.",
             "type": "boolean"
           },
           "limit": {
@@ -5098,6 +5150,15 @@
             "enum": [
               "precise",
               "comprehensive"
+            ],
+            "type": "string"
+          },
+          "reachability": {
+            "description": "Coarse reachability rank filter on the picked finding row, applied before grouping: reachable admits only proven-reachable findings, unreachable only proven-uncalled findings, unknown everything else. Omitted disables the filter. Not supported with the service_id, workload_id, or environment groupings.",
+            "enum": [
+              "reachable",
+              "unreachable",
+              "unknown"
             ],
             "type": "string"
           },
@@ -7919,7 +7980,7 @@
       "name": "list_cloud_resources"
     },
     {
-      "description": "Return grouped counts of cloud provider resources via GET /api/v0/cloud/resources/summary without paging individual rows. Supports group_by in {resource_type (default), account_id, region, management_origin} and optional filters provider, resource_type, region, account_id, service_kind, state, management_origin, owning_repo_id, and q.",
+      "description": "Return grouped counts of cloud provider resources via GET /api/v0/cloud/resources/summary without paging individual rows. Supports group_by in {resource_type (default), provider, account_id, region, management_origin} and optional filters provider, resource_type, region, account_id, service_kind, state, management_origin, owning_repo_id, and q.",
       "inputSchema": {
         "properties": {
           "account_id": {
@@ -7928,9 +7989,10 @@
           },
           "group_by": {
             "default": "resource_type",
-            "description": "Grouping dimension: resource_type (default), account_id, region, or management_origin.",
+            "description": "Grouping dimension: resource_type (default), provider, account_id, region, or management_origin.",
             "enum": [
               "resource_type",
+              "provider",
               "account_id",
               "region",
               "management_origin"
@@ -8217,7 +8279,7 @@
       "name": "list_terraform_modules"
     },
     {
-      "description": "Trace live deployed CloudResource, TerraformStateResource, and DNSRecord infrastructure owned by, provisioned by, built from, or consumed by a repository via GET /api/v0/repositories/{repo_id}/deployed-infrastructure. Covers IaC ownership (MATCHES_STATE, TRACKS_STATE, APPLIED_AS, owning_repo_id), runtime container image provenance (BUILT_FROM, RUNS_IMAGE, AWS_lambda_function_uses_image, USES), workload instance usage (DEFINES, INSTANCE_OF, USES), and DNS hops (ROUTES_TO, IN_ZONE, owning_repo_id). Supports provider, account_id, region, resource_type, environment, include_dns (default true), limit (1..200, default 50), and keyset cursor pagination.",
+      "description": "Trace live deployed CloudResource, TerraformStateResource, and DNSRecord infrastructure owned by, provisioned by, built from, or consumed by a repository via GET /api/v0/repositories/{repo_id}/deployed-infrastructure. Covers IaC ownership (MATCHES_STATE, TRACKS_STATE, APPLIED_AS, owning_repo_id), runtime container image provenance (BUILT_FROM, RUNS_IMAGE, AWS_lambda_function_uses_image, USES), workload instance usage (DEFINES, INSTANCE_OF, USES), and DNS hops (ROUTES_TO, IN_ZONE, owning_repo_id). Supports provider, account_id, region, resource_type, environment, include_dns (default true), include_security_findings (default false), limit (1..200, default 50), and keyset cursor pagination.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -8236,6 +8298,11 @@
           "include_dns": {
             "default": true,
             "description": "Whether to include linked DNSRecord nodes via ROUTES_TO, IN_ZONE, or owning_repo_id. Defaults to true.",
+            "type": "boolean"
+          },
+          "include_security_findings": {
+            "default": false,
+            "description": "When true, attaches active CloudSecurityFinding and ToxicCombinationFinding summaries to each CloudResource on the returned page. Defaults to false (zero extra queries).",
             "type": "boolean"
           },
           "limit": {
@@ -8407,7 +8474,7 @@
       "name": "investigate_host_blast_radius"
     },
     {
-      "description": "List materialized cloud security findings coalesced across GuardDuty, Security Hub, Inspector2, and AWS Config via GET /api/v0/security/findings. Supports optional filters account_id, region, source_service, category (threat|posture|vulnerability|health), severity (CRITICAL|HIGH|MEDIUM|LOW|INFORMATIONAL), status (ACTIVE|ARCHIVED|ALL, default ACTIVE), resource (linked CloudResource ARN, resource ID, or UID), limit (1..200, default 50), and offset pagination. Returns deterministic findings sorted by severity rank, recency, and UID with linked affected_resources and truth.omissions for absent or truncated results.",
+      "description": "List materialized cloud security findings coalesced across GuardDuty, Security Hub, Inspector2, and AWS Config via GET /api/v0/security/findings. Supports optional filters account_id, region, source_service, category (threat|posture|vulnerability|health), severity (CRITICAL|HIGH|MEDIUM|LOW|INFORMATIONAL), status (ACTIVE|ARCHIVED|ALL, default ACTIVE), exploit_available, fix_available, deduped_only, resource (linked CloudResource ARN, resource ID, or UID), limit (1..200, default 50), and offset pagination. Returns deterministic findings sorted by severity rank, recency, and UID with linked affected_resources and truth.omissions for absent or truncated results.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -8418,6 +8485,18 @@
           "category": {
             "description": "Optional finding category filter (threat, posture, vulnerability, health).",
             "type": "string"
+          },
+          "deduped_only": {
+            "description": "Optional filter restricting to findings coalesced across multiple security tools (true keeps only cross-tool deduped findings).",
+            "type": "boolean"
+          },
+          "exploit_available": {
+            "description": "Optional filter matching explicit exploit_available boolean equality (unpopulated findings are excluded).",
+            "type": "boolean"
+          },
+          "fix_available": {
+            "description": "Optional filter matching explicit fix_available boolean equality (unpopulated findings are excluded).",
+            "type": "boolean"
           },
           "limit": {
             "default": 50,
@@ -8628,6 +8707,142 @@
         "type": "object"
       },
       "name": "get_kubernetes_topology"
+    },
+    {
+      "description": "Summarize materialized cloud security findings grouped by account_id (default), source_service, severity, finding_type, resource_type, or category via GET /api/v0/security/findings/summary without paging individual rows. Supports full filter parity with list_security_findings (account_id, region, source_service, category, severity, status, exploit_available, fix_available, deduped_only) and returns per-group severity breakdowns plus exploit_available, fix_available, and cross_tool_deduped totals with honest truth.omissions.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "description": "Optional cloud account ID filter.",
+            "type": "string"
+          },
+          "category": {
+            "description": "Optional finding category filter (threat, posture, vulnerability, health).",
+            "type": "string"
+          },
+          "deduped_only": {
+            "description": "Optional filter restricting to findings coalesced across multiple security tools (true keeps only cross-tool deduped findings).",
+            "type": "boolean"
+          },
+          "exploit_available": {
+            "description": "Optional filter matching explicit exploit_available boolean equality (unpopulated findings are excluded).",
+            "type": "boolean"
+          },
+          "fix_available": {
+            "description": "Optional filter matching explicit fix_available boolean equality (unpopulated findings are excluded).",
+            "type": "boolean"
+          },
+          "group_by": {
+            "default": "account_id",
+            "description": "Grouping dimension for aggregated cloud security finding counts.",
+            "enum": [
+              "account_id",
+              "source_service",
+              "severity",
+              "finding_type",
+              "resource_type",
+              "category"
+            ],
+            "type": "string"
+          },
+          "region": {
+            "description": "Optional cloud region filter (e.g. us-east-1).",
+            "type": "string"
+          },
+          "severity": {
+            "description": "Optional uppercase severity filter.",
+            "enum": [
+              "CRITICAL",
+              "HIGH",
+              "MEDIUM",
+              "LOW",
+              "INFORMATIONAL"
+            ],
+            "type": "string"
+          },
+          "source_service": {
+            "description": "Optional source service filter (e.g. guardduty, securityhub, inspector2, config), matched against primary and coalesced sources.",
+            "type": "string"
+          },
+          "status": {
+            "default": "ACTIVE",
+            "description": "Optional finding record state filter (defaults to ACTIVE).",
+            "enum": [
+              "ACTIVE",
+              "ARCHIVED",
+              "ALL"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "count_security_findings"
+    },
+    {
+      "description": "Correlate a single CVE end-to-end across NVD/OSV/GHSA/KEV/EPSS advisory metadata, supply-chain code impact with hydrated repository names, provider security alerts, container images and SBOM/attestation attachments, active cloud security findings (including Inspector2 findings), and overlapping toxic combination hosts via GET /api/v0/security/cve/{cve_id}/correlation. Surfaces absent cross-domain links explicitly in missing_bridges and truth.omissions without fabricating bridges.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cve_id": {
+            "description": "CVE identifier to correlate (for example CVE-2024-3094; case-insensitive, normalized uppercase).",
+            "pattern": "^[Cc][Vv][Ee]-[0-9]{4}-[0-9]{4,}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cve_id"
+        ],
+        "type": "object"
+      },
+      "name": "correlate_cve_end_to_end"
+    },
+    {
+      "description": "Summarize composite executive DevSecOps security posture across code supply-chain impact, cloud security findings, toxic combination hosts, hardcoded secret candidates, aggregate collector fleet readiness, and honest cross-domain correlation coverage percentages via GET /api/v0/security/posture. Optionally filter by account_id or environment.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "description": "Optional cloud account ID filter narrowing cloud_findings and toxic_hosts.",
+            "type": "string"
+          },
+          "environment": {
+            "description": "Optional deployment environment filter.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "get_devsecops_posture"
+    },
+    {
+      "description": "Deterministically rank top concrete DevSecOps remediation actions across code and cloud via GET /api/v0/security/remediation/top-actions by combined risk and blast-radius reduction across supply-chain dependency upgrades, toxic host posture controls, cloud posture findings, and hardcoded secret remediation. Returns transparent additive score_breakdown and bounded evidence_handles.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "description": "Optional cloud account ID filter.",
+            "type": "string"
+          },
+          "environment": {
+            "description": "Optional deployment environment filter.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 10,
+            "description": "Maximum ranked remediation actions to return (1..50, default 10).",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "rank_remediation_actions"
     }
   ],
   "router_catalog": {
@@ -8735,6 +8950,16 @@
         "ordered migration waves",
         "plan to bring service under iac",
         "import ready and blocked items"
+      ]
+    },
+    "correlate_cve_end_to_end": {
+      "canonical": true,
+      "cost": "moderate",
+      "intents": [
+        "correlate cve end to end across code and cloud",
+        "trace cve from advisory to containers and cloud findings",
+        "full cve blast radius across repos alerts sboms and hosts",
+        "end to end cve correlation bundle"
       ]
     },
     "count_ci_cd_run_correlations": {
@@ -8845,6 +9070,16 @@
         "alert reconciliation totals",
         "count of open provider alerts",
         "alerts by provider state"
+      ]
+    },
+    "count_security_findings": {
+      "canonical": true,
+      "cost": "low",
+      "intents": [
+        "count cloud security findings by severity or account",
+        "summarize guardduty securityhub inspector2 findings",
+        "cloud security findings summary breakdown",
+        "how many active cloud security findings exist"
       ]
     },
     "count_supply_chain_impact_findings": {
@@ -9220,6 +9455,16 @@
         "image identity strength breakdown",
         "image inventory by repository",
         "grouped image identity counts"
+      ]
+    },
+    "get_devsecops_posture": {
+      "canonical": true,
+      "cost": "moderate",
+      "intents": [
+        "devsecops security posture overview",
+        "executive security posture scorecard across code and cloud",
+        "overall security posture secrets toxic hosts and collectors",
+        "correlation coverage scorecard and security summary"
       ]
     },
     "get_documentation_evidence_packet": {
@@ -10400,6 +10645,16 @@
         "terraform import commands"
       ]
     },
+    "rank_remediation_actions": {
+      "canonical": true,
+      "cost": "moderate",
+      "intents": [
+        "rank top security remediation actions",
+        "what should we fix first across code and cloud",
+        "prioritized remediation plan by blast radius reduction",
+        "highest impact dependency upgrade and cloud posture fixes"
+      ]
+    },
     "report_code_divergence": {
       "canonical": true,
       "cost": "moderate",
@@ -10674,7 +10929,7 @@
     },
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
     "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
-    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426 overlays; tools/list serves registry_tools in order.",
+    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106 overlays; tools/list serves registry_tools in order.",
     "repo": "github.com/eshu-hq/eshu",
     "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go"
   }
