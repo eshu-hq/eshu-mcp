@@ -10388,8 +10388,32 @@
           "anchors": {
             "description": "Optional identifiers you already know. They narrow the candidates to tools that accept them.",
             "properties": {
+              "account_id": {
+                "description": "Cloud account id (for example an AWS account id).",
+                "type": "string"
+              },
+              "arn": {
+                "description": "Cloud resource ARN.",
+                "type": "string"
+              },
+              "cve_id": {
+                "description": "Vulnerability CVE identifier (for example CVE-2024-1234).",
+                "type": "string"
+              },
               "environment": {
                 "description": "Environment name.",
+                "type": "string"
+              },
+              "image_digest": {
+                "description": "Container image or artifact digest (for example sha256:...).",
+                "type": "string"
+              },
+              "instance_id": {
+                "description": "Compute instance id (for example an EC2 instance id).",
+                "type": "string"
+              },
+              "package_id": {
+                "description": "Package identifier.",
                 "type": "string"
               },
               "repo_id": {

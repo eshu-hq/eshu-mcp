@@ -33,6 +33,7 @@ Usage:
 """
 
 import argparse
+import copy
 import json
 import sys
 
@@ -327,6 +328,34 @@ def apply_selector_contract(definitions):
     return applied
 
 
+ROUTER_SECURITY_CLOUD_ANCHORS = {
+    "account_id": {
+        "description": "Cloud account id (for example an AWS account id).",
+        "type": "string",
+    },
+    "arn": {
+        "description": "Cloud resource ARN.",
+        "type": "string",
+    },
+    "cve_id": {
+        "description": "Vulnerability CVE identifier (for example CVE-2024-1234).",
+        "type": "string",
+    },
+    "image_digest": {
+        "description": "Container image or artifact digest (for example sha256:...).",
+        "type": "string",
+    },
+    "instance_id": {
+        "description": "Compute instance id (for example an EC2 instance id).",
+        "type": "string",
+    },
+    "package_id": {
+        "description": "Package identifier.",
+        "type": "string",
+    },
+}
+
+
 def apply_router_closed_world(definitions):
     """Re-apply the eshu-hq/eshu-mcp#86 closed-world marker on router_tools.
 
@@ -340,6 +369,33 @@ def apply_router_closed_world(definitions):
         if "additionalProperties" not in schema:
             schema["additionalProperties"] = False
             applied.append((tool["name"], "additionalProperties", False))
+    return applied
+
+
+def apply_router_security_cloud_anchors(definitions):
+    """Re-apply the eshu-hq/eshu-mcp#107 security/cloud anchors on find_tool.
+
+    Adds cve_id, account_id, arn, instance_id, package_id, and image_digest to
+    find_tool.inputSchema.properties.anchors.properties when absent so
+    re-rendering from older source seed facts reproduces the served schema and
+    future upstream adoption stays idempotent.
+    """
+    applied = []
+    for tool in definitions.get("router_tools", []):
+        if tool.get("name") != "find_tool":
+            continue
+        anchors = (
+            tool.get("inputSchema", {})
+            .get("properties", {})
+            .get("anchors")
+        )
+        if not isinstance(anchors, dict):
+            continue
+        props = anchors.setdefault("properties", {})
+        for key, spec in ROUTER_SECURITY_CLOUD_ANCHORS.items():
+            if key not in props:
+                props[key] = copy.deepcopy(spec)
+                applied.append(("find_tool", "anchor", key))
     return applied
 
 
@@ -427,6 +483,7 @@ def main():
     applied = apply_edge_contract(definitions)
     selector_applied = apply_selector_contract(definitions)
     router_applied = apply_router_closed_world(definitions)
+    router_anchors_applied = apply_router_security_cloud_anchors(definitions)
 
     final_names = [tool["name"] for tool in definitions["registry_tools"]]
     if len(final_names) != len(set(final_names)):
@@ -487,6 +544,7 @@ def main():
     print(f"edge contract applications: {len(applied)}")
     print(f"selector contract applications: {len(selector_applied)}")
     print(f"router closed-world applications: {len(router_applied)}")
+    print(f"router security/cloud anchor applications: {len(router_anchors_applied)}")
 
 
 if __name__ == "__main__":

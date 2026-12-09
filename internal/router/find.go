@@ -32,7 +32,18 @@ const (
 )
 
 // anchorKeys are the only anchor names find_tool accepts.
-var anchorKeys = map[string]bool{"repo_id": true, "service_id": true, "workload_id": true, "environment": true}
+var anchorKeys = map[string]bool{
+	"repo_id":      true,
+	"service_id":   true,
+	"workload_id":  true,
+	"environment":  true,
+	"cve_id":       true,
+	"account_id":   true,
+	"arn":          true,
+	"instance_id":  true,
+	"package_id":   true,
+	"image_digest": true,
+}
 
 // Anchors narrows a find_tool request to the entities the caller already
 // knows. Rankers use a non-empty anchor to prefer tools whose input schema
@@ -46,6 +57,18 @@ type Anchors struct {
 	WorkloadID string
 	// Environment is a deployment environment name.
 	Environment string
+	// CVEID is a vulnerability CVE identifier.
+	CVEID string
+	// AccountID is a cloud account identifier.
+	AccountID string
+	// ARN is a cloud resource ARN.
+	ARN string
+	// InstanceID is a compute instance identifier.
+	InstanceID string
+	// PackageID is a package identifier.
+	PackageID string
+	// ImageDigest is a container image or artifact digest.
+	ImageDigest string
 }
 
 // Query is one parsed find_tool request.
@@ -204,7 +227,7 @@ func boundFindRequest(args map[string]any) ([]FieldError, bool) {
 			break
 		}
 		if !anchorKeys[key] {
-			errs.add(FieldError{Path: "anchors." + key, Keyword: "additionalProperties", Message: "is not an anchor; use repo_id, service_id, workload_id, or environment"})
+			errs.add(FieldError{Path: "anchors." + key, Keyword: "additionalProperties", Message: "is not an anchor; use repo_id, service_id, workload_id, environment, cve_id, account_id, arn, instance_id, package_id, or image_digest"})
 			continue
 		}
 		if value, ok := anchors[key].(string); ok && len(value) > MaxAnchorValueBytes {
@@ -239,6 +262,12 @@ func parseQuery(args map[string]any) Query {
 		q.Anchors.ServiceID = anchorString(anchors, "service_id")
 		q.Anchors.WorkloadID = anchorString(anchors, "workload_id")
 		q.Anchors.Environment = anchorString(anchors, "environment")
+		q.Anchors.CVEID = anchorString(anchors, "cve_id")
+		q.Anchors.AccountID = anchorString(anchors, "account_id")
+		q.Anchors.ARN = anchorString(anchors, "arn")
+		q.Anchors.InstanceID = anchorString(anchors, "instance_id")
+		q.Anchors.PackageID = anchorString(anchors, "package_id")
+		q.Anchors.ImageDigest = anchorString(anchors, "image_digest")
 	}
 	return q
 }

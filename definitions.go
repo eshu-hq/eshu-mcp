@@ -10,6 +10,38 @@ import (
 //go:embed contracts/tool-registry/v1/tool_definitions.json
 var definitionsJSON []byte
 
+// ToolAnnotations describes behavioral hints for an MCP tool per the MCP
+// specification. Every Eshu MCP tool is strictly read-only, non-destructive,
+// idempotent, and closed-world over the indexed context graph.
+//
+// Fields deliberately omit `omitempty` so `false` values for destructiveHint
+// and openWorldHint are emitted explicitly on the wire.
+type ToolAnnotations struct {
+	ReadOnlyHint    bool `json:"readOnlyHint"`
+	DestructiveHint bool `json:"destructiveHint"`
+	IdempotentHint  bool `json:"idempotentHint"`
+	OpenWorldHint   bool `json:"openWorldHint"`
+}
+
+// ReadOnlyAnnotations returns a fresh copy of the canonical read-only tool
+// annotations attached to every served Eshu MCP tool.
+func ReadOnlyAnnotations() *ToolAnnotations {
+	return &ToolAnnotations{
+		ReadOnlyHint:    true,
+		DestructiveHint: false,
+		IdempotentHint:  true,
+		OpenWorldHint:   false,
+	}
+}
+
+func cloneAnnotations(a *ToolAnnotations) *ToolAnnotations {
+	if a == nil {
+		return ReadOnlyAnnotations()
+	}
+	cp := *a
+	return &cp
+}
+
 // ToolDefinition is one served tool: the name, description, and input
 // schema tools/list advertises, seeded verbatim from the source census and
 // then deliberately diverged by eshu-hq/eshu-mcp#61 where a handler
@@ -18,9 +50,10 @@ var definitionsJSON []byte
 // or where the requirement is an anyOf selector group the schema cannot
 // express (the description states the selector instead).
 type ToolDefinition struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	InputSchema any    `json:"inputSchema"`
+	Name        string           `json:"name"`
+	Description string           `json:"description"`
+	InputSchema any              `json:"inputSchema"`
+	Annotations *ToolAnnotations `json:"annotations,omitempty"`
 }
 
 type definitionsSourceBounds struct {
@@ -84,7 +117,10 @@ func Definitions() []ToolDefinition {
 		return nil
 	}
 	out := make([]ToolDefinition, len(doc.RegistryTools))
-	copy(out, doc.RegistryTools)
+	for i, tool := range doc.RegistryTools {
+		tool.Annotations = cloneAnnotations(tool.Annotations)
+		out[i] = tool
+	}
 	return out
 }
 
@@ -96,6 +132,7 @@ func Definition(name string) (ToolDefinition, bool) {
 	}
 	for _, tool := range doc.RegistryTools {
 		if tool.Name == name {
+			tool.Annotations = cloneAnnotations(tool.Annotations)
 			return tool, true
 		}
 	}
@@ -110,7 +147,10 @@ func RouterTools() []ToolDefinition {
 		return nil
 	}
 	out := make([]ToolDefinition, len(doc.RouterTools))
-	copy(out, doc.RouterTools)
+	for i, tool := range doc.RouterTools {
+		tool.Annotations = cloneAnnotations(tool.Annotations)
+		out[i] = tool
+	}
 	return out
 }
 

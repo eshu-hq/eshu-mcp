@@ -150,7 +150,7 @@ func (l *Lexical) Rank(ctx context.Context, q router.Query, tools []registry.Too
 	}
 	avgLen := totalLen / float64(len(live))
 	idf := inverseDocFrequency(live, terms)
-	anchors := anchorProps(q.Anchors)
+	anchors := anchorSpecs(q.Anchors)
 
 	hits := make([]scored, 0, len(live))
 	for pos, d := range live {
@@ -158,8 +158,8 @@ func (l *Lexical) Rank(ctx context.Context, q router.Query, tools []registry.Too
 		if s <= 0 {
 			continue
 		}
-		for _, prop := range anchors {
-			if _, ok := d.props[prop]; ok {
+		for _, a := range anchors {
+			if matchesAnchor(d.props, a.props) {
 				s *= 1 + anchorBoost
 			}
 		}
@@ -274,30 +274,43 @@ func bm25(d *doc, terms []string, idf []float64, avgLen float64) float64 {
 	return s
 }
 
-// anchorProps lists the input-schema property names for the anchors the caller
-// supplied, in a fixed order.
-func anchorProps(a router.Anchors) []string {
-	var out []string
-	for _, p := range anchorPairs(a) {
-		out = append(out, p.prop)
+type anchorSpec struct {
+	props []string
+	value string
+}
+
+// anchorSpecs maps each non-empty anchor to the candidate tool input-schema
+// property names that accept it, in priority order. Each anchor matches at
+// most one property per tool so a tool declaring both a primary name and an
+// alias is neither double-boosted nor duplicated in its example.
+func anchorSpecs(a router.Anchors) []anchorSpec {
+	var out []anchorSpec
+	for _, s := range []anchorSpec{
+		{props: []string{"repo_id"}, value: a.RepoID},
+		{props: []string{"service_id"}, value: a.ServiceID},
+		{props: []string{"workload_id"}, value: a.WorkloadID},
+		{props: []string{"environment"}, value: a.Environment},
+		{props: []string{"cve_id", "advisory_id"}, value: a.CVEID},
+		{props: []string{"account_id", "account"}, value: a.AccountID},
+		{props: []string{"arn", "resource"}, value: a.ARN},
+		{props: []string{"instance_id", "resource"}, value: a.InstanceID},
+		{props: []string{"package_id", "package"}, value: a.PackageID},
+		{props: []string{"image_digest", "subject_digest", "digest", "source_digest", "artifact_digest"}, value: a.ImageDigest},
+	} {
+		if s.value != "" {
+			out = append(out, s)
+		}
 	}
 	return out
 }
 
-type anchorPair struct{ prop, value string }
-
-// anchorPairs maps each non-empty anchor to the property name tools use for it.
-func anchorPairs(a router.Anchors) []anchorPair {
-	var out []anchorPair
-	for _, p := range []anchorPair{
-		{"repo_id", a.RepoID},
-		{"service_id", a.ServiceID},
-		{"workload_id", a.WorkloadID},
-		{"environment", a.Environment},
-	} {
-		if p.value != "" {
-			out = append(out, p)
+// matchesAnchor reports whether a tool's property set accepts any schema
+// property mapped to one supplied anchor.
+func matchesAnchor(toolProps map[string]struct{}, candidates []string) bool {
+	for _, prop := range candidates {
+		if _, ok := toolProps[prop]; ok {
+			return true
 		}
 	}
-	return out
+	return false
 }
