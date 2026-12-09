@@ -364,6 +364,10 @@ var knownMCPMethods = map[string]bool{
 	"notifications/initialized": true,
 	"tools/list":                true,
 	"tools/call":                true,
+	"resources/list":            true,
+	"resources/read":            true,
+	"prompts/list":              true,
+	"prompts/get":               true,
 	"ping":                      true,
 }
 

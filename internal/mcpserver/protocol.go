@@ -67,10 +67,21 @@ Domain entry tools:
 - Code, repos & services: ` + "`get_repo_summary`" + `, ` + "`get_repo_story`" + `, ` + "`get_service_story`" + `, ` + "`search_file_content`" + `, ` + "`find_symbol`" + ``
 
 type mcpCapabilities struct {
-	Tools *mcpToolsCap `json:"tools,omitempty"`
+	Tools     *mcpToolsCap     `json:"tools,omitempty"`
+	Resources *mcpResourcesCap `json:"resources,omitempty"`
+	Prompts   *mcpPromptsCap   `json:"prompts,omitempty"`
 }
 
 type mcpToolsCap struct {
+	ListChanged bool `json:"listChanged"`
+}
+
+type mcpResourcesCap struct {
+	Subscribe   bool `json:"subscribe"`
+	ListChanged bool `json:"listChanged"`
+}
+
+type mcpPromptsCap struct {
 	ListChanged bool `json:"listChanged"`
 }
 
