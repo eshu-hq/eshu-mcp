@@ -442,8 +442,8 @@ func TestInitializeLogsEffectiveNegotiatedShape(t *testing.T) {
 			}
 
 			entry := findLogEntry(t, logBuf.String(), "mcp initialize")
-			if got := entry["negotiated_shape"]; got != tc.wantShape {
-				t.Errorf("logged negotiated_shape = %v, want %q (entry=%v)", got, tc.wantShape, entry)
+			if got := entry["effective_shape"]; got != tc.wantShape {
+				t.Errorf("logged effective_shape = %v, want %q (entry=%v)", got, tc.wantShape, entry)
 			}
 		})
 	}

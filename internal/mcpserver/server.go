@@ -282,7 +282,7 @@ func (s *Server) handleMessage(ctx context.Context, req *jsonrpcRequest, authHea
 			"client_name", sanitizeClientInfoValue(initReq.ClientInfo.Name),
 			"client_version", sanitizeClientInfoValue(initReq.ClientInfo.Version),
 			"protocol_version", negotiated,
-			"negotiated_shape", string(effectiveShape))
+			"effective_shape", string(effectiveShape))
 		return &jsonrpcResponse{
 			JSONRPC: "2.0",
 			ID:      req.ID,
