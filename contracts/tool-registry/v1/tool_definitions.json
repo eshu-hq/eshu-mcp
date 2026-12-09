@@ -10441,11 +10441,13 @@
             "maximum": 10,
             "minimum": 1,
             "type": "integer"
+          },
+          "name": {
+            "description": "Exact registered tool name to inspect directly, returning its full inputSchema and example without intent ranking. Provide either name or intent.",
+            "type": "string"
           }
         },
-        "required": [
-          "intent"
-        ],
+        "required": [],
         "type": "object"
       },
       "name": "find_tool"

@@ -93,6 +93,21 @@ def _strip_107_router_anchors(defs_doc):
                 anchor_props.pop(key, None)
 
 
+def _strip_109_find_tool_name(defs_doc):
+    """Remove the eshu-mcp#109 exact-name overlay from find_tool in place."""
+    for tool in defs_doc.get("router_tools", []):
+        if tool.get("name") != "find_tool":
+            continue
+        schema = tool.get("inputSchema")
+        if not isinstance(schema, dict):
+            continue
+        props = schema.get("properties")
+        if isinstance(props, dict):
+            props.pop("name", None)
+        if schema.get("required") == []:
+            schema["required"] = ["intent"]
+
+
 def _untouched_definitions_sha256(defs_doc):
     """SHA-256 of every tool_definitions.json region outside the 3 #12319 tools and source.note."""
     untouched = copy.deepcopy(defs_doc)
@@ -148,6 +163,11 @@ def _build_pre_12319_seed_facts(defs_doc, sweep_doc, fixture, strip_advisory_edg
             if isinstance(anchor_props, dict):
                 for key in render.ROUTER_SECURITY_CLOUD_ANCHORS:
                     anchor_props.pop(key, None)
+            props = schema.get("properties")
+            if isinstance(props, dict):
+                props.pop("name", None)
+            if schema.get("required") == []:
+                schema["required"] = ["intent"]
         raw_router_pair.append(
             {
                 "name": tool["name"],
@@ -315,6 +335,34 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(render.apply_router_security_cloud_anchors(definitions), [])
         self.assertEqual(props["cve_id"]["description"], "Future upstream CVE wording.")
 
+    def test_apply_router_find_tool_exact_name_sets_and_stays_idempotent(self):
+        definitions = {
+            "router_tools": [
+                {
+                    "name": "find_tool",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {"intent": {"type": "string"}},
+                        "required": ["intent"],
+                    },
+                },
+                {"name": "call_tool", "inputSchema": {"type": "object", "properties": {}, "required": ["name", "arguments"]}},
+            ]
+        }
+        first = render.apply_router_find_tool_exact_name(definitions)
+        self.assertEqual(len(first), 2)
+        schema = definitions["router_tools"][0]["inputSchema"]
+        self.assertIn("name", schema["properties"])
+        self.assertEqual(schema["properties"]["name"]["type"], "string")
+        self.assertEqual(schema["required"], [])
+        self.assertNotIn("anyOf", schema)
+
+        # Idempotent on re-run and preserves future upstream description.
+        self.assertEqual(render.apply_router_find_tool_exact_name(definitions), [])
+        schema["properties"]["name"]["description"] = "Future upstream name wording."
+        self.assertEqual(render.apply_router_find_tool_exact_name(definitions), [])
+        self.assertEqual(schema["properties"]["name"]["description"], "Future upstream name wording.")
+
     def test_render_cli_idempotent_and_rejects_duplicate_tools(self):
         tools_src = REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tools.json"
         defs_src = REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tool_definitions.json"
@@ -423,6 +471,8 @@ class RenderTest(unittest.TestCase):
                     anchor_props = tool["inputSchema"]["properties"]["anchors"]["properties"]
                     for key in render.ROUTER_SECURITY_CLOUD_ANCHORS:
                         self.assertIn(key, anchor_props)
+                    self.assertIn("name", tool["inputSchema"]["properties"])
+                    self.assertEqual(tool["inputSchema"]["required"], [])
 
             bad_facts = dict(facts)
             bad_facts["registry"] = list(facts["registry"]) + [facts["registry"][0]]
@@ -846,6 +896,7 @@ class RenderTest(unittest.TestCase):
         pre_180_defs = copy.deepcopy(defs_doc)
         pre_180_defs["source"].pop("note", None)
         _strip_107_router_anchors(pre_180_defs)
+        _strip_109_find_tool_name(pre_180_defs)
         excluded_post_180 = {
             "list_deployment_config_inventory",
             *AFFECTED_12306_TOOLS,
@@ -1011,6 +1062,7 @@ class RenderTest(unittest.TestCase):
         pre_181_defs = copy.deepcopy(defs_doc)
         pre_181_defs["source"].pop("note", None)
         _strip_107_router_anchors(pre_181_defs)
+        _strip_109_find_tool_name(pre_181_defs)
         excluded_post_181 = {*AFFECTED_12306_TOOLS, *AFFECTED_12405_NEW_TOOLS}
         pre_181_defs["registry_tools"] = [
             t for t in pre_181_defs["registry_tools"] if t["name"] not in excluded_post_181
@@ -1166,6 +1218,7 @@ class RenderTest(unittest.TestCase):
         untouched_183_defs = copy.deepcopy(defs_doc)
         untouched_183_defs["source"].pop("note", None)
         _strip_107_router_anchors(untouched_183_defs)
+        _strip_109_find_tool_name(untouched_183_defs)
         untouched_183_defs["registry_tools"] = [
             {"name": t["name"]} if t["name"] == "investigate_host_blast_radius" else t
             for t in untouched_183_defs["registry_tools"]

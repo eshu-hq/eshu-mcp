@@ -66,16 +66,18 @@ func (e *Engine) Call(ctx context.Context, req Request, args map[string]any) Cal
 			map[string]any{"tool": name, "suggestions": e.closestNames(name)})
 		return out
 	}
+	// Preserve the caller's own map when it is already a map[string]any and
+	// no enum canonicalization is needed, so verbatim-argument dispatch stays
+	// byte-identical to direct tools/call.
+	if decoded, ok := args["arguments"].(map[string]any); ok {
+		arguments = decoded
+	}
+	arguments = CanonicalizeEnumArguments(tool.InputSchema, arguments)
 	if errs, truncated := ValidateArgumentsDetail(tool.InputSchema, arguments); len(errs) != 0 {
 		out.Result = targetInvalidArgumentsResult(name, errs, truncated, tool.InputSchema)
 		return out
 	}
 
-	// Pass the caller's own map: a direct tools/call hands dispatch the same
-	// decoded object, so the routed call is byte-identical.
-	if decoded, ok := args["arguments"].(map[string]any); ok {
-		arguments = decoded
-	}
 	out.Dispatched = true
 	out.Value, out.Err = req.Dispatch(ctx, name, arguments)
 	return out
@@ -93,26 +95,34 @@ func toolSchema(name string) any {
 }
 
 // targetInvalidArgumentsResult builds the mcp_router_invalid_arguments result
-// for a target whose arguments violate its input schema, with the capped
-// argument-name echo and the find_tool schema hint. call_tool and the direct
+// for a target whose arguments violate its input schema, with bounded inline
+// failing-field schema definitions, a bounded example, the capped
+// argument-name echo, and the find_tool schema hint. call_tool and the direct
 // tools/call path share it so both refusals are byte-identical.
 func targetInvalidArgumentsResult(name string, errs []FieldError, truncated bool, schema any) ToolResult {
-	return errorResult("mcp_router_invalid_arguments", "arguments for "+name+" do not match its input schema",
-		map[string]any{
-			"tool":                   name,
-			"field_errors":           errs,
-			"field_errors_truncated": truncated,
-			"argument_names":         schemaArgumentNames(schema),
-			"schema_hint":            "call find_tool to see the full input schema and example for " + name,
-		})
+	details := map[string]any{
+		"tool":                   name,
+		"field_errors":           errs,
+		"field_errors_truncated": truncated,
+		"argument_names":         schemaArgumentNames(schema),
+		"schema_hint":            "call find_tool with name=" + name + " to see the full input schema and example",
+	}
+	if failingSchemas := buildFailingFieldSchemas(schema, errs); len(failingSchemas) > 0 {
+		details["failing_field_schemas"] = failingSchemas
+	}
+	if example := buildBoundedExample(name, schema, errs); len(example) > 0 {
+		details["example"] = example
+	}
+	return errorResult("mcp_router_invalid_arguments", "arguments for "+name+" do not match its input schema", details)
 }
 
-// ValidateDirectCall checks arguments against the named tool's input schema
-// and reports the router's mcp_router_invalid_arguments result when they
-// violate it, or nil when they are valid or the tool is unknown. The direct
-// tools/call path uses it so a direct call is validated exactly as call_tool
-// validates its target (eshu-hq/eshu-mcp#86).
-func ValidateDirectCall(tools []registry.ToolDefinition, name string, arguments map[string]any) *ToolResult {
+// PrepareDirectCall canonicalizes unique case-insensitive enum arguments and
+// validates them against the named tool's input schema, returning either the
+// canonicalized arguments ready for dispatch or the router's
+// mcp_router_invalid_arguments result. When the tool is unknown it returns
+// arguments unchanged with a nil error result so dispatch produces the
+// canonical unknown-tool error.
+func PrepareDirectCall(tools []registry.ToolDefinition, name string, arguments map[string]any) (map[string]any, *ToolResult) {
 	var schema any
 	for _, tool := range tools {
 		if tool.Name == name {
@@ -121,14 +131,25 @@ func ValidateDirectCall(tools []registry.ToolDefinition, name string, arguments 
 		}
 	}
 	if schema == nil {
-		return nil
+		return arguments, nil
 	}
-	errs, truncated := ValidateArgumentsDetail(schema, arguments)
+	canonical := CanonicalizeEnumArguments(schema, arguments)
+	errs, truncated := ValidateArgumentsDetail(schema, canonical)
 	if len(errs) == 0 {
-		return nil
+		return canonical, nil
 	}
 	result := targetInvalidArgumentsResult(name, errs, truncated, schema)
-	return &result
+	return nil, &result
+}
+
+// ValidateDirectCall checks arguments against the named tool's input schema
+// and reports the router's mcp_router_invalid_arguments result when they
+// violate it, or nil when they are valid or the tool is unknown. The direct
+// tools/call path uses PrepareDirectCall so canonicalized enums also reach
+// dispatch (eshu-hq/eshu-mcp#86, #109).
+func ValidateDirectCall(tools []registry.ToolDefinition, name string, arguments map[string]any) *ToolResult {
+	_, invalid := PrepareDirectCall(tools, name, arguments)
+	return invalid
 }
 
 // schemaArgumentNames returns the argument names a tool's input schema
@@ -160,12 +181,21 @@ func schemaArgumentNames(schema any) []string {
 // by edit distance, ties broken by name. The caller bounds name by
 // MaxToolNameBytes, so the work is at most that times the registry size.
 func (e *Engine) closestNames(name string) []string {
+	return e.closestAllowedNames(name, nil)
+}
+
+// closestAllowedNames is closestNames filtered by allowed when non-nil, so
+// find_tool exact-name lookups never suggest hidden or refused tools.
+func (e *Engine) closestAllowedNames(name string, allowed func(string) bool) []string {
 	type scored struct {
 		name     string
 		distance int
 	}
 	scoredNames := make([]scored, 0, len(e.names))
 	for _, candidate := range e.names {
+		if allowed != nil && !allowed(candidate) {
+			continue
+		}
 		scoredNames = append(scoredNames, scored{candidate, editDistance(name, candidate)})
 	}
 	sort.Slice(scoredNames, func(i, j int) bool {

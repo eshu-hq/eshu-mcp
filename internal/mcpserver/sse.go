@@ -13,6 +13,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -45,8 +46,9 @@ type sseSession struct {
 	// shape applies. A POST that names its own shape still overrides it.
 	shape resultshape.Mode
 
-	mu     sync.Mutex
-	closed bool
+	mu              sync.Mutex
+	negotiatedShape resultshape.Mode
+	closed          bool
 }
 
 // send delivers msg to the SSE stream. It returns false when the session is
@@ -250,21 +252,36 @@ func (s *Server) handleHTTPMessage(w http.ResponseWriter, r *http.Request) {
 		ctx = withSurfaceOverride(ctx, surface)
 	}
 	// The same precedence for the result shape: the request's parameter, then
-	// its session's choice, then the process default applied by callTool.
+	// its session's ?shape= choice, then explicit WithResultShape, then the
+	// initialize clientInfo negotiated shape, then the Dual default.
 	shape, err := parseShapeParam(r)
 	if err != nil {
 		writeSurfaceError(w, err)
 		return
 	}
+	if sess != nil {
+		ctx = withSSESession(ctx, sess)
+	}
 	if shape == "" && sess != nil {
 		shape = sess.shape
+	}
+	if shape == "" && !s.hasExplicitShape() && sess != nil {
+		shape = sess.getNegotiatedShape()
 	}
 	if shape != "" {
 		ctx = resultshape.WithOverride(ctx, shape)
 	}
 
+	maxBytes := s.maxMessageBodyBytes()
+	r.Body = http.MaxBytesReader(w, r.Body, maxBytes)
 	var req jsonrpcRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		var maxBytesErr *http.MaxBytesError
+		if errors.As(err, &maxBytesErr) {
+			s.logger.Warn("mcp message body exceeds maximum size", "max_bytes", maxBytes)
+			writeBodyTooLargeError(w, maxBytes)
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusBadRequest)
 		if err := json.NewEncoder(w).Encode(jsonrpcResponse{

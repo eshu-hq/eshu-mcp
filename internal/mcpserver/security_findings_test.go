@@ -116,6 +116,36 @@ func TestDirectAndRoutedSecurityFindings(t *testing.T) {
 		}
 	})
 
+	t.Run("direct_canonicalizes_lowercase_severity_enum", func(t *testing.T) {
+		t.Parallel()
+
+		core := &stubCore{
+			t:      t,
+			status: 200,
+			body:   `{"data":{"findings":[],"count":0,"limit":50,"offset":0,"truncated":false},"truth":null,"error":null}`,
+		}
+		mcp, cleanup := testServer(core, registry.Definitions())
+		defer cleanup()
+
+		payload, err := json.Marshal(map[string]any{
+			"jsonrpc": "2.0",
+			"id":      21,
+			"method":  "tools/call",
+			"params":  map[string]any{"name": "list_security_findings", "arguments": map[string]any{"severity": "critical"}},
+		})
+		if err != nil {
+			t.Fatalf("marshal request: %v", err)
+		}
+		_, decoded := postMessage(t, mcp.Handler(nil), string(payload), "Bearer k")
+		result := mustMap(t, decoded["result"])
+		if result["isError"] == true {
+			t.Fatalf("isError = true, want canonicalized dispatch: %v", result)
+		}
+		if core.calls != 1 || core.seenQuery != "severity=CRITICAL" {
+			t.Errorf("core got calls=%d query=%q, want 1 query=severity=CRITICAL", core.calls, core.seenQuery)
+		}
+	})
+
 	t.Run("direct_rejects_schema_violations_before_dispatch", func(t *testing.T) {
 		t.Parallel()
 
@@ -125,7 +155,7 @@ func TestDirectAndRoutedSecurityFindings(t *testing.T) {
 			wantKeyword string
 		}{
 			{
-				args:        map[string]any{"severity": "critical"},
+				args:        map[string]any{"severity": "EXTREME"},
 				wantPath:    "severity",
 				wantKeyword: "enum",
 			},

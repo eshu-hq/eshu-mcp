@@ -61,14 +61,15 @@ func summarizeToolText(toolName string, envelope *ResponseEnvelope) string {
 	}
 
 	prefix := summarizeTruthPrefix(envelope.Truth)
+	obsHint := summarizeObservedValues(data)
 	if body == "" {
 		// No tool-specific summarizer matched. Preserve the generic envelope
 		// summary so unhandled tools still get a reasonable, bounded message,
 		// while still surfacing truth + freshness when present.
 		generic := summarizeEnvelope(envelope)
-		return clampSummary(joinSummary(prefix, generic))
+		return clampSummary(joinSummary(prefix, generic) + obsHint)
 	}
-	return clampSummary(joinSummary(prefix, body))
+	return clampSummary(joinSummary(prefix, body) + obsHint)
 }
 
 // summarizePlainToolText returns a deterministic, bounded summary for a tool

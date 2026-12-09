@@ -48,6 +48,7 @@ type Server struct {
 	sseLimit           sseLimiter
 	sseMaxPerPrincipal int
 	sseMaxTotal        int
+	maxMessageBytes    int64
 
 	// transportAuth wraps GET /sse and POST /mcp/message with the edge
 	// credential check. Nil leaves the transport unauthenticated, which the
@@ -118,9 +119,15 @@ func WithToolSurface(surface router.Surface) ServerOption {
 	}
 }
 
-// WithResultShape sets the process default tools/call result shape.
+// WithResultShape sets an explicit process default tools/call result shape.
+// When set to a non-empty mode, it overrides initialize clientInfo shape
+// negotiation (a per-request or per-SSE-session ?shape= query parameter still
+// overrides it).
 func WithResultShape(mode resultshape.Mode) ServerOption {
 	return func(s *Server) {
+		if mode == "" {
+			return
+		}
 		s.shape = resultshape.OrDual(mode)
 	}
 }
@@ -251,12 +258,31 @@ func (s *Server) Handler(extra *http.ServeMux) *http.ServeMux {
 func (s *Server) handleMessage(ctx context.Context, req *jsonrpcRequest, authHeader string) *jsonrpcResponse {
 	switch req.Method {
 	case "initialize":
-		requested := requestedProtocolVersion(req.Params)
+		initReq := parseInitializeParams(req.Params)
+		requested := initReq.ProtocolVersion
 		negotiated := negotiateProtocolVersion(requested, supportedProtocolVersions)
 		if requested != negotiated {
 			s.logger.Info("mcp initialize requested an unsupported protocol version, answering with the server version",
 				"requested_protocol_version", truncateForLog(requested), "negotiated_protocol_version", negotiated)
 		}
+		negotiatedShape := negotiateResultShape(initReq)
+		sess := sseSessionFromContext(ctx)
+		if sess != nil {
+			sess.setNegotiatedShape(negotiatedShape)
+		}
+		var effectiveShape resultshape.Mode
+		if override, ok := resultshape.FromContext(ctx); ok {
+			effectiveShape = resultshape.OrDual(override)
+		} else if s.hasExplicitShape() || sess == nil {
+			effectiveShape = s.processShape()
+		} else {
+			effectiveShape = negotiatedShape
+		}
+		s.logger.Info("mcp initialize",
+			"client_name", sanitizeClientInfoValue(initReq.ClientInfo.Name),
+			"client_version", sanitizeClientInfoValue(initReq.ClientInfo.Version),
+			"protocol_version", negotiated,
+			"effective_shape", string(effectiveShape))
 		return &jsonrpcResponse{
 			JSONRPC: "2.0",
 			ID:      req.ID,
@@ -332,14 +358,15 @@ func (s *Server) callTool(ctx context.Context, params mcpToolCallParams, authHea
 		return result, nil
 	}
 	if !router.Intercepts(params.Name) {
-		// A direct tools/call is validated exactly as call_tool validates its
-		// target, so a schema-invalid direct call is refused with the same
-		// mcp_router_invalid_arguments result instead of reaching the route
-		// or core (eshu-hq/eshu-mcp#86).
-		if invalid := router.ValidateDirectCall(s.tools, params.Name, params.Arguments); invalid != nil {
+		// A direct tools/call is canonicalized and validated exactly as
+		// call_tool prepares its target, so unique case-insensitive enum
+		// variants canonicalize and schema-invalid direct calls are refused
+		// with the same mcp_router_invalid_arguments result (eshu-hq/eshu-mcp#86, #109).
+		canonicalArgs, invalid := router.PrepareDirectCall(s.tools, params.Name, params.Arguments)
+		if invalid != nil {
 			return *invalid
 		}
-		result, runErr := run(ctx, params.Name, params.Arguments)
+		result, runErr := run(ctx, params.Name, canonicalArgs)
 		if runErr != nil {
 			return dispatch.ToolErrorResultForCall(mode, params.Name, runErr, s.logger, dispatch.DefaultOptions().ResponseByteBudget)
 		}

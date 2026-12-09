@@ -42,12 +42,12 @@ func TestRouterPairDeclaresClosedWorld(t *testing.T) {
 // TestRouterPairCoversRouteReadKeys proves the router pair's closed schemas
 // declare every key their handlers read, so closed-world rejection cannot
 // refuse a key the route needs. call_tool reads name and arguments; find_tool
-// reads intent, anchors, and limit.
+// reads intent, name, anchors, and limit.
 func TestRouterPairCoversRouteReadKeys(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string][]string{
-		"find_tool": {"intent", "anchors", "limit"},
+		"find_tool": {"intent", "name", "anchors", "limit"},
 		"call_tool": {"name", "arguments"},
 	}
 	for _, tool := range RouterTools() {
