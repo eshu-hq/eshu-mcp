@@ -88,6 +88,10 @@ type Result struct {
 	// Shape is the wire layout the result is rendered and budgeted in. The
 	// zero value renders as dual.
 	Shape resultshape.Mode
+	// RequestOffset carries the caller's offset argument (when supplied) so
+	// offset budget paging preserves requestOffset + kept even if the core
+	// payload omitted a top-level offset echo.
+	RequestOffset int
 }
 
 // parseCanonicalEnvelope reports whether body is a canonical {data, truth,
@@ -153,6 +157,7 @@ func estimateResponseTokens(bytes int) int {
 // agent how to shrink a tool response that exceeded the dispatch budget.
 func responseBudgetGuidance() string {
 	return "response exceeded the MCP response budget; lower limit, add repo_id/scope filters, " +
+		"use detail=handles or a count/summary rollup tool where supported, " +
 		"request a single relationship_type or direction, set a smaller token_budget where supported, " +
 		"then drill in via the returned handles instead of fetching the whole result at once; " +
 		"a row with source_cache_clipped=true has a clipped body, so call get_entity_content for its full text"

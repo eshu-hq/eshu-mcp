@@ -186,6 +186,13 @@ func TestBudgetPageMaxOffsetSuppressesNextOffset(t *testing.T) {
 	if page["truncated"] != true {
 		t.Error("page truncated is not true")
 	}
+	rendered := RenderToolResult("search_entity_content", paged)
+	if len(rendered.Content) == 0 {
+		t.Fatal("rendered content is empty")
+	}
+	if strings.Contains(rendered.Content[0].Text, "Pass next_args") {
+		t.Errorf("summary = %q, must not suggest Pass next_args when next_offset is suppressed", rendered.Content[0].Text)
+	}
 }
 
 // TestBudgetSingleRowOverBudgetReplaces proves a one-row response that does

@@ -1,0 +1,199 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025-2026 eshu-hq
+
+package dispatch
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"strings"
+
+	registry "github.com/eshu-hq/eshu-mcp"
+	"github.com/eshu-hq/eshu-mcp/internal/readcontract"
+)
+
+const (
+	// maxRawBudgetLimitRetries bounds adaptive limit halving when core answers
+	// a list tool with a raw body over the 256 KiB wire read cap. Ten halvings
+	// reach limit=1 from any limit up to 1024 (including registry max 200:
+	// 200 -> 100 -> 50 -> 25 -> 12 -> 6 -> 3 -> 1 in 7 halvings).
+	maxRawBudgetLimitRetries = 10
+
+	// defaultRawBudgetRetryLimit is used as the initial limit when a known list
+	// tool schema declares an integer limit property without a default value.
+	defaultRawBudgetRetryLimit = 50
+)
+
+type rawBudgetRetryInfo struct {
+	requestedLimit int
+	effectiveLimit int
+	attempts       int
+}
+
+// retryRawOverBudget iteratively halves limit on known auto-pageable list tools
+// when core exceeds the 256 KiB raw read cap before post-read budgeting runs.
+// When retries are ineligible or exhausted, origErr is returned unchanged.
+func retryRawOverBudget(
+	ctx context.Context,
+	client *readcontract.Client,
+	toolName string,
+	args map[string]any,
+	authHeader string,
+	origErr error,
+) (int, []byte, rawBudgetRetryInfo, error) {
+	if !errors.Is(origErr, readcontract.ErrOverBudget) {
+		return 0, nil, rawBudgetRetryInfo{}, origErr
+	}
+	requestedLimit, ok := rawBudgetRetryStartLimit(toolName, args)
+	if !ok {
+		return 0, nil, rawBudgetRetryInfo{}, origErr
+	}
+
+	curLimit := requestedLimit
+	for attempt := 1; attempt <= maxRawBudgetLimitRetries && curLimit > 1; attempt++ {
+		if ctx.Err() != nil {
+			return 0, nil, rawBudgetRetryInfo{}, ctx.Err()
+		}
+		nextLimit := curLimit / 2
+		retryArgs := make(map[string]any, len(args)+1)
+		maps.Copy(retryArgs, args)
+		retryArgs["limit"] = nextLimit
+
+		route, routeErr := ResolveRoute(toolName, retryArgs)
+		if routeErr != nil {
+			return 0, nil, rawBudgetRetryInfo{}, origErr
+		}
+		status, raw, err := client.DoRaw(ctx, readcontract.RawRequest{
+			Method: route.Method,
+			Path:   route.Path,
+			Query:  route.Query,
+			Body:   route.Body,
+		}, authHeader)
+		if err == nil {
+			return status, raw, rawBudgetRetryInfo{
+				requestedLimit: requestedLimit,
+				effectiveLimit: nextLimit,
+				attempts:       attempt,
+			}, nil
+		}
+		if ctx.Err() != nil {
+			return status, raw, rawBudgetRetryInfo{}, err
+		}
+		if !errors.Is(err, readcontract.ErrOverBudget) {
+			return status, raw, rawBudgetRetryInfo{}, err
+		}
+		curLimit = nextLimit
+	}
+	return 0, nil, rawBudgetRetryInfo{}, origErr
+}
+
+func rawBudgetRetryStartLimit(toolName string, args map[string]any) (int, bool) {
+	if _, known := knownListToolSpec(toolName); !known {
+		return 0, false
+	}
+	if toolName == "search_file_content" && isUnpageableFileContentArgs(args) {
+		return 0, false
+	}
+	if raw, present := args["limit"]; present && raw != nil {
+		limit, ok := strictPositiveInt(raw)
+		if !ok || limit <= 1 {
+			return 0, false
+		}
+		return limit, true
+	}
+	return schemaDefaultRetryLimit(toolName)
+}
+
+func isUnpageableFileContentArgs(args map[string]any) bool {
+	if args == nil {
+		return false
+	}
+	if strings.EqualFold(strings.TrimSpace(stringVal(args, "order")), "unordered") {
+		return true
+	}
+	if raw, present := args["group_by"]; present && raw != nil {
+		if s, ok := raw.(string); !ok || strings.TrimSpace(s) != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func schemaDefaultRetryLimit(toolName string) (int, bool) {
+	def, ok := registry.Definition(toolName)
+	if !ok {
+		return 0, false
+	}
+	schema, ok := def.InputSchema.(map[string]any)
+	if !ok {
+		return 0, false
+	}
+	props, ok := schema["properties"].(map[string]any)
+	if !ok {
+		return 0, false
+	}
+	limitProp, ok := props["limit"].(map[string]any)
+	if !ok {
+		return 0, false
+	}
+	if strings.TrimSpace(stringVal(limitProp, "type")) != "integer" {
+		return 0, false
+	}
+	if defVal, hasDefault := optionalIntVal(limitProp, "default"); hasDefault {
+		if defVal <= 1 {
+			return 0, false
+		}
+		return defVal, true
+	}
+	return defaultRawBudgetRetryLimit, true
+}
+
+func strictPositiveInt(raw any) (int, bool) {
+	switch n := raw.(type) {
+	case int:
+		return n, n > 0
+	case int64:
+		return int(n), n > 0
+	case float64:
+		v := int(n)
+		return v, v > 0 && float64(v) == n
+	default:
+		return 0, false
+	}
+}
+
+func annotateRawBudgetRetryEnvelope(toolName string, envelope *ResponseEnvelope, info rawBudgetRetryInfo) *ResponseEnvelope {
+	if envelope == nil || info.attempts == 0 {
+		return envelope
+	}
+	out := *envelope
+	section := "results"
+	if spec, ok := knownListToolSpec(toolName); ok && spec.arrayKey != "" {
+		section = spec.arrayKey
+	}
+	if data, ok := envelope.Data.(map[string]any); ok {
+		dataCopy := make(map[string]any, len(data))
+		maps.Copy(dataCopy, data)
+		if existingPag, ok := dataCopy["pagination"].(map[string]any); ok {
+			pagCopy := make(map[string]any, len(existingPag)+1)
+			maps.Copy(pagCopy, existingPag)
+			pagCopy["budget_trimmed"] = true
+			dataCopy["pagination"] = pagCopy
+		}
+		out.Data = dataCopy
+	}
+	if envelope.Truth != nil {
+		truthCopy := *envelope.Truth
+		truthCopy.Truncated = true
+		truthCopy.Omissions = append(append([]TruthOmission(nil), truthCopy.Omissions...), TruthOmission{
+			Section: section,
+			Detail: fmt.Sprintf("%s: reduced limit from %d to %d to fit raw response byte budget",
+				budgetPageReason, info.requestedLimit, info.effectiveLimit),
+			Total: info.requestedLimit,
+		})
+		out.Truth = &truthCopy
+	}
+	return &out
+}

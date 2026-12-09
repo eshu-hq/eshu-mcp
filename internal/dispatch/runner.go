@@ -153,6 +153,10 @@ func runDispatch(
 		Query:  route.Query,
 		Body:   route.Body,
 	}, authHeader)
+	var retryInfo rawBudgetRetryInfo
+	if err != nil && dispatchCtx.Err() == nil && errors.Is(err, readcontract.ErrOverBudget) {
+		status, raw, retryInfo, err = retryRawOverBudget(dispatchCtx, client, toolName, args, authHeader, err)
+	}
 	if err != nil {
 		if ctxErr := dispatchCtx.Err(); ctxErr != nil {
 			if partial, ok := deadlinePartialResult(status, raw, toolName, mode, options.ResponseByteBudget, logger); ok {
@@ -189,13 +193,25 @@ func runDispatch(
 	if envelope, ok := parseCanonicalEnvelope(raw); ok {
 		isErr := !dispatchStatusSucceeded(status)
 		if !isErr {
+			if envelope.Error == nil && retryInfo.attempts > 0 {
+				envelope = annotateRawBudgetRetryEnvelope(toolName, envelope, retryInfo)
+				if logger != nil {
+					logger.Info("mcp tool response raw-budget limit retry",
+						"tool", boundedToolLabel(toolName),
+						"requested_limit", retryInfo.requestedLimit,
+						"effective_limit", retryInfo.effectiveLimit,
+						"attempts", retryInfo.attempts,
+					)
+				}
+			}
 			attachObservedValuesHints(toolName, args, envelope)
 		}
 		return applyResponseBudget(&Result{
-			Value:    envelope,
-			Envelope: envelope,
-			IsError:  isErr,
-			Shape:    mode,
+			Value:         envelope,
+			Envelope:      envelope,
+			IsError:       isErr,
+			Shape:         mode,
+			RequestOffset: requestOffsetFromArgs(args),
 		}, toolName, options.ResponseByteBudget, logger), nil
 	}
 
