@@ -13,10 +13,12 @@ translation. The picture is in [Diagrams](../diagrams/README.md).
   `v1`, `registry.tool_count: 184`), embedded at build time. If that
   file fails to load, the server refuses to start rather than
   cheerfully serving health with zero tools.
-- The protocol handling: `GET /sse`, `POST /mcp/message`,
-  `initialize`, `tools/list`, `tools/call` — including the router pair
-  `find_tool` and `call_tool`, which help clients search the full list
-  instead of swallowing it whole.
+- The protocol handling: Streamable HTTP `2025-06-18` (`POST/DELETE/GET /mcp`,
+  `MCP-Protocol-Version`, `Mcp-Session-Id`, `outputSchema`,
+  `notifications/progress`) alongside legacy `2024-11-05` (`GET /sse`,
+  `POST /mcp/message`), `initialize`, `tools/list`, `tools/call` — including
+  the router pair `find_tool` and `call_tool`, which help clients search the
+  full list instead of swallowing it whole.
 - Dispatch and reply shaping: each call becomes a bounded HTTP read,
   and the core's envelope reply becomes an MCP tool result.
 
@@ -28,7 +30,7 @@ translation. The picture is in [Diagrams](../diagrams/README.md).
   you've configured them) turn bad callers away early; they don't
   replace the core's call. Credentials we can't verify locally still
   have to be admitted by the core before `initialize`, `tools/list`,
-  `ping`, or an SSE session succeeds, so a bad token doesn't get to
+  `ping`, or an SSE/Streamable HTTP session succeeds, so a bad token doesn't get to
   browse the catalogue first and fail later.
 
 ## We never touch

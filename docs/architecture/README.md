@@ -3,7 +3,8 @@
 ## Place in Eshu
 
 `eshu-mcp` is the interpreter between AI assistants and Eshu. An MCP
-client (editor or agent) talks HTTP + SSE to this repo; we turn each
+client (editor or agent) talks Streamable HTTP (`2025-06-18`) or legacy
+HTTP + SSE (`2024-11-05`) to this repo; we turn each
 tool call into a versioned HTTP read against the Eshu core, forwarding
 the caller's credential; the core alone holds the graph and durable
 stores, and keeps the final say on who's allowed in. The repo
@@ -23,7 +24,7 @@ stack. For scope of the current build, see
 | --- | --- |
 | `cmd/eshu-mcp` | The binary. Parses `--addr` / `--core-base-url`, folds the credential posture from env, wires admission and SSE limits, serves. Also exposes `GET /healthz`. |
 | `doc.go`, `registry.go`, `definitions.go` | The served tool registry, embedded from [tools.json](../../contracts/tool-registry/v1/tools.json). Names and order are contractual. |
-| `internal/mcpserver/` | The HTTP transport: `GET /health`, `GET /sse`, `POST /mcp/message`, edge auth, and the OAuth discovery document. |
+| `internal/mcpserver/` | The HTTP transports: Streamable HTTP `2025-06-18` (`POST/DELETE/GET /mcp`, `MCP-Protocol-Version`, `Mcp-Session-Id`, `outputSchema`, `notifications/progress`) alongside legacy `2024-11-05` (`GET /sse`, `POST /mcp/message`), plus `GET /health`, edge auth, and the OAuth discovery document. |
 | `internal/router/` | Request validation, surface advertisement, and the `find_tool` / `call_tool` engine. |
 | `internal/dispatch/` | The tool families: turning a call into a core route, within the pinned time and byte budgets, and rendering the envelope reply. |
 | `internal/readcontract/` | The versioned HTTP client seam to the core (`30s`, `262144` bytes, envelope `Accept`). |

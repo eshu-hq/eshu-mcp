@@ -49,7 +49,10 @@ it set.
 ## Connect your client
 
 Your client sends its credential as `Authorization: Bearer <token>` on
-both `GET /sse` and `POST /mcp/message`. Store the URL and header in
+Streamable HTTP `2025-06-18` (`POST/DELETE/GET /mcp`, with
+`MCP-Protocol-Version`, principal-bound `Mcp-Session-Id`, `outputSchema`,
+and `notifications/progress`) as well as legacy `2024-11-05` (`GET /sse`
+and `POST /mcp/message`). Store the URL and header in
 your client's own config format, and use an env-var reference for the
 token if your client supports one. Don't paste raw secrets into shared
 config files. (`eshu mcp setup` in `eshu-cli` will generate this
