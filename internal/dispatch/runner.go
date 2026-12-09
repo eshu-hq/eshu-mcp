@@ -192,10 +192,11 @@ func runDispatch(
 			attachObservedValuesHints(toolName, args, envelope)
 		}
 		return applyResponseBudget(&Result{
-			Value:    envelope,
-			Envelope: envelope,
-			IsError:  isErr,
-			Shape:    mode,
+			Value:         envelope,
+			Envelope:      envelope,
+			IsError:       isErr,
+			Shape:         mode,
+			RequestOffset: requestOffsetFromArgs(args),
 		}, toolName, options.ResponseByteBudget, logger), nil
 	}
 

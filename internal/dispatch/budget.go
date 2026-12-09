@@ -36,26 +36,6 @@ const pagePositionKey = "page_position"
 // data.budget_page.reason and in the truth.omissions detail.
 const budgetPageReason = "response_byte_budget"
 
-// budgetPagedTools names the tools whose data.results rows are independent,
-// ordered, and re-readable through the data.offset the same tool accepts.
-// Only these tools can answer an over-budget request with a page: a client
-// that gets next_offset can pass it back as offset and read the remainder,
-// so no row is lost. Every other tool keeps the over-budget error envelope.
-// The value is the largest offset the tool accepts (0 when the page window
-// bounds it already): a next_offset past it would be rejected, so it is not
-// emitted.
-func budgetPagedTools(toolName string) (maxOffset int, ok bool) {
-	switch toolName {
-	case "find_code":
-		return 0, true
-	case "search_entity_content":
-		maxOffset, _, _ := registry.SourceBounds()
-		return maxOffset, true
-	default:
-		return 0, false
-	}
-}
-
 // budgetPage is the outcome of trimming an over-budget success envelope to
 // a page of whole rows.
 type budgetPage struct {
@@ -183,73 +163,97 @@ func estimateResponseBytes(result *Result) int {
 }
 
 // trimToBudgetPage trims an over-budget success envelope to the largest page
-// of whole rows that fits budget in its single-copy (resource-only) form. It
-// reports false when the tool does not page, the response is not a row list,
-// or even the first row alone is over budget; the caller then keeps the
-// over-budget error envelope.
+// of whole rows that fits budget in its single-copy form. It reports false
+// when the tool does not safely page, the response is not an ordered row list,
+// a cursor cannot be safely re-minted from the last kept row, or even the
+// first row alone is over budget; the caller then keeps the over-budget error
+// envelope.
 //
 // The trim runs on the serialized-size measure the budget itself uses
 // (estimateResponseBytes), not on an estimate, so a returned page is within
-// budget by construction. The page keeps the first rows of the page's offset
-// order, in the order the handler displayed them, marks data.truncated, and
-// sets data.next_offset to the offset of the first dropped row, so
-// offset-paging the same request reads every row exactly once. When the
-// handler re-ranked the page, each row carries page_position, its place in
-// the offset order, and the cut keeps the rows with the smallest positions:
-// the cursor is a position in the offset order, so the kept rows must be a
-// prefix of it, not a prefix of the re-ranked order. A rank-walk page
-// (data.rank_walk) is the exception: its rows are already in walk order, so
-// the cut keeps rows[:keep], emits no next_offset, and re-mints
-// rank_walk.next_cursor through rankwalk.TrimWalk; a walk block that cannot
-// prove that cursor keeps the error envelope. The cut is a binary search
-// over whole rows; a row is never split.
+// budget by construction. Offset tools preserve offset order (or page_position
+// order when re-ranked) and advance next_offset / pagination.next_args.offset
+// to requestOffset + kept. Keyset-cursor tools re-mint next_cursor and
+// pagination.next_args from rows[keep-1]. Rank-walk pages cut in walk order
+// and re-mint rank_walk.next_cursor through rankwalk.TrimWalk. The cut is a
+// binary search over whole rows; a row is never split.
 func trimToBudgetPage(result *Result, toolName string, budget int) (budgetPage, bool) {
-	maxOffset, paged := budgetPagedTools(toolName)
-	if !paged || result == nil || result.IsError {
+	if result == nil || result.IsError {
 		return budgetPage{}, false
 	}
 	// A dual page is a single-copy resource-only result; a structured page
 	// is already single-copy, so it never sets ResourceOnly.
 	mode := resultshape.OrDual(result.Shape)
 	envelope := result.Envelope
-	if envelope == nil || envelope.Error != nil || envelope.Truth == nil {
+	if envelope == nil || envelope.Error != nil {
 		return budgetPage{}, false
 	}
 	data, ok := envelope.Data.(map[string]any)
 	if !ok {
 		return budgetPage{}, false
 	}
-	rows, ok := data["results"].([]any)
+	spec, rows, ok := resolveListPagingSpec(toolName, data)
 	if !ok || len(rows) < 2 {
 		return budgetPage{}, false
 	}
-	_, rankWalk := data[rankwalk.BlockKey]
-	positions, ok := rowPagePositions(rows)
-	if !ok {
+
+	var positions []int
+	if spec.mode == pagingModeOffset {
+		positions, ok = rowPagePositions(rows)
+		if !ok {
+			return budgetPage{}, false
+		}
+	}
+	offset := 0
+	if spec.mode == pagingModeOffset {
+		offset = resolveRequestOffset(data, result.RequestOffset, len(rows))
+	}
+
+	candidate := func(keep int) (*Result, bool) {
+		var kept []any
+		var cursor map[string]any
+		var walk any
+
+		switch spec.mode {
+		case pagingModeOffset:
+			kept = offsetPrefix(rows, positions, keep)
+		case pagingModeCursor:
+			kept = rows[:keep]
+			lastRow, rowOK := kept[len(kept)-1].(map[string]any)
+			if !rowOK {
+				return nil, false
+			}
+			var cursorOK bool
+			cursor, cursorOK = mintCursorFromRow(lastRow, spec.cursorBindings)
+			if !cursorOK {
+				return nil, false
+			}
+		case pagingModeRankWalk:
+			kept = rows[:keep]
+			var walkOK bool
+			walk, walkOK = rankwalk.TrimWalk(data[rankwalk.BlockKey], kept)
+			if !walkOK {
+				return nil, false
+			}
+		default:
+			return nil, false
+		}
+
+		page := buildBudgetPagedEnvelope(envelope, data, spec, kept, len(rows), keep, offset, budget, cursor, walk)
+		return &Result{
+			Value:        page,
+			Envelope:     page,
+			ToolName:     toolName,
+			Shape:        mode,
+			ResourceOnly: mode == resultshape.Dual,
+		}, true
+	}
+
+	first, firstOK := candidate(1)
+	if !firstOK {
 		return budgetPage{}, false
 	}
-	offset := pageOffset(data["offset"])
-	cutFailed := false
-	candidate := func(keep int) *Result {
-		if !rankWalk {
-			page := budgetPageEnvelope(envelope, data, offsetPrefix(rows, positions, keep), len(rows), keep, offset, maxOffset, budget)
-			return &Result{Value: page, Envelope: page, ToolName: toolName, Shape: mode, ResourceOnly: mode == resultshape.Dual}
-		}
-		// A rank-walk page is cut to a prefix of its walk order, and the
-		// walk block is re-minted so next_cursor resumes at the first
-		// dropped row. It never carries next_offset.
-		walk, ok := rankwalk.TrimWalk(data[rankwalk.BlockKey], rows[:keep])
-		cutFailed = cutFailed || !ok
-		page := budgetPageEnvelope(envelope, data, rows[:keep], len(rows), keep, offset, -1, budget)
-		pageData, ok := page.Data.(map[string]any)
-		if !ok {
-			cutFailed = true
-		} else {
-			pageData[rankwalk.BlockKey] = walk
-		}
-		return &Result{Value: page, Envelope: page, ToolName: toolName, Shape: mode, ResourceOnly: mode == resultshape.Dual}
-	}
-	if size := estimateResponseBytes(candidate(1)); size <= 0 || size > budget {
+	if size := estimateResponseBytes(first); size <= 0 || size > budget {
 		return budgetPage{}, false
 	}
 	// The full row set is known to be over budget in this form, so the answer
@@ -257,14 +261,18 @@ func trimToBudgetPage(result *Result, toolName string, budget int) (budgetPage, 
 	keep, over := 1, len(rows)
 	for over-keep > 1 {
 		middle := keep + (over-keep)/2
-		if size := estimateResponseBytes(candidate(middle)); size > 0 && size <= budget {
+		midResult, midOK := candidate(middle)
+		if !midOK {
+			return budgetPage{}, false
+		}
+		if size := estimateResponseBytes(midResult); size > 0 && size <= budget {
 			keep = middle
 		} else {
 			over = middle
 		}
 	}
-	page := candidate(keep)
-	if cutFailed {
+	page, ok := candidate(keep)
+	if !ok {
 		return budgetPage{}, false
 	}
 	return budgetPage{
@@ -320,47 +328,6 @@ func offsetPrefix(rows []any, positions []int, keep int) []any {
 	return kept
 }
 
-// budgetPageEnvelope returns a copy of envelope that carries only kept, the
-// keep rows at the front of the page's offset order. The original envelope
-// and its data map are left untouched. The copy reports truncated, the next
-// offset, a budget_page block, a truth.omissions entry, and clip counts
-// recomputed over the kept rows. next_offset is left out when it would exceed
-// maxOffset, because the tool would reject it.
-func budgetPageEnvelope(
-	envelope *ResponseEnvelope,
-	data map[string]any,
-	kept []any,
-	available, keep, offset, maxOffset, budget int,
-) *ResponseEnvelope {
-	page := make(map[string]any, len(data)+2)
-	for key, value := range data {
-		page[key] = value
-	}
-	page["results"] = kept
-	page["count"] = keep
-	page["truncated"] = true
-	if maxOffset >= 0 && (maxOffset == 0 || offset+keep <= maxOffset) {
-		page["next_offset"] = offset + keep
-	}
-	page["budget_page"] = map[string]any{
-		"reason":         budgetPageReason,
-		"budget_bytes":   budget,
-		"rows_returned":  keep,
-		"rows_available": available,
-	}
-	recountClipped(page, "source_cache_clipped_rows", "source_cache_clipped", kept)
-	recountClipped(page, "docstring_clipped_rows", "docstring_clipped", kept)
-
-	truth := *envelope.Truth
-	truth.Truncated = true
-	truth.Omissions = append(append([]TruthOmission(nil), truth.Omissions...), TruthOmission{
-		Section: "results",
-		Detail:  budgetPageReason,
-		Total:   available,
-	})
-	return &ResponseEnvelope{Data: page, Truth: &truth, Error: envelope.Error}
-}
-
 // recountClipped rewrites a response-level clipped-row count over the kept
 // rows. It does nothing when the response never carried the count.
 func recountClipped(page map[string]any, countKey, rowKey string, rows []any) {
@@ -375,13 +342,4 @@ func recountClipped(page map[string]any, countKey, rowKey string, rows []any) {
 		}
 	}
 	page[countKey] = clipped
-}
-
-// pageOffset reads the page's start offset from the decoded JSON data block.
-// A missing, non-numeric, or negative value is offset zero.
-func pageOffset(value any) int {
-	if number, ok := value.(float64); ok && number > 0 {
-		return int(number)
-	}
-	return 0
 }

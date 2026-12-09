@@ -330,6 +330,9 @@ func summarizeEnvelope(envelope *ResponseEnvelope) string {
 		return summarizeEnvelopeError(envelope.Error)
 	}
 	if dataMap, ok := envelope.Data.(map[string]any); ok {
+		if summary := summarizePagination(dataMap); summary != "" {
+			return summary
+		}
 		if count, ok := dataMap["count"]; ok {
 			return fmt.Sprintf("Returned %v result(s).", count)
 		}
