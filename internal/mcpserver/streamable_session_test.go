@@ -235,7 +235,7 @@ func TestStreamableHTTPSessionConcurrentLifecycle(t *testing.T) {
 		t.Errorf("active sessions after all deletes = %d, want 0", active)
 	}
 
-	// Verify full 184-tool 2025-06-18 tools/list stays bounded (<= 40 KiB overhead over 2024-11-05).
+	// Verify full 187-tool 2025-06-18 tools/list stays bounded (<= 40 KiB overhead over 2024-11-05).
 	rec2024 := postStreamable(t, mux, "/mcp", `{"jsonrpc":"2.0","id":10,"method":"tools/list"}`,
 		map[string]string{"Authorization": "Bearer k", "MCP-Protocol-Version": "2024-11-05"})
 	rec2025 := postStreamable(t, mux, "/mcp", `{"jsonrpc":"2.0","id":11,"method":"tools/list"}`,

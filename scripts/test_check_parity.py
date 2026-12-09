@@ -25,9 +25,9 @@ class CheckParityTest(unittest.TestCase):
         mod = load_check_parity()
         self.assertEqual(mod.main(), 0)
         tools_doc = json.loads((REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tools.json").read_text(encoding="utf-8"))
-        self.assertEqual(tools_doc["registry"]["tool_count"], 184)
+        self.assertEqual(tools_doc["registry"]["tool_count"], 187)
         self.assertEqual(
-            tools_doc["registry"]["tool_order"][-8:],
+            tools_doc["registry"]["tool_order"][-11:],
             [
                 "list_dns_records",
                 "list_terraform_providers",
@@ -37,6 +37,9 @@ class CheckParityTest(unittest.TestCase):
                 "list_toxic_exposure_combinations",
                 "investigate_host_blast_radius",
                 "list_security_findings",
+                "list_kubernetes_resources",
+                "count_kubernetes_resources",
+                "get_kubernetes_topology",
             ],
         )
 
