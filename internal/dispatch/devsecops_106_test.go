@@ -156,12 +156,19 @@ func TestDevSecOps106SummarizerEdgeCasesAndNonPagedSpec(t *testing.T) {
 			t.Errorf("%s must not be registered in knownListToolSpecs (non-paged rollup/dossier)", tool)
 		}
 		// Empty/nil data must safely fall back to generic completion text without panicking.
-		if got := summarizeToolText(tool, &ResponseEnvelope{Data: nil}); got == "" {
-			t.Errorf("summarizeToolText(%s, nil data) returned empty string", tool)
+		if got := summarizeToolText(tool, &ResponseEnvelope{Data: nil}); got != "Eshu query completed." {
+			t.Errorf("summarizeToolText(%s, nil data) = %q, want %q", tool, got, "Eshu query completed.")
 		}
-		if got := summarizeToolText(tool, &ResponseEnvelope{Data: map[string]any{}}); got == "" {
-			t.Errorf("summarizeToolText(%s, empty data) returned empty string", tool)
+		if got := summarizeToolText(tool, &ResponseEnvelope{Data: map[string]any{}}); got != "Eshu query completed." {
+			t.Errorf("summarizeToolText(%s, empty data) = %q, want %q", tool, got, "Eshu query completed.")
 		}
+	}
+
+	if got := summarizeSecurityFindingsSummary(map[string]any{}); got != "" {
+		t.Errorf("summarizeSecurityFindingsSummary({}) = %q, want empty string", got)
+	}
+	if got := summarizeSecurityFindingsSummary(map[string]any{"group_by": "severity"}); got != "" {
+		t.Errorf("summarizeSecurityFindingsSummary(group_by only) = %q, want empty string", got)
 	}
 
 	// Count derived from actions slice when explicit count field is absent.
@@ -175,6 +182,50 @@ func TestDevSecOps106SummarizerEdgeCasesAndNonPagedSpec(t *testing.T) {
 	if got := summarizeCVECorrelation(map[string]any{"summary": map[string]any{"code_repos_count": float64(1)}}); !strings.Contains(got, "CVE — 1 code repo(s)") {
 		t.Errorf("summarizeCVECorrelation default label = %q", got)
 	}
+}
+
+func TestDevSecOpsPostureUnavailableAndAbsentSections(t *testing.T) {
+	t.Parallel()
+
+	t.Run("explicit_available_false_renders_unavailable", func(t *testing.T) {
+		t.Parallel()
+		got := summarizeDevSecOpsPosture(map[string]any{
+			"code_supply_chain":   map[string]any{"available": false, "total_findings": float64(0)},
+			"cloud_findings":      map[string]any{"available": false},
+			"toxic_hosts":         map[string]any{"available": false, "unique_hosts": float64(0)},
+			"hardcoded_secrets":   map[string]any{"available": false},
+			"collector_readiness": map[string]any{"available": false, "live": float64(0), "total": float64(0)},
+		})
+		want := "posture — code supply chain: unavailable, cloud findings: unavailable, toxic hosts: unavailable, secret candidates: unavailable, collectors: unavailable"
+		if got != want {
+			t.Errorf("summarizeDevSecOpsPosture(all available=false) =\n got: %q\nwant: %q", got, want)
+		}
+	})
+
+	t.Run("absent_sections_render_unavailable_not_zero", func(t *testing.T) {
+		t.Parallel()
+		got := summarizeDevSecOpsPosture(map[string]any{
+			"cloud_findings": map[string]any{"available": true, "total_findings": float64(7)},
+		})
+		want := "posture — code supply chain: unavailable, cloud findings: 7, toxic hosts: unavailable, secret candidates: unavailable, collectors: unavailable"
+		if got != want {
+			t.Errorf("summarizeDevSecOpsPosture(partial absent) =\n got: %q\nwant: %q", got, want)
+		}
+	})
+
+	t.Run("mixed_available_false_absent_and_live", func(t *testing.T) {
+		t.Parallel()
+		got := summarizeDevSecOpsPosture(map[string]any{
+			"code_supply_chain":   map[string]any{"available": true, "total_findings": float64(12)},
+			"cloud_findings":      map[string]any{"available": false},
+			"hardcoded_secrets":   map[string]any{"candidate_count": float64(4)},
+			"collector_readiness": map[string]any{"available": true, "live": float64(5), "total": float64(6)},
+		})
+		want := "posture — code impact: 12 finding(s), cloud findings: unavailable, toxic hosts: unavailable, secret candidates: 4, collectors: 5/6 live"
+		if got != want {
+			t.Errorf("summarizeDevSecOpsPosture(mixed) =\n got: %q\nwant: %q", got, want)
+		}
+	})
 }
 
 func TestCountSecurityFindingsObservedValuesHint(t *testing.T) {

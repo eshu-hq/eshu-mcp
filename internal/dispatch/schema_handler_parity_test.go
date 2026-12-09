@@ -5,6 +5,8 @@ package dispatch
 
 import (
 	"errors"
+	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 	"testing"
@@ -21,12 +23,14 @@ import (
 //  2. Every schema-declared required field exists in inputSchema.properties.
 //  3. Every dispatch-enforced MissingSelectorError (single-selector path
 //     segment or multi-selector anyOf guard) names only fields declared in the
-//     tool's inputSchema.properties, never creates an impossible required set,
-//     and matches either schema.required (single required field) or the edge
-//     contract text in the tool's description (multi-selector alternatives).
-//  4. Every route key list owned by the security, deployed-infrastructure,
-//     cloud summary, and supply-chain impact handlers has exact 1:1 parity with
-//     the tool's declared inputSchema.properties.
+//     tool's inputSchema.properties, matches the expected selector field list,
+//     never creates an impossible required set, and matches either
+//     schema.required (single required field) or the edge contract text in the
+//     tool's description (multi-selector alternatives).
+//  4. Invoking ResolveRoute with every declared inputSchema.properties key
+//     populated emits exact 1:1 parity between schema properties and the live
+//     route's query and path-bound parameters for every audited security,
+//     deployed-infrastructure, cloud summary, and supply-chain impact tool.
 func TestSchemaVsHandlerContractParity(t *testing.T) {
 	t.Parallel()
 
@@ -79,6 +83,13 @@ func TestSchemaVsHandlerContractParity(t *testing.T) {
 			t.Errorf("ResolveRoute(%s, %v) err = %v, want *routecontract.MissingSelectorError", toolName, tc.args, err)
 			continue
 		}
+		if len(selErr.Fields) == 0 {
+			t.Errorf("%s: MissingSelectorError.Fields is empty, want %v", toolName, tc.fields)
+			continue
+		}
+		if !slices.Equal(selErr.Fields, tc.fields) {
+			t.Errorf("%s: MissingSelectorError.Fields = %v, want %v", toolName, selErr.Fields, tc.fields)
+		}
 		schema := tool.InputSchema.(map[string]any)
 		props, _ := schema["properties"].(map[string]any)
 		required := registry.RequiredArguments(toolName)
@@ -110,54 +121,113 @@ func TestSchemaVsHandlerContractParity(t *testing.T) {
 		}
 	}
 
-	// Exact 1:1 parity between route-read key sets and schema properties for
-	// Wave 0/1/#12350/#106 audited tools.
-	routeReadSets := map[string][]string{
-		securitytools.ToolName:                securitytools.FilterKeys,
-		securitytools.FindingsToolName:        securitytools.FindingsFilterKeys,
-		securitytools.FindingsSummaryToolName: securitytools.FindingsSummaryFilterKeys,
-		securitytools.CVECorrelationToolName:  {"cve_id"},
-		securitytools.PostureToolName:         securitytools.PostureFilterKeys,
-		securitytools.RemediationToolName:     securitytools.RemediationFilterKeys,
-		"trace_repo_to_infrastructure":        append([]string{"repo_id"}, deployedInfrastructureFilterKeys...),
-		"count_cloud_resources":               append([]string{"group_by", "limit"}, cloudResourcesSummaryStringFilterKeys...),
-		"list_supply_chain_impact_findings": {
-			"advisory_id", "after_finding_id", "cve_id", "detail", "ecosystem", "environment",
-			"ghsa_id", "image_ref", "impact_status", "include_suppressed", "kev", "limit",
-			"min_priority_score", "osv_id", "package_id", "priority_bucket", "profile",
-			"reachability", "repository_id", "service_id", "severity", "sort", "subject_digest",
-			"suppression_state", "workload_id",
-		},
-		"count_supply_chain_impact_findings": {
-			"advisory_id", "cve_id", "ecosystem", "environment", "ghsa_id", "image_ref",
-			"impact_status", "include_suppressed", "kev", "min_priority_score", "osv_id",
-			"package_id", "priority_bucket", "profile", "reachability", "repository_id",
-			"service_id", "severity", "subject_digest", "suppression_state", "workload_id",
-		},
-		"get_supply_chain_impact_inventory": {
-			"advisory_id", "cve_id", "ecosystem", "environment", "ghsa_id", "group_by",
-			"image_ref", "impact_status", "include_suppressed", "kev", "limit",
-			"min_priority_score", "offset", "osv_id", "package_id", "priority_bucket",
-			"profile", "reachability", "repository_id", "service_id", "severity",
-			"subject_digest", "suppression_state", "workload_id",
-		},
+	// Exact 1:1 parity between schema properties and live ResolveRoute output
+	// (query keys + path-bound parameters) for Wave 0/1/#12350/#106 audited tools.
+	auditedRoutes := []struct {
+		name       string
+		pathParams []string
+	}{
+		{name: securitytools.ToolName},
+		{name: securitytools.FindingsToolName},
+		{name: securitytools.FindingsSummaryToolName},
+		{name: securitytools.CVECorrelationToolName, pathParams: []string{"cve_id"}},
+		{name: securitytools.PostureToolName},
+		{name: securitytools.RemediationToolName},
+		{name: "trace_repo_to_infrastructure", pathParams: []string{"repo_id"}},
+		{name: "count_cloud_resources"},
+		{name: "list_supply_chain_impact_findings"},
+		{name: "count_supply_chain_impact_findings"},
+		{name: "get_supply_chain_impact_inventory"},
 	}
 
-	for toolName, routeKeys := range routeReadSets {
-		tool, ok := byName[toolName]
+	for _, tc := range auditedRoutes {
+		tool, ok := byName[tc.name]
 		if !ok {
-			t.Fatalf("tool %q missing from registry", toolName)
+			t.Fatalf("tool %q missing from registry", tc.name)
 		}
 		props, _ := tool.InputSchema.(map[string]any)["properties"].(map[string]any)
 		schemaKeys := make([]string, 0, len(props))
-		for k := range props {
+		syntheticArgs := make(map[string]any, len(props))
+		wantWire := make(map[string]string, len(props))
+		for k, rawProp := range props {
 			schemaKeys = append(schemaKeys, k)
+			argVal, wireVal := syntheticSentinelForProperty(t, tc.name, k, rawProp)
+			syntheticArgs[k] = argVal
+			wantWire[k] = wireVal
 		}
-		wantKeys := append([]string(nil), routeKeys...)
+
+		req, err := ResolveRoute(tc.name, syntheticArgs)
+		if err != nil {
+			t.Errorf("ResolveRoute(%s, syntheticArgs) err = %v", tc.name, err)
+			continue
+		}
+
+		emittedKeys := make([]string, 0, len(req.Query)+len(tc.pathParams))
+		for k, gotVal := range req.Query {
+			emittedKeys = append(emittedKeys, k)
+			if expectedVal, declared := wantWire[k]; declared && gotVal != expectedVal {
+				t.Errorf("%s: ResolveRoute query[%q] = %q, want %q", tc.name, k, gotVal, expectedVal)
+			}
+		}
+
+		pathSegments := strings.Split(req.Path, "/")
+		for _, param := range tc.pathParams {
+			if _, alsoInQuery := req.Query[param]; alsoInQuery {
+				t.Errorf("%s: path-bound parameter %q was also emitted in req.Query", tc.name, param)
+				continue
+			}
+			expectedVal, declared := wantWire[param]
+			if !declared {
+				t.Errorf("%s: path-bound parameter %q is not declared in inputSchema.properties", tc.name, param)
+				continue
+			}
+			if !slices.Contains(pathSegments, url.PathEscape(expectedVal)) {
+				t.Errorf("%s: req.Path %q does not contain escaped path parameter %s=%q", tc.name, req.Path, param, expectedVal)
+				continue
+			}
+			emittedKeys = append(emittedKeys, param)
+		}
+
 		slices.Sort(schemaKeys)
-		slices.Sort(wantKeys)
-		if !slices.Equal(schemaKeys, wantKeys) {
-			t.Errorf("%s schema/handler key drift:\n schema: %v\nhandler: %v", toolName, schemaKeys, wantKeys)
+		slices.Sort(emittedKeys)
+		if !slices.Equal(schemaKeys, emittedKeys) {
+			t.Errorf("%s schema/handler key drift via ResolveRoute:\n schema: %v\nemitted: %v", tc.name, schemaKeys, emittedKeys)
 		}
+	}
+}
+
+func syntheticSentinelForProperty(t *testing.T, toolName, propName string, rawProp any) (any, string) {
+	t.Helper()
+	if propName == "cve_id" {
+		return "CVE-2026-42043", "CVE-2026-42043"
+	}
+	prop, ok := rawProp.(map[string]any)
+	if !ok {
+		t.Fatalf("%s.%s: property schema is %T, want map[string]any", toolName, propName, rawProp)
+	}
+	if rawEnum, hasEnum := prop["enum"]; hasEnum {
+		switch vals := rawEnum.(type) {
+		case []any:
+			if len(vals) > 0 {
+				return vals[0], fmt.Sprint(vals[0])
+			}
+		case []string:
+			if len(vals) > 0 {
+				return vals[0], vals[0]
+			}
+		}
+	}
+	switch typ, _ := prop["type"].(string); typ {
+	case "string":
+		return "x", "x"
+	case "boolean":
+		return true, "true"
+	case "integer":
+		return 5, "5"
+	case "number":
+		return 5.5, "5.5"
+	default:
+		t.Fatalf("%s.%s: unsupported property schema type %v", toolName, propName, prop["type"])
+		return nil, ""
 	}
 }

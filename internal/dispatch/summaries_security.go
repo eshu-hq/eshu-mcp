@@ -14,6 +14,11 @@ func summarizeSecurityFindingsSummary(data map[string]any) string {
 	if data == nil {
 		return ""
 	}
+	_, hasTotal := data["total_findings"]
+	_, hasGroups := data["groups"]
+	if !hasTotal && !hasGroups {
+		return ""
+	}
 	groupBy := stringVal(data, "group_by")
 	if groupBy == "" {
 		groupBy = "account_id"
@@ -69,6 +74,27 @@ func summarizeCVECorrelation(data map[string]any) string {
 	return strings.Join(parts, "; ")
 }
 
+// postureSectionAvailable reports whether a posture domain map is present and
+// not explicitly marked unavailable ("available": false).
+func postureSectionAvailable(section map[string]any) bool {
+	if section == nil {
+		return false
+	}
+	if raw, ok := section["available"]; ok {
+		if avail, isBool := raw.(bool); isBool && !avail {
+			return false
+		}
+	}
+	return true
+}
+
+func formatPostureSection(section map[string]any, unavailable string, render func(map[string]any) string) string {
+	if !postureSectionAvailable(section) {
+		return unavailable
+	}
+	return render(section)
+}
+
 // summarizeDevSecOpsPosture renders a compact, deterministic summary for
 // get_devsecops_posture (GET /api/v0/security/posture).
 func summarizeDevSecOpsPosture(data map[string]any) string {
@@ -84,11 +110,21 @@ func summarizeDevSecOpsPosture(data map[string]any) string {
 		return ""
 	}
 	parts := []string{
-		fmt.Sprintf("code impact: %d finding(s)", intVal(code, "total_findings")),
-		fmt.Sprintf("cloud findings: %d", intVal(cloud, "total_findings")),
-		fmt.Sprintf("toxic hosts: %d", intVal(toxic, "unique_hosts")),
-		fmt.Sprintf("secret candidates: %d", intVal(secrets, "candidate_count")),
-		fmt.Sprintf("collectors: %d/%d live", intVal(collectors, "live"), intVal(collectors, "total")),
+		formatPostureSection(code, "code supply chain: unavailable", func(s map[string]any) string {
+			return fmt.Sprintf("code impact: %d finding(s)", intVal(s, "total_findings"))
+		}),
+		formatPostureSection(cloud, "cloud findings: unavailable", func(s map[string]any) string {
+			return fmt.Sprintf("cloud findings: %d", intVal(s, "total_findings"))
+		}),
+		formatPostureSection(toxic, "toxic hosts: unavailable", func(s map[string]any) string {
+			return fmt.Sprintf("toxic hosts: %d", intVal(s, "unique_hosts"))
+		}),
+		formatPostureSection(secrets, "secret candidates: unavailable", func(s map[string]any) string {
+			return fmt.Sprintf("secret candidates: %d", intVal(s, "candidate_count"))
+		}),
+		formatPostureSection(collectors, "collectors: unavailable", func(s map[string]any) string {
+			return fmt.Sprintf("collectors: %d/%d live", intVal(s, "live"), intVal(s, "total"))
+		}),
 	}
 	return "posture — " + strings.Join(parts, ", ")
 }
