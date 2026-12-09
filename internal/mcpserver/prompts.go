@@ -137,11 +137,11 @@ func renderPrompt(name string, args map[string]string) (mcpPromptGetResult, erro
 1. Bound blast radius first: call `+"`count_supply_chain_impact_findings`"+` with `+"`{\"cve_id\": %q}`"+`.
 2. Inspect advisory evidence: call `+"`list_advisory_evidence`"+` with `+"`{\"cve_id\": %q}`"+` to confirm severity, affected packages, and fixed versions.
 3. Enumerate impacted targets: call `+"`list_supply_chain_impact_findings`"+` with `+"`{\"cve_id\": %q, \"limit\": 20}`"+` (if `+"`pagination`"+` reports total_pages > 10, switch to `+"`get_supply_chain_impact_inventory`"+` with `+"`{\"cve_id\": %q}`"+` instead of paging exhaustively).
-4. Reconcile scanner alerts: call `+"`count_security_alert_reconciliations`"+` and `+"`list_security_alert_reconciliations`"+` with `+"`{\"cve_id\": %q, \"limit\": 20}`"+`.
-5. Export audit evidence: call `+"`export_supply_chain_impact_packet`"+` with `+"`{\"cve_id\": %q}`"+`.
+4. Reconcile scanner alerts: call `+"`count_security_alert_reconciliations`"+` with `+"`{\"cve_id\": %q}`"+` and `+"`list_security_alert_reconciliations`"+` with `+"`{\"cve_id\": %q, \"limit\": 20}`"+`.
+5. Export audit evidence: call `+"`export_supply_chain_impact_packet`"+` with a `+"`finding_id`"+` discovered in step 3 (or pair `+"`cve_id`"+` %q with a `+"`repository_id`"+` or `+"`package_id`"+` discovered in step 3).
 
 Summarize impacted repositories, workloads, remediation versions, and explicitly report truth.level, `+"`omissions`"+`, and `+"`missing_evidence`"+`.`,
-				cveID, cveID, cveID, cveID, cveID, cveID, cveID),
+				cveID, cveID, cveID, cveID, cveID, cveID, cveID, cveID),
 		), nil
 
 	case promptNameInvestigateHost:
@@ -169,16 +169,16 @@ Report network exposure, IAM privileges, vulnerabilities, owning repositories, a
 			return mcpPromptGetResult{}, err
 		}
 		scopeLabel := "estate-wide"
-		cloudFilter := `{"group_by": "provider"}`
+		cloudFilter := `{"group_by": "account_id"}`
 		toxicFilter := `{"limit": 20}`
 		findingsFilter := `{"severity": "CRITICAL", "limit": 20}`
-		driftFilter := `{"limit": 20}`
+		driftStep := `call ` + "`count_cloud_resources`" + ` with ` + "`{\"group_by\": \"management_origin\"}`" + `, then scope ` + "`list_cloud_runtime_drift_findings`" + ` and ` + "`find_unmanaged_resources`" + ` with an ` + "`account_id`" + ` discovered in step 2 (use ` + "`get_iac_management_status`" + ` only to drill into a specific discovered resource ` + "`arn`" + ` with its ` + "`account_id`" + `)`
 		if accountID != "" {
 			scopeLabel = fmt.Sprintf("account %s", accountID)
 			cloudFilter = fmt.Sprintf(`{"account_id": %q, "group_by": "resource_type"}`, accountID)
 			toxicFilter = fmt.Sprintf(`{"account": %q, "limit": 20}`, accountID)
 			findingsFilter = fmt.Sprintf(`{"account_id": %q, "severity": "CRITICAL", "limit": 20}`, accountID)
-			driftFilter = fmt.Sprintf(`{"account_id": %q, "limit": 20}`, accountID)
+			driftStep = fmt.Sprintf(`call `+"`list_cloud_runtime_drift_findings`"+` with `+"`{\"account_id\": %q, \"limit\": 20}`"+` and `+"`find_unmanaged_resources`"+` with `+"`{\"account_id\": %q, \"limit\": 20}`"+` (use `+"`get_iac_management_status`"+` only to drill into a specific discovered resource `+"`arn`"+` with `+"`account_id`"+` %q)`, accountID, accountID, accountID)
 		}
 		return promptResult(
 			fmt.Sprintf("Read-only DevSecOps posture playbook (%s)", scopeLabel),
@@ -188,10 +188,10 @@ Report network exposure, IAM privileges, vulnerabilities, owning repositories, a
 2. Bound cloud footprint first: call `+"`count_cloud_resources`"+` with `+"`%s`"+`.
 3. Prioritize compound risk: call `+"`list_toxic_exposure_combinations`"+` with `+"`%s`"+`.
 4. Review high-severity cloud and supply-chain risk in parallel: call `+"`list_security_findings`"+` with `+"`%s`"+` and `+"`count_supply_chain_impact_findings`"+`.
-5. Assess IaC governance and runtime drift: call `+"`list_cloud_runtime_drift_findings`"+` with `+"`%s`"+` and `+"`get_iac_management_status`"+`.
+5. Assess IaC governance and runtime drift: %s.
 
 Follow `+"`pagination`"+` rules (switch to count/inventory rollups if total_pages > 10) and include truth.level, `+"`omissions`"+`, and `+"`missing_evidence`"+` in the summary.`,
-				scopeLabel, cloudFilter, toxicFilter, findingsFilter, driftFilter),
+				scopeLabel, cloudFilter, toxicFilter, findingsFilter, driftStep),
 		), nil
 
 	case promptNameAuditRepoRisk:

@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	registry "github.com/eshu-hq/eshu-mcp"
+	"github.com/eshu-hq/eshu-mcp/internal/router"
 )
 
 func TestPromptsListReturnsFourDevSecOpsPlaybooks(t *testing.T) {
@@ -101,18 +102,23 @@ func TestPromptsGetAllFourPlaybooksAndReferencedTools(t *testing.T) {
 		"account_id":       true,
 		"repo_id":          true,
 		"repository_id":    true,
+		"finding_id":       true,
+		"package_id":       true,
+		"arn":              true,
 		"pagination":       true,
 		"next_args":        true,
 		"omissions":        true,
 		"missing_evidence": true,
 	}
 	toolTokenRe := regexp.MustCompile("`([a-z][a-z0-9_]+)`")
+	toolRecipeRe := regexp.MustCompile("`([a-z][a-z0-9_]+)`\\s+with\\s+`(\\{[^`]+\\})`")
 
 	cases := []struct {
-		name         string
-		promptName   string
-		arguments    map[string]string
-		wantContains []string
+		name            string
+		promptName      string
+		arguments       map[string]string
+		wantContains    []string
+		wantNotContains []string
 	}{
 		{
 			name:       "triage-cve normalizes lowercase cve_id",
@@ -123,7 +129,15 @@ func TestPromptsGetAllFourPlaybooksAndReferencedTools(t *testing.T) {
 				"count_supply_chain_impact_findings",
 				"list_advisory_evidence",
 				"list_supply_chain_impact_findings",
+				"`count_security_alert_reconciliations` with `{\"cve_id\": \"CVE-2025-12345\"}`",
+				"`list_security_alert_reconciliations` with `{\"cve_id\": \"CVE-2025-12345\", \"limit\": 20}`",
+				"finding_id",
+				"repository_id",
+				"package_id",
 				"read-only",
+			},
+			wantNotContains: []string{
+				"`export_supply_chain_impact_packet` with `{\"cve_id\": \"CVE-2025-12345\"}`",
 			},
 		},
 		{
@@ -144,10 +158,18 @@ func TestPromptsGetAllFourPlaybooksAndReferencedTools(t *testing.T) {
 			arguments:  nil,
 			wantContains: []string{
 				"eshu://estate/context",
-				"count_cloud_resources",
+				"`count_cloud_resources` with `{\"group_by\": \"account_id\"}`",
+				"`count_cloud_resources` with `{\"group_by\": \"management_origin\"}`",
 				"list_toxic_exposure_combinations",
 				"list_security_findings",
+				"list_cloud_runtime_drift_findings",
+				"find_unmanaged_resources",
 				"estate-wide",
+			},
+			wantNotContains: []string{
+				`"group_by": "provider"`,
+				"`list_cloud_runtime_drift_findings` with `{\"limit\": 20}`",
+				"and `get_iac_management_status`.",
 			},
 		},
 		{
@@ -159,6 +181,12 @@ func TestPromptsGetAllFourPlaybooksAndReferencedTools(t *testing.T) {
 				"count_cloud_resources",
 				"list_toxic_exposure_combinations",
 				"list_security_findings",
+				"`list_cloud_runtime_drift_findings` with `{\"account_id\": \"acct-demo-001\", \"limit\": 20}`",
+				"`find_unmanaged_resources` with `{\"account_id\": \"acct-demo-001\", \"limit\": 20}`",
+				"get_iac_management_status",
+			},
+			wantNotContains: []string{
+				"and `get_iac_management_status`.",
 			},
 		},
 		{
@@ -223,6 +251,11 @@ func TestPromptsGetAllFourPlaybooksAndReferencedTools(t *testing.T) {
 					t.Errorf("prompt %q text missing %q\ntext:\n%s", tc.promptName, want, text)
 				}
 			}
+			for _, forbid := range tc.wantNotContains {
+				if strings.Contains(text, forbid) {
+					t.Errorf("prompt %q text must not contain %q\ntext:\n%s", tc.promptName, forbid, text)
+				}
+			}
 
 			// Verify every backtick-quoted snake_case token is either a real
 			// registered Eshu MCP tool or an allowed argument/envelope token.
@@ -239,6 +272,29 @@ func TestPromptsGetAllFourPlaybooksAndReferencedTools(t *testing.T) {
 			}
 			if toolRefs < 3 {
 				t.Errorf("prompt %q referenced only %d registered tools, want >= 3", tc.promptName, toolRefs)
+			}
+
+			// Verify every inline `tool_name` with `{...}` JSON recipe parses
+			// cleanly and satisfies the tool's registered JSON Schema.
+			recipeMatches := toolRecipeRe.FindAllStringSubmatch(text, -1)
+			if len(recipeMatches) < 3 {
+				t.Errorf("prompt %q matched only %d inline JSON tool recipes, want >= 3", tc.promptName, len(recipeMatches))
+			}
+			for _, m := range recipeMatches {
+				toolName, rawArgs := m[1], m[2]
+				def, ok := registry.Definition(toolName)
+				if !ok {
+					t.Errorf("prompt %q recipe references unregistered tool %q", tc.promptName, toolName)
+					continue
+				}
+				var parsed map[string]any
+				if err := json.Unmarshal([]byte(rawArgs), &parsed); err != nil {
+					t.Errorf("prompt %q recipe for %q has invalid JSON %s: %v", tc.promptName, toolName, rawArgs, err)
+					continue
+				}
+				if errs := router.ValidateArguments(def.InputSchema, parsed); len(errs) != 0 {
+					t.Errorf("prompt %q recipe %s with %s failed schema validation: %+v", tc.promptName, toolName, rawArgs, errs)
+				}
 			}
 		})
 	}

@@ -6,9 +6,7 @@ package mcpserver
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"net/http"
 	"slices"
 	"strings"
 	"sync"
@@ -53,7 +51,7 @@ Every paginated Eshu tool response includes a ` + "`pagination`" + ` block under
 
 1. **Forward ` + "`next_args`" + ` verbatim**: pass ` + "`pagination.next_args`" + ` directly as the next call's arguments. Never hand-craft offsets or decode cursors, and preserve all original filters.
 2. **Switch to rollups when ` + "`total_pages > 10`" + `**: stop exhaustive paging and call ` + "`suggested_rollup_tool`" + ` (or a ` + "`count_*`" + `, ` + "`get_*_inventory`" + `, or ` + "`get_*_summary`" + ` tool) or narrow filters (` + "`repo_id`" + `, ` + "`account_id`" + `, ` + "`environment`" + `, ` + "`severity`" + `).
-3. **Check truth metadata**: read payloads under ` + "`data`" + ` and inspect ` + "`truth.level`" + `, ` + "`truth.truncated`" + `, ` + "`truth.omissions`" + `, and ` + "`truth.missing_evidence`" + ` before claiming completeness.
+3. **Check truth metadata**: read payloads under ` + "`data`" + ` and inspect ` + "`truth.level`" + `, ` + "`truth.truncated`" + `, ` + "`truth.omissions`" + `, and ` + "`data.missing_evidence`" + ` (when present) before claiming completeness.
 `
 
 type mcpResource struct {
@@ -244,7 +242,7 @@ func (s *Server) handleReadResource(ctx context.Context, id any, rawParams json.
 			},
 		}
 	default:
-		return s.errorResponse(id, -32602, fmt.Sprintf("resource not found: %s", truncateForLog(uri)))
+		return s.errorResponse(id, -32002, fmt.Sprintf("resource not found: %s", truncateForLog(uri)))
 	}
 }
 
@@ -278,9 +276,16 @@ func (s *Server) readEstateContext(ctx context.Context, authHeader string) strin
 	}
 
 	encoded := marshalBoundedEstateContext(snap)
-	if !snap.Degraded {
-		s.estateCache.set(key, encoded)
+	if snap.Degraded {
+		if _, isCore := s.estateProvider.(*CoreEstateContextProvider); !isCore {
+			s.logger.Warn("mcp estate context partial degradation",
+				"capability_readiness", snap.CapabilityReadiness,
+				"note", snap.Note,
+			)
+		}
+		return encoded
 	}
+	s.estateCache.set(key, encoded)
 	return encoded
 }
 
@@ -332,152 +337,4 @@ func normalizeFamilies(in []string) []string {
 	}
 	slices.Sort(out)
 	return out
-}
-
-// CoreEstateContextProvider queries core's read-only status endpoints using
-// the caller's forwarded credential to populate eshu://estate/context.
-type CoreEstateContextProvider struct {
-	client CoreRawClient
-}
-
-// NewCoreEstateContextProvider constructs a live EstateContextProvider backed
-// by core's read-contract HTTP client.
-func NewCoreEstateContextProvider(client CoreRawClient) *CoreEstateContextProvider {
-	return &CoreEstateContextProvider{client: client}
-}
-
-// EstateContext fetches repository count from GET /api/v0/index-status and
-// collector family readiness from GET /api/v0/status/collector-readiness.
-func (p *CoreEstateContextProvider) EstateContext(ctx context.Context, authHeader string) (EstateContextSnapshot, error) {
-	if p == nil || p.client == nil {
-		return EstateContextSnapshot{}, errors.New("core estate context client is nil")
-	}
-
-	repoCount, idxErr := p.fetchIndexedRepoCount(ctx, authHeader)
-	observed, disabled, readyErr := p.fetchCollectorReadiness(ctx, authHeader)
-
-	if idxErr != nil && readyErr != nil {
-		return EstateContextSnapshot{}, fmt.Errorf("estate context upstream failed: index-status: %w; collector-readiness: %v", idxErr, readyErr)
-	}
-
-	snap := EstateContextSnapshot{
-		IndexedRepositories: repoCount,
-		ObservedCollectors:  observed,
-		DisabledCollectors:  disabled,
-	}
-	switch {
-	case idxErr != nil || readyErr != nil:
-		snap.Degraded = true
-		snap.CapabilityReadiness = "partial"
-		snap.Note = "partial upstream status; one status endpoint did not respond"
-	case len(observed) > 0:
-		snap.CapabilityReadiness = "ready"
-	default:
-		snap.CapabilityReadiness = "partial"
-	}
-	return snap, nil
-}
-
-func (p *CoreEstateContextProvider) fetchIndexedRepoCount(ctx context.Context, authHeader string) (*int, error) {
-	status, raw, err := p.client.DoRaw(ctx, readcontract.RawRequest{
-		Method: http.MethodGet,
-		Path:   "/api/v0/index-status",
-	}, authHeader)
-	if err != nil {
-		return nil, fmt.Errorf("index-status request: %w", err)
-	}
-	if status < 200 || status > 299 {
-		return nil, fmt.Errorf("index-status HTTP %d", status)
-	}
-	body, err := unwrapEnvelopeData(raw)
-	if err != nil {
-		return nil, fmt.Errorf("index-status decode: %w", err)
-	}
-	var payload struct {
-		RepositoryCount *int `json:"repository_count"`
-	}
-	if err := json.Unmarshal(body, &payload); err != nil {
-		return nil, fmt.Errorf("index-status payload: %w", err)
-	}
-	return payload.RepositoryCount, nil
-}
-
-func (p *CoreEstateContextProvider) fetchCollectorReadiness(ctx context.Context, authHeader string) ([]string, []string, error) {
-	status, raw, err := p.client.DoRaw(ctx, readcontract.RawRequest{
-		Method: http.MethodGet,
-		Path:   "/api/v0/status/collector-readiness",
-	}, authHeader)
-	if err != nil {
-		return nil, nil, fmt.Errorf("collector-readiness request: %w", err)
-	}
-	if status < 200 || status > 299 {
-		return nil, nil, fmt.Errorf("collector-readiness HTTP %d", status)
-	}
-	body, err := unwrapEnvelopeData(raw)
-	if err != nil {
-		return nil, nil, fmt.Errorf("collector-readiness decode: %w", err)
-	}
-	var payload struct {
-		Readiness []struct {
-			CollectorKind    string `json:"collector_kind"`
-			PromotionState   string `json:"promotion_state"`
-			ObservationCount int    `json:"observation_count"`
-		} `json:"readiness"`
-	}
-	if err := json.Unmarshal(body, &payload); err != nil {
-		return nil, nil, fmt.Errorf("collector-readiness payload: %w", err)
-	}
-
-	observedSet := map[string]struct{}{}
-	disabledSet := map[string]struct{}{}
-	for _, entry := range payload.Readiness {
-		kind := strings.TrimSpace(entry.CollectorKind)
-		if kind == "" {
-			continue
-		}
-		if isObservedCollectorState(entry.PromotionState, entry.ObservationCount) {
-			observedSet[kind] = struct{}{}
-		} else {
-			disabledSet[kind] = struct{}{}
-		}
-	}
-	observed := make([]string, 0, len(observedSet))
-	for kind := range observedSet {
-		observed = append(observed, kind)
-		delete(disabledSet, kind)
-	}
-	disabled := make([]string, 0, len(disabledSet))
-	for kind := range disabledSet {
-		disabled = append(disabled, kind)
-	}
-	slices.Sort(observed)
-	slices.Sort(disabled)
-	return observed, disabled, nil
-}
-
-func isObservedCollectorState(state string, observationCount int) bool {
-	switch strings.ToLower(strings.TrimSpace(state)) {
-	case "implemented", "partial", "stale", "failed":
-		return true
-	case "disabled", "unsupported", "gated", "permission_hidden":
-		return false
-	default:
-		return observationCount > 0
-	}
-}
-
-// unwrapEnvelopeData extracts the "data" field when core answers in the
-// canonical {data, truth, error} envelope, or returns raw unchanged for plain
-// JSON responses.
-func unwrapEnvelopeData(raw []byte) ([]byte, error) {
-	var envelope struct {
-		Data json.RawMessage `json:"data"`
-	}
-	if err := json.Unmarshal(raw, &envelope); err != nil {
-		return nil, err
-	}
-	if len(envelope.Data) > 0 && string(envelope.Data) != "null" {
-		return envelope.Data, nil
-	}
-	return raw, nil
 }

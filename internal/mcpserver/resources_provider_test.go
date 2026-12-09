@@ -4,8 +4,11 @@
 package mcpserver
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -93,6 +96,9 @@ func TestCoreEstateContextProviderPartialAndFailureModes(t *testing.T) {
 	t.Run("nil client returns error", func(t *testing.T) {
 		t.Parallel()
 		var p *CoreEstateContextProvider
+		if p.WithLogger(slog.New(slog.NewTextHandler(io.Discard, nil))) != nil {
+			t.Fatal("expected nil from (*CoreEstateContextProvider)(nil).WithLogger")
+		}
 		if _, err := p.EstateContext(context.Background(), "Bearer k"); err == nil {
 			t.Fatal("expected error for nil provider")
 		}
@@ -149,12 +155,21 @@ func TestCoreEstateContextProviderPartialAndFailureModes(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewClient: %v", err)
 		}
-		snap, err := NewCoreEstateContextProvider(client).EstateContext(context.Background(), "Bearer k")
+		var logBuf bytes.Buffer
+		logger := slog.New(slog.NewTextHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelWarn}))
+		snap, err := NewCoreEstateContextProvider(client).WithLogger(logger).EstateContext(context.Background(), "Bearer secret-readiness-token")
 		if err != nil {
 			t.Fatalf("EstateContext() error = %v", err)
 		}
 		if !snap.Degraded || snap.CapabilityReadiness != "partial" || snap.IndexedRepositories == nil || *snap.IndexedRepositories != 4 {
 			t.Errorf("partial degraded snap = %+v", snap)
+		}
+		logged := logBuf.String()
+		if !strings.Contains(logged, "level=WARN") || !strings.Contains(logged, collectorReadinessPath) || !strings.Contains(logged, "503") {
+			t.Errorf("expected WARN naming %s and HTTP 503, got: %s", collectorReadinessPath, logged)
+		}
+		if strings.Contains(logged, "secret-readiness-token") || strings.Contains(logged, "Bearer") {
+			t.Errorf("partial degradation log leaked credentials: %s", logged)
 		}
 	})
 
@@ -192,6 +207,145 @@ func TestCoreEstateContextProviderPartialAndFailureModes(t *testing.T) {
 			t.Fatal("expected error on invalid JSON payloads")
 		}
 	})
+
+	t.Run("hanging first endpoint does not starve second endpoint", func(t *testing.T) {
+		t.Parallel()
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/api/v0/index-status" {
+				<-r.Context().Done()
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			if _, err := io.WriteString(w, `{"data":{"readiness":[{"collector_kind":"aws","promotion_state":"implemented","observation_count":2}]}}`); err != nil {
+				t.Errorf("write readiness: %v", err)
+			}
+		}))
+		defer srv.Close()
+
+		client, err := readcontract.NewClient(readcontract.DefaultConfig(srv.URL, ""))
+		if err != nil {
+			t.Fatalf("NewClient: %v", err)
+		}
+		var logBuf bytes.Buffer
+		logger := slog.New(slog.NewTextHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelWarn}))
+		ctx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+		defer cancel()
+
+		snap, err := NewCoreEstateContextProvider(client).WithLogger(logger).EstateContext(ctx, "Bearer secret-caller-token")
+		if err != nil {
+			t.Fatalf("EstateContext() failed when first endpoint hung, want partial degradation: %v", err)
+		}
+		if !snap.Degraded || snap.CapabilityReadiness != "partial" {
+			t.Errorf("snap = %+v, want degraded partial", snap)
+		}
+		if got := strings.Join(snap.ObservedCollectors, ","); got != "aws" {
+			t.Errorf("ObservedCollectors = %q, want aws", got)
+		}
+		logged := logBuf.String()
+		if !strings.Contains(logged, "level=WARN") || !strings.Contains(logged, indexStatusPath) || !strings.Contains(logged, "deadline") {
+			t.Errorf("expected WARN naming %s and deadline cause, got: %s", indexStatusPath, logged)
+		}
+		if strings.Contains(logged, "secret-caller-token") || strings.Contains(logged, "Bearer") {
+			t.Errorf("partial degradation log leaked credentials: %s", logged)
+		}
+	})
+
+	t.Run("both endpoints failing wraps both errors", func(t *testing.T) {
+		t.Parallel()
+		errIdx := errors.New("index backend down")
+		errReady := errors.New("readiness backend down")
+		stub := stubRawClientFunc(func(_ context.Context, route readcontract.RawRequest, _ string) (int, []byte, error) {
+			if route.Path == "/api/v0/index-status" {
+				return 0, nil, errIdx
+			}
+			return 0, nil, errReady
+		})
+
+		_, err := NewCoreEstateContextProvider(stub).EstateContext(context.Background(), "Bearer k")
+		if err == nil {
+			t.Fatal("expected error when both endpoints fail")
+		}
+		if !errors.Is(err, errIdx) {
+			t.Errorf("errors.Is(err, errIdx) = false, err = %v", err)
+		}
+		if !errors.Is(err, errReady) {
+			t.Errorf("errors.Is(err, errReady) = false, err = %v", err)
+		}
+	})
+}
+
+type stubRawClientFunc func(ctx context.Context, route readcontract.RawRequest, authHeader string) (int, []byte, error)
+
+func (f stubRawClientFunc) DoRaw(ctx context.Context, route readcontract.RawRequest, authHeader string) (int, []byte, error) {
+	return f(ctx, route, authHeader)
+}
+
+func TestEstateContextCacheConcurrentAccess(t *testing.T) {
+	t.Parallel()
+
+	cache := newEstateContextCache()
+	cache.maxEntries = 16
+	cache.ttl = 50 * time.Millisecond
+
+	var wg sync.WaitGroup
+	for g := range 12 {
+		wg.Add(1)
+		go func(id int) {
+			defer wg.Done()
+			for i := range 50 {
+				key := fmt.Sprintf("tenant-%d|key-%d", id%4, i%24)
+				val := fmt.Sprintf(`{"g":%d,"i":%d}`, id, i)
+				cache.set(key, val)
+				_, _ = cache.get(key)
+			}
+		}(g)
+	}
+	wg.Wait()
+}
+
+func TestServerReadEstateContextLogsPartialDegradationWithoutCaching(t *testing.T) {
+	t.Parallel()
+
+	var logBuf bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelWarn}))
+	provider := &stubEstateProvider{
+		fn: func(_ context.Context, _ string) (EstateContextSnapshot, error) {
+			return EstateContextSnapshot{
+				IndexedRepositories: intPtr(5),
+				ObservedCollectors:  []string{"git"},
+				CapabilityReadiness: "partial",
+				Degraded:            true,
+				Note:                "collector readiness temporarily unavailable",
+			}, nil
+		},
+	}
+
+	srv := NewServer(registry.Definitions(), nil, logger, "eshu-mcp-test", "test",
+		WithEstateContextProvider(provider))
+	mux := srv.Handler(nil)
+
+	for id := 1; id <= 2; id++ {
+		status, decoded := postMessage(t, mux,
+			fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"method":"resources/read","params":{"uri":"eshu://estate/context"}}`, id),
+			"Bearer secret-partial-token")
+		if status != http.StatusOK {
+			t.Fatalf("status = %d, want 200", status)
+		}
+		_, text := firstResourceText(t, decoded)
+		if !strings.Contains(text, `"degraded":true`) {
+			t.Errorf("expected degraded snapshot, got: %s", text)
+		}
+	}
+	if got := provider.callCount(); got != 2 {
+		t.Errorf("provider calls = %d, want 2 (degraded snapshot must not be cached)", got)
+	}
+	logged := logBuf.String()
+	if !strings.Contains(logged, "level=WARN") || !strings.Contains(logged, "partial degradation") {
+		t.Errorf("expected WARN for partial degradation, got: %s", logged)
+	}
+	if strings.Contains(logged, "secret-partial-token") || strings.Contains(logged, "Bearer") {
+		t.Errorf("partial degradation log leaked credentials: %s", logged)
+	}
 }
 
 func TestEstateContextCacheEvictionAndBoundingHelpers(t *testing.T) {

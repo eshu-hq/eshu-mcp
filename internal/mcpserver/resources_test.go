@@ -167,11 +167,18 @@ func TestResourcesReadPaginationContract(t *testing.T) {
 		"next_args",
 		"suggested_rollup_tool",
 		"total_pages > 10",
+		"truth.level",
+		"truth.truncated",
+		"truth.omissions",
+		"data.missing_evidence",
 	}
 	for _, token := range requiredTokens {
 		if !strings.Contains(text, token) {
 			t.Errorf("pagination contract missing %q", token)
 		}
+	}
+	if strings.Contains(text, "truth.missing_evidence") {
+		t.Errorf("pagination contract must not reference truth.missing_evidence; missing_evidence lives under data")
 	}
 }
 
@@ -434,21 +441,25 @@ func TestResourcesReadUnknownAndInvalidParamsErrors(t *testing.T) {
 	cases := []struct {
 		name       string
 		body       string
+		wantCode   int
 		wantSubstr string
 	}{
 		{
 			name:       "unknown uri",
 			body:       `{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"eshu://does/not/exist"}}`,
+			wantCode:   -32002,
 			wantSubstr: "resource not found",
 		},
 		{
 			name:       "missing uri",
 			body:       `{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{}}`,
+			wantCode:   -32602,
 			wantSubstr: "uri",
 		},
 		{
 			name:       "malformed params",
 			body:       `{"jsonrpc":"2.0","id":3,"method":"resources/read","params":"bad"}`,
+			wantCode:   -32602,
 			wantSubstr: "invalid params",
 		},
 	}
@@ -461,8 +472,8 @@ func TestResourcesReadUnknownAndInvalidParamsErrors(t *testing.T) {
 				t.Fatalf("status = %d, want 200", status)
 			}
 			rpcErr := mustMap(t, decoded["error"])
-			if rpcErr["code"] != float64(-32602) {
-				t.Errorf("error.code = %#v, want -32602", rpcErr["code"])
+			if rpcErr["code"] != float64(tc.wantCode) {
+				t.Errorf("error.code = %#v, want %d", rpcErr["code"], tc.wantCode)
 			}
 			msg := mustString(t, rpcErr["message"])
 			if !strings.Contains(strings.ToLower(msg), tc.wantSubstr) {
