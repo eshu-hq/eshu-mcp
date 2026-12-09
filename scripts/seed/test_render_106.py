@@ -20,6 +20,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
 import parity_overlays_106 as overlay  # noqa: E402
+from test_render_110 import strip_110_overlay  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PRE_106_FIXTURE_PATH = (
@@ -34,11 +35,11 @@ def _canonical_json_sha256(value):
 
 
 def strip_106_overlay(defs_doc, sweep_doc, fixture=None):
-    """Return copies of served docs with #106 new tools removed and 6 existing tools restored."""
+    """Return copies of served docs with #110/#106 overlays removed and 6 existing tools restored."""
     if fixture is None:
         fixture = json.loads(PRE_106_FIXTURE_PATH.read_text(encoding="utf-8"))
     pre_existing = fixture["affected_existing_tools"]
-    defs = copy.deepcopy(defs_doc)
+    defs = strip_110_overlay(defs_doc)
     defs["source"].pop("note", None)
     rebuilt_tools = []
     for tool in defs["registry_tools"]:

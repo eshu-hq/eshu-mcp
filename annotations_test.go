@@ -72,8 +72,8 @@ func TestToolDefinitionsCarryReadOnlyAnnotations(t *testing.T) {
 	assertReadOnlyAnnotationsWire(t, "Definition/"+single.Name, single)
 
 	routerTools := RouterTools()
-	if len(routerTools) != 2 {
-		t.Fatalf("len(RouterTools()) = %d, want 2", len(routerTools))
+	if len(routerTools) != 3 {
+		t.Fatalf("len(RouterTools()) = %d, want 3", len(routerTools))
 	}
 	for _, tool := range routerTools {
 		assertReadOnlyAnnotationsWire(t, "RouterTools/"+tool.Name, tool)

@@ -27,15 +27,23 @@ func TestDefinitionsMatchRegistryContract(t *testing.T) {
 		if tool.Description == "" {
 			t.Errorf("Definitions()[%d] has an empty description", i)
 		}
+		if tool.Title == "" {
+			t.Errorf("Definitions()[%d] (%s) has an empty title", i, tool.Name)
+		}
 		schema, ok := tool.InputSchema.(map[string]any)
 		if !ok || schema["type"] != "object" {
 			t.Errorf("Definitions()[%d] schema is not an object map", i)
 		}
 	}
 
-	pair := RouterTools()
-	if len(pair) != 2 || pair[0].Name != "find_tool" || pair[1].Name != "call_tool" {
-		t.Fatalf("RouterTools() = %v, want [find_tool call_tool]", pair)
+	routerTools := RouterTools()
+	if len(routerTools) != 3 || routerTools[0].Name != "find_tool" || routerTools[1].Name != "call_tool" || routerTools[2].Name != "batch_call_tools" {
+		t.Fatalf("RouterTools() = %v, want [find_tool call_tool batch_call_tools]", routerTools)
+	}
+	for _, tool := range routerTools {
+		if tool.Title == "" {
+			t.Errorf("RouterTools(%q) has an empty title", tool.Name)
+		}
 	}
 
 	known := map[string]bool{}

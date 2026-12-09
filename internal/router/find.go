@@ -118,12 +118,13 @@ type RankerBuilder func(tools []registry.ToolDefinition) Ranker
 
 // candidateView is the wire form of one find_tool candidate.
 type candidateView struct {
-	Name        string         `json:"name"`
-	Why         string         `json:"why"`
-	Cost        string         `json:"cost"`
-	InputSchema any            `json:"inputSchema"`
-	Example     map[string]any `json:"example"`
-	Score       float64        `json:"score"`
+	Name               string                  `json:"name"`
+	Why                string                  `json:"why"`
+	Cost               string                  `json:"cost"`
+	CollectorReadiness CollectorReadinessState `json:"collector_readiness"`
+	InputSchema        any                     `json:"inputSchema"`
+	Example            map[string]any          `json:"example"`
+	Score              float64                 `json:"score"`
 }
 
 // findResponse is the find_tool structured result: the ranked candidates,
@@ -154,6 +155,10 @@ func (e *Engine) Find(ctx context.Context, req Request, args map[string]any) Too
 			return errorResult("mcp_router_unknown_tool", "no registered tool is named "+q.Name,
 				map[string]any{"tool": q.Name, "suggestions": e.closestAllowedNames(q.Name, allowed)})
 		}
+		var snap ReadinessSnapshot
+		if e.readiness != nil {
+			snap = e.readiness.Snapshot(ctx, req.Session, req.AuthHeader)
+		}
 		tool := e.registry[q.Name]
 		cost := e.costs[tool.Name]
 		if cost == "" {
@@ -166,31 +171,59 @@ func (e *Engine) Find(ctx context.Context, req Request, args map[string]any) Too
 				Cost:        cost,
 				InputSchema: tool.InputSchema,
 				Score:       1.0,
-			})},
+			}, ResolveToolReadiness(tool.Name, snap))},
 		}, false)
 	}
 	if e.ranker == nil {
 		return errorResult("mcp_router_ranker_unavailable", "find_tool has no ranker configured on this server", nil)
 	}
 
+	var snap ReadinessSnapshot
+	if e.readiness != nil {
+		snap = e.readiness.Snapshot(ctx, req.Session, req.AuthHeader)
+	}
+	hasDisabled := snap.HasDisabled()
+	rankQuery := q
+	if hasDisabled && rankQuery.Limit < MaxLimit {
+		rankQuery.Limit = MaxLimit
+	}
+
 	// Hand the ranker the caller's visible slice unchanged on every call, so
 	// the ranker can key its index on it; allowed carries the per-call filter.
-	ranked, err := e.ranker.Rank(ctx, q, req.Visible, allowed)
+	ranked, err := e.ranker.Rank(ctx, rankQuery, req.Visible, allowed)
 	if err != nil {
 		e.logger.Warn("mcp router: ranker failed", "error", err)
 		return errorResult("mcp_router_rank_failed", "find_tool could not rank tools: "+err.Error(), nil)
 	}
 
-	resp := findResponse{Candidates: make([]candidateView, 0, len(ranked))}
+	views := make([]candidateView, 0, len(ranked))
 	for _, c := range ranked {
 		// Re-check the ranker's output: a ranker that ignores allowed must
-		// still not leak a tool, and the limit holds whatever it returns.
-		if !allowed(c.Name) || len(resp.Candidates) >= q.Limit {
+		// still not leak a tool.
+		if !allowed(c.Name) {
 			continue
 		}
-		resp.Candidates = append(resp.Candidates, e.view(c))
+		state := ResolveToolReadiness(c.Name, snap)
+		v := e.view(c, state)
+		if state == ReadinessDisabled {
+			v.Score *= disabledScoreMultiplier
+		}
+		views = append(views, v)
 	}
-	return jsonResult(resp, false)
+	if hasDisabled && len(views) > 1 {
+		sort.SliceStable(views, func(i, j int) bool {
+			if views[i].Score != views[j].Score {
+				return views[i].Score > views[j].Score
+			}
+			di := views[i].CollectorReadiness == ReadinessDisabled
+			dj := views[j].CollectorReadiness == ReadinessDisabled
+			return !di && dj
+		})
+	}
+	if len(views) > q.Limit {
+		views = views[:q.Limit]
+	}
+	return jsonResult(findResponse{Candidates: views}, false)
 }
 
 // rankable is the visible set as a name lookup.
@@ -216,7 +249,7 @@ func (e *Engine) allowedFunc(visible map[string]bool) func(string) bool {
 	}
 }
 
-func (e *Engine) view(c Candidate) candidateView {
+func (e *Engine) view(c Candidate, readiness CollectorReadinessState) candidateView {
 	schema := c.InputSchema
 	if schema == nil {
 		schema = e.registry[c.Name].InputSchema
@@ -225,7 +258,18 @@ func (e *Engine) view(c Candidate) candidateView {
 	if example == nil {
 		example = e.examples[c.Name]
 	}
-	return candidateView{Name: c.Name, Why: c.Why, Cost: c.Cost, InputSchema: schema, Example: example, Score: c.Score}
+	if readiness == "" {
+		readiness = ReadinessUnknown
+	}
+	return candidateView{
+		Name:               c.Name,
+		Why:                c.Why,
+		Cost:               c.Cost,
+		CollectorReadiness: readiness,
+		InputSchema:        schema,
+		Example:            example,
+		Score:              c.Score,
+	}
 }
 
 // boundFindRequest enforces MaxIntentBytes, MaxAnchorValueBytes, and the

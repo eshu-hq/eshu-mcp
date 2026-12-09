@@ -50,7 +50,7 @@ func TestCallRefusesRouterTargets(t *testing.T) {
 	t.Parallel()
 
 	engine := testEngine()
-	for _, name := range []string{"find_tool", "call_tool", "ask"} {
+	for _, name := range []string{"find_tool", "call_tool", "batch_call_tools", "ask"} {
 		out := engine.Call(context.Background(), Request{Dispatch: testDispatch(nil)},
 			map[string]any{"name": name, "arguments": map[string]any{}})
 		if out.Dispatched {
@@ -257,7 +257,8 @@ func TestFindWithoutRankerIsUnavailable(t *testing.T) {
 }
 
 // TestAdvertiseSurfaces proves every tool surface advertises the pinned set:
-// the full registry, the router pair, or the core set plus the pair.
+// the full registry, the router tools, or the core DevSecOps set plus the
+// router tools.
 func TestAdvertiseSurfaces(t *testing.T) {
 	t.Parallel()
 
@@ -265,31 +266,48 @@ func TestAdvertiseSurfaces(t *testing.T) {
 	if got := Advertise(all, SurfaceFull); len(got) != 191 {
 		t.Errorf("Advertise(full) = %d tools, want 191", len(got))
 	}
-	pair := Advertise(all, SurfaceRouter)
-	if len(pair) != 2 || pair[0].Name != "find_tool" || pair[1].Name != "call_tool" {
-		t.Errorf("Advertise(router) = %v, want [find_tool call_tool]", toolNames(pair))
+	routerTools := Advertise(all, SurfaceRouter)
+	if len(routerTools) != 3 || routerTools[0].Name != "find_tool" || routerTools[1].Name != "call_tool" || routerTools[2].Name != "batch_call_tools" {
+		t.Errorf("Advertise(router) = %v, want [find_tool call_tool batch_call_tools]", toolNames(routerTools))
 	}
 	core := Advertise(all, SurfaceCoreRouter)
-	if len(core) != 12 {
-		t.Errorf("Advertise(core_router) = %d tools, want 10 core + pair", len(core))
+	coreCount := len(registry.CoreRouterNames())
+	if len(core) != coreCount+3 {
+		t.Errorf("Advertise(core_router) = %d tools, want %d core + 3 router tools", len(core), coreCount)
 	}
-	if core[10].Name != "find_tool" || core[11].Name != "call_tool" {
-		t.Errorf("Advertise(core_router) tail = %v, want the router pair", toolNames(core[10:]))
+	if core[coreCount].Name != "find_tool" || core[coreCount+1].Name != "call_tool" || core[coreCount+2].Name != "batch_call_tools" {
+		t.Errorf("Advertise(core_router) tail = %v, want the router tools", toolNames(core[coreCount:]))
 	}
-	for _, tool := range core[:10] {
-		if tool.Name == "find_tool" || tool.Name == "call_tool" {
+	coreSet := make(map[string]bool, coreCount)
+	for _, tool := range core[:coreCount] {
+		if tool.Name == "find_tool" || tool.Name == "call_tool" || tool.Name == "batch_call_tools" {
 			t.Errorf("Advertise(core_router) head contains router tool %q", tool.Name)
+		}
+		coreSet[tool.Name] = true
+	}
+	for _, flagship := range []string{
+		"find_code",
+		"get_index_status",
+		"count_supply_chain_impact_findings",
+		"count_security_findings",
+		"investigate_host_blast_radius",
+		"correlate_cve_end_to_end",
+		"trace_repo_to_infrastructure",
+		"get_devsecops_posture",
+	} {
+		if !coreSet[flagship] {
+			t.Errorf("Advertise(core_router) missing flagship tool %q (got %v)", flagship, toolNames(core[:coreCount]))
 		}
 	}
 }
 
-// TestInterceptsNamesRouterTools proves only the router pair routes through
+// TestInterceptsNamesRouterTools proves only the router tools route through
 // the Host.
 func TestInterceptsNamesRouterTools(t *testing.T) {
 	t.Parallel()
 
-	if !Intercepts(FindToolName) || !Intercepts(CallToolName) {
-		t.Error("Intercepts() misses a router tool, want both intercepted")
+	if !Intercepts(FindToolName) || !Intercepts(CallToolName) || !Intercepts(BatchCallToolName) {
+		t.Error("Intercepts() misses a router tool, want all three intercepted")
 	}
 	if Intercepts("find_code") || Intercepts("ask") {
 		t.Error("Intercepts() claims a registry tool, want registry tools dispatched directly")

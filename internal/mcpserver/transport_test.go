@@ -384,8 +384,8 @@ func TestRouterSurfaces(t *testing.T) {
 	}
 	result := mustMap(t, decoded["result"])
 	tools := mustSlice(t, result["tools"])
-	if len(tools) != 2 {
-		t.Errorf("router surface serves %d tools, want [find_tool call_tool]", len(tools))
+	if len(tools) != 3 {
+		t.Errorf("router surface serves %d tools, want [find_tool call_tool batch_call_tools]", len(tools))
 	}
 
 	_, decoded = postMessage(t, mux,

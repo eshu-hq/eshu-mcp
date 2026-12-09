@@ -113,6 +113,15 @@ func WithRouterRanker(build router.RankerBuilder) ServerOption {
 	}
 }
 
+// WithRouterReadiness configures the per-principal collector-readiness
+// provider used to annotate find_tool candidates and softly downrank tools
+// backed by disabled collectors. Nil leaves candidates annotated as "unknown".
+func WithRouterReadiness(provider router.ReadinessProvider) ServerOption {
+	return func(s *Server) {
+		s.router.Readiness = provider
+	}
+}
+
 // WithToolSurface sets the tool surface tools/list advertises. It changes
 // advertisement only: tools/call dispatches every registered tool whatever
 // the surface.
@@ -387,7 +396,12 @@ func (s *Server) callTool(ctx context.Context, params mcpToolCallParams, authHea
 	newConfig := func() router.Config {
 		return router.Config{Registry: s.tools, Resolve: dispatch.ResolveRoute, Logger: s.logger}
 	}
-	req := router.Request{Visible: s.tools, Session: principalKey(ctx), Dispatch: run}
+	req := router.Request{
+		Visible:    s.tools,
+		Session:    estateCacheKey(ctx, authHeader),
+		AuthHeader: authHeader,
+		Dispatch:   run,
+	}
 	return s.router.Serve(ctx, newConfig, req, params.Name, params.Arguments)
 }
 

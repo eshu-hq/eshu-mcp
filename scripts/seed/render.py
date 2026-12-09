@@ -57,6 +57,9 @@ from parity_overlays_106 import (
     apply_contract_parity_106,
     apply_sweep_parity_106,
 )
+from parity_overlays_110 import (
+    apply_contract_parity_110,
+)
 
 # Deliberate edge contract (eshu-hq/eshu-mcp#61): unconditional core
 # requirements the source schemas omit, plus the selector sentences that
@@ -476,6 +479,16 @@ def main():
     with open(tools_path, encoding="utf-8") as handle:
         tools_doc = json.load(handle)
 
+    def render_tool(tool):
+        entry = {
+            "name": tool["name"],
+            "description": tool["description"],
+            "inputSchema": sort_deep(tool["input_schema"]),
+        }
+        if isinstance(tool.get("title"), str) and tool["title"].strip():
+            entry["title"] = tool["title"]
+        return entry
+
     consts = facts["source_constants"]
     definitions = {
         "contract_version": "v1",
@@ -484,29 +497,15 @@ def main():
             "commit": args.commit,
             "census_test": "go/internal/mcp/tool_registry_census_test.go",
             "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go",
-            "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106 overlays; tools/list serves registry_tools in order.",
+            "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110 overlays; tools/list serves registry_tools in order.",
             "bounds": {
                 "content_search_max_offset": consts["content_search_max_offset"],
                 "envelope_mime": consts["envelope_mime"],
                 "protocol_versions": consts["protocol_versions"],
             },
         },
-        "registry_tools": [
-            {
-                "name": tool["name"],
-                "description": tool["description"],
-                "inputSchema": sort_deep(tool["input_schema"]),
-            }
-            for tool in registry
-        ],
-        "router_tools": [
-            {
-                "name": tool["name"],
-                "description": tool["description"],
-                "inputSchema": sort_deep(tool["input_schema"]),
-            }
-            for tool in facts["router_pair"]
-        ],
+        "registry_tools": [render_tool(tool) for tool in registry],
+        "router_tools": [render_tool(tool) for tool in facts["router_pair"]],
         "examples": {name: facts["examples"][name] for name in names},
         "core_router_names": facts["core_router_names"],
         "production_hidden": sorted(facts["production_hidden"]),
@@ -526,6 +525,7 @@ def main():
     router_applied = apply_router_closed_world(definitions)
     router_anchors_applied = apply_router_security_cloud_anchors(definitions)
     router_find_name_applied = apply_router_find_tool_exact_name(definitions)
+    parity_110_applied = apply_contract_parity_110(definitions)
 
     final_names = [tool["name"] for tool in definitions["registry_tools"]]
     if len(final_names) != len(set(final_names)):
@@ -570,9 +570,9 @@ def main():
     )
 
     print(f"registry tools: {len(final_names)}")
-    print(f"router tools: {len(facts['router_pair'])}")
+    print(f"router tools: {len(definitions['router_tools'])}")
     print(f"resolution tools: {len(resolutions)}")
-    print(f"core router names: {len(facts['core_router_names'])}")
+    print(f"core router names: {len(definitions['core_router_names'])}")
     print(f"production hidden: {sorted(facts['production_hidden'])}")
     print(f"router catalog rows: {len(definitions['router_catalog'])}")
     print(f"contract parity (#12319) applications: {len(parity_applied)}")
@@ -594,6 +594,7 @@ def main():
     print(f"router closed-world applications: {len(router_applied)}")
     print(f"router security/cloud anchor applications: {len(router_anchors_applied)}")
     print(f"router find_tool exact-name applications: {len(router_find_name_applied)}")
+    print(f"contract parity (#110) applications: {len(parity_110_applied)}")
 
 
 if __name__ == "__main__":

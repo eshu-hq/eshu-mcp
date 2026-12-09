@@ -28,6 +28,8 @@ type Host struct {
 	// NewRanker, when set, builds Ranker once in Prepare. The command wires
 	// the catalog-free lexical ranker (internal/router/rank) here.
 	NewRanker RankerBuilder
+	// Readiness supplies per-principal collector-readiness badges for find_tool.
+	Readiness ReadinessProvider
 
 	// logger is the Prepare-supplied logger the ranker increment will use.
 	// It stays nil until the first Prepare call.
@@ -65,10 +67,16 @@ func (h *Host) Serve(ctx context.Context, newConfig func() Config, req Request, 
 		if cfg.Ranker == nil {
 			cfg.Ranker = h.Ranker
 		}
+		if cfg.Readiness == nil {
+			cfg.Readiness = h.Readiness
+		}
 		h.engine = NewEngine(cfg)
 	})
-	if name == FindToolName {
+	switch name {
+	case FindToolName:
 		return h.engine.Find(ctx, req, args)
+	case BatchCallToolName:
+		return h.engine.BatchCall(ctx, req, args)
 	}
 	out := h.engine.Call(ctx, req, args)
 	switch {

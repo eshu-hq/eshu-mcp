@@ -69,6 +69,26 @@ class CheckParityTest(unittest.TestCase):
         mod.check_catalog(bad_cost, order, "bad-cost", bad_cost_failures)
         self.assertTrue(bad_cost_failures)
 
+    def test_check_titles_negative_controls(self):
+        mod = load_check_parity()
+        defs_doc = json.loads((REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tool_definitions.json").read_text(encoding="utf-8"))
+
+        ok_failures = []
+        mod.check_titles(defs_doc, "valid", ok_failures)
+        self.assertEqual(ok_failures, [])
+
+        missing_reg = copy.deepcopy(defs_doc)
+        missing_reg["registry_tools"][0].pop("title", None)
+        missing_reg_failures = []
+        mod.check_titles(missing_reg, "missing-reg", missing_reg_failures)
+        self.assertTrue(missing_reg_failures)
+
+        blank_router = copy.deepcopy(defs_doc)
+        blank_router["router_tools"][0]["title"] = "   "
+        blank_router_failures = []
+        mod.check_titles(blank_router, "blank-router", blank_router_failures)
+        self.assertTrue(blank_router_failures)
+
 
 if __name__ == "__main__":
     unittest.main()

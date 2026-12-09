@@ -467,6 +467,11 @@ func TestToolsListOutputSchemaByProtocolVersion(t *testing.T) {
 	if _, ok := callProps["data"]; !ok {
 		t.Errorf("call_tool outputSchema missing envelope data: %v", callProps)
 	}
+	batchMap := mustMap(t, routerTools[2])
+	batchProps := mustMap(t, mustMap(t, batchMap["outputSchema"])["properties"])
+	if _, ok := batchProps["results"]; !ok {
+		t.Errorf("batch_call_tools outputSchema missing results: %v", batchProps)
+	}
 }
 
 func TestStreamableHTTPBodyCapReturns413(t *testing.T) {

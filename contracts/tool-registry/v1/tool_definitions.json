@@ -1,16 +1,16 @@
 {
   "contract_version": "v1",
   "core_router_names": [
+    "find_code",
     "search_file_content",
-    "get_service_context",
-    "get_file_content",
-    "find_cross_repo_dead_code",
-    "search_semantic_context",
-    "investigate_dead_code",
-    "plan_developer_change",
-    "get_file_lines",
-    "analyze_pre_change_impact",
-    "get_repo_story"
+    "get_repo_story",
+    "get_index_status",
+    "count_supply_chain_impact_findings",
+    "trace_repo_to_infrastructure",
+    "investigate_host_blast_radius",
+    "count_security_findings",
+    "correlate_cve_end_to_end",
+    "get_devsecops_posture"
   ],
   "examples": {
     "analyze_code_relationships": {
@@ -456,7 +456,8 @@
         ],
         "type": "object"
       },
-      "name": "find_code"
+      "name": "find_code",
+      "title": "Find Code"
     },
     {
       "description": "Find exact or fuzzy symbol definitions with bounded, paged results (default 20 rows) and source handles. Each row's source_cache is clipped to 4,096 bytes; a clipped row carries source_cache_clipped, and the response reports source_cache_clip_bytes and source_cache_clipped_rows. A row docstring, and every echo of it in the row, is clipped to 512 bytes the same way (docstring_clipped, docstring_total_bytes; the response reports docstring_clip_bytes and docstring_clipped_rows). Use get_entity_content with the row's entity_id for the full body and docstring. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected.",
@@ -512,7 +513,8 @@
         ],
         "type": "object"
       },
-      "name": "find_symbol"
+      "name": "find_symbol",
+      "title": "Find Symbol"
     },
     {
       "description": "Inspect bounded structural code inventory such as functions, classes, top-level file elements, dataclasses, documented functions, decorated methods, classes with a method, and super calls (default 20 rows). Provide at least one scope filter: repo_id, file_path, language, entity_kind, or symbol. Each row's source_cache is clipped to 4,096 bytes; a clipped row carries source_cache_clipped, and the response reports source_cache_clip_bytes and source_cache_clipped_rows. A row docstring, and every echo of it in the row, is clipped to 512 bytes the same way (docstring_clipped, docstring_total_bytes; the response reports docstring_clip_bytes and docstring_clipped_rows). Use get_entity_content with the row's entity_id for the full body and docstring. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected.",
@@ -581,7 +583,8 @@
         },
         "type": "object"
       },
-      "name": "inspect_code_inventory"
+      "name": "inspect_code_inventory",
+      "title": "Inspect Code Inventory"
     },
     {
       "description": "Investigate bounded import and module dependency questions such as imports by file, importers, package imports, bounded simple Python file-import cycles, Go package-import cycles, TS/JS package-import cycles, and cross-module calls. Cycles enumerate rotation-deduplicated simple cycles up to max_cycle_length (default 5) after excluding type-only and deferred IMPORTS edges, labelling each cycle runtime, ambiguous (an inferred edge), or flags_unknown (an edge written before the import flags existed); enumeration stops at 1,000 cycles or a fixed step budget and reports truncated:true with the stop reason; page on has_more and next_offset, since truncated stays true on every page of a stopped run. Go cycles run at package level over the projector's file-to-package mapping: pass language=go, and read the file and module slots as package import paths. TS/JS cycles run at package level over the projector's file-to-package mapping: pass language=typescript, tsx, or javascript, and read the file and module slots as npm package names. Provide at least one scope filter: repo_id, source_file, target_file, source_module, target_module, or target_module_prefix. target_file applies only to cycle and cross-module queries. target_module_prefix matches Module names by prefix (STARTS WITH on the module-name index, e.g. @scope/ or github.com/acme/); it is mutually exclusive with target_module and an explicitly empty prefix is rejected. external_only drops relative (./x, ../y) and absolute (/abs) specifiers, keeping bare package names; it applies only to the module-matching reads. Candidate scans above 25,000 rows fail with an instruction to narrow scope. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected.",
@@ -657,7 +660,8 @@
         },
         "type": "object"
       },
-      "name": "investigate_import_dependencies"
+      "name": "investigate_import_dependencies",
+      "title": "Investigate Import Dependencies"
     },
     {
       "description": "Inspect bounded call-graph metrics for recursive functions and highly connected hub functions within one repository. Requires repo_id and returns source handles, truncation, truth metadata, hub call-degree counts, and recursion evidence. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected.",
@@ -700,7 +704,8 @@
         ],
         "type": "object"
       },
-      "name": "inspect_call_graph_metrics"
+      "name": "inspect_call_graph_metrics",
+      "title": "Inspect Call Graph Metrics"
     },
     {
       "description": "Resolve an exact framework route handler from HANDLES_ROUTE truth, then return bounded CALLS callers/callees and impacted workloads/repositories. Dynamic or unsupported routes are reported without guessing handlers.",
@@ -746,7 +751,8 @@
         ],
         "type": "object"
       },
-      "name": "trace_route_callers"
+      "name": "trace_route_callers",
+      "title": "Trace Route Callers"
     },
     {
       "description": "Investigate a broad code topic or behavior with ranked files, symbols, coverage metadata, truncation, and exact next-call handles for source reads and relationship stories. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected.",
@@ -786,7 +792,8 @@
         ],
         "type": "object"
       },
-      "name": "investigate_code_topic"
+      "name": "investigate_code_topic",
+      "title": "Investigate Code Topic"
     },
     {
       "description": "Investigate potential hardcoded passwords, API keys, tokens, private keys, and risky literals from indexed content with redacted findings, suppression metadata, paging, and coverage. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected.",
@@ -835,7 +842,8 @@
         },
         "type": "object"
       },
-      "name": "investigate_hardcoded_secrets"
+      "name": "investigate_hardcoded_secrets",
+      "title": "Investigate Hardcoded Secrets"
     },
     {
       "description": "Get a bounded relationship story for one resolved code symbol, including ambiguity candidates, direct callers/callees/imports, per-row provenance blocks, optional transitive CALLS traversal, an optional token_budget that trims to fit and reports what was cut, truncation, and source handles. Provide target or entity_id. Scoped tokens receive only granted repositories, in the relationships, the class-hierarchy enrichment and the ambiguity candidate list alike; an ungranted repository selector is rejected.",
@@ -932,7 +940,8 @@
         },
         "type": "object"
       },
-      "name": "get_code_relationship_story"
+      "name": "get_code_relationship_story",
+      "title": "Get Code Relationship Story"
     },
     {
       "description": "Analyze code relationships like 'who calls this function' or 'class hierarchy'. Relationship-story query types return per-row provenance blocks. Supported query types include: find_callers, find_callees, find_all_callers, find_all_callees, find_cross_repo_callers, find_cross_repo_callees, find_importers, find_cross_repo_importers, who_modifies, class_hierarchy, cross_repo_class_hierarchy, overrides, cross_repo_overrides, dead_code, call_chain, find_cross_repo_call_chain, module_deps, variable_scope, find_complexity, find_functions_by_argument, find_functions_by_decorator. Every query type returns only granted repositories for a scoped token and rejects an ungranted repository selector. The remaining query types (who_modifies, module_deps, variable_scope, find_complexity, find_functions_by_argument, find_functions_by_decorator) dispatch to POST /api/v0/code/relationships with repo_id, target as the entity name, and an optional exact entity_id; that route has no limit or offset, so those are not applied to these query types (dead_code dispatches to POST /api/v0/code/dead-code): for a scoped token an entity outside the grant answers not found, and neighbours outside the grant, or with no repository, are omitted. Those responses carry outgoing_truncated and incoming_truncated; on the graph paths true means more neighbours exist in that direction than were returned, and on the content fallback it means a lookup reached its ceiling, so the list may be incomplete. Story query types require target or entity_id; route query types require target as the entity name (or entity_id); call_chain requires a start->end target or start_entity_id and end_entity_id; dead_code scans without one; calls missing the required selector are rejected.",
@@ -1067,7 +1076,8 @@
         ],
         "type": "object"
       },
-      "name": "analyze_code_relationships"
+      "name": "analyze_code_relationships",
+      "title": "Analyze Code Relationships"
     },
     {
       "description": "Find potentially unused functions (dead code) across the indexed codebase, optionally scoped to a canonical repository identifier and excluding functions with specific decorators. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected. A candidate whose only incoming edges come from repositories outside a scoped token's grant is kept and marked ambiguous with the permission_hidden_consumer reason, never reported as unused and never silently dropped.",
@@ -1099,7 +1109,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "find_dead_code"
+      "name": "find_dead_code",
+      "title": "Find Dead Code"
     },
     {
       "description": "Investigate dead-code candidates with coverage, language maturity, exactness blockers, candidate buckets, source handles, and conservative ambiguity for JavaScript/TypeScript precision risk. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected. A candidate whose only incoming edges come from repositories outside a scoped token's grant is kept and marked ambiguous with the permission_hidden_consumer reason, never reported as unused and never silently dropped.",
@@ -1137,7 +1148,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "investigate_dead_code"
+      "name": "investigate_dead_code",
+      "title": "Investigate Dead Code"
     },
     {
       "description": "Find dead-code candidates across an explicit producer repository and classify symbols kept live by deterministic consumer repository evidence. Ambiguous ownership or missing evidence, including a consumer repository with no reachability watermark, a truncated one, or an older-epoch one (consumer_coverage_incomplete), is returned as unknown instead of dead. consumer_coverage.incomplete names each such repository with a state (no_snapshot_yet and older_epoch: a snapshot is expected for this generation, not guaranteed, and it can stay missing for a long time on a delta generation or a full generation whose reducer work did not complete; truncated and no_active_scope: not expected), the generation_id, a retryable hint, and a plain-language reason and next_step; consumer_coverage.coverage_summary is one sentence over the listed gaps (it counts only what is listed, so a cut list says at least N); consumer_coverage.retryable is true only when every gap is retryable and the list was not cut. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected. A live_by_consumer row carries test_only_consumers: true when every consumer root is in a test file (liveness is unchanged, a test caller is a caller; the flag is absent otherwise; a test method is a reachability root only for C#, Java, Kotlin, Scala, Rust and Swift, so in Go, Python, JavaScript and TypeScript it appears only when another root, such as a main or script entry point, sits in a test path).",
@@ -1187,7 +1199,8 @@
         ],
         "type": "object"
       },
-      "name": "find_cross_repo_dead_code"
+      "name": "find_cross_repo_dead_code",
+      "title": "Find Cross-Repo Dead Code"
     },
     {
       "description": "Find unused or ambiguous Terraform modules, Helm charts, Kustomize paths, Ansible roles, and Docker Compose services across an explicit set of canonical repository identifiers. Without reducer-materialized reachability rows, a scope whose IaC content exceeds the 128 MiB analysis budget or includes a repository with more than 10,000 files returns HTTP 422 with no findings; narrow repo_ids. Provide repo_id or repo_ids; calls with neither are rejected.",
@@ -1230,7 +1243,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "find_dead_iac"
+      "name": "find_dead_iac",
+      "title": "Find Dead IaC"
     },
     {
       "description": "Find AWS cloud resources from active reducer drift facts. The default page is limited to resources with no Terraform config owner or only Terraform state ownership; explicitly select image_version_drift or value_comparison_inconclusive to inspect managed value drift or degraded comparison evidence. Provide scope_id or account_id; calls with neither are rejected.",
@@ -1269,7 +1283,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "find_unmanaged_resources"
+      "name": "find_unmanaged_resources",
+      "title": "Find Unmanaged Resources"
     },
     {
       "description": "Get the current read-only IaC management status and safety gate for one AWS stable resource identity. Provide scope_id or account_id plus arn or resource_id.",
@@ -1305,7 +1320,8 @@
         },
         "type": "object"
       },
-      "name": "get_iac_management_status"
+      "name": "get_iac_management_status",
+      "title": "Get IaC Management Status"
     },
     {
       "description": "Explain one AWS IaC management status with grouped cloud, Terraform, raw-tag, management evidence, redaction, and safety gate details. Provide scope_id or account_id plus arn or resource_id.",
@@ -1341,7 +1357,8 @@
         },
         "type": "object"
       },
-      "name": "explain_iac_management_status"
+      "name": "explain_iac_management_status",
+      "title": "Explain IaC Management Status"
     },
     {
       "description": "Generate read-only Terraform import-plan candidates from bounded AWS IaC management findings without running Terraform or mutating cloud state. Provide scope_id or account_id.",
@@ -1387,7 +1404,8 @@
         },
         "type": "object"
       },
-      "name": "propose_terraform_import_plan"
+      "name": "propose_terraform_import_plan",
+      "title": "Propose Terraform Import Plan"
     },
     {
       "description": "Compose one bounded, truth-labeled replatforming plan for a service or account scope from active AWS IaC management findings, with per-item source state, safety gate, owner candidates, and ready or refused Terraform import candidates. Items are ordered into deterministic migration waves (early-safe, review, then blocked last) and blast-radius groups from dependency and missing-evidence signals the findings already carry. Read-only: never runs Terraform, imports resources, or mutates cloud state. Provide scope_kind plus scope_id or account_id.",
@@ -1465,7 +1483,8 @@
         ],
         "type": "object"
       },
-      "name": "compose_replatforming_plan"
+      "name": "compose_replatforming_plan",
+      "title": "Compose Replatforming Plan"
     },
     {
       "description": "List active AWS runtime drift reducer findings with bounded filters, truth outcomes, and rejected promotion status. Provide scope_id or account_id.",
@@ -1507,7 +1526,8 @@
         },
         "type": "object"
       },
-      "name": "list_aws_runtime_drift_findings"
+      "name": "list_aws_runtime_drift_findings",
+      "title": "List AWS Runtime Drift Findings"
     },
     {
       "description": "List active Terraform config-vs-state drift reducer findings for one bounded state-snapshot scope, with the exact/derived/ambiguous/unresolved outcome and drift kind for each finding. \"derived\" means the finding's address may not match the real Terraform state address because it, or its paired config-side/state-side counterpart for the same resource, depended on an unresolved module-prefix fallback (a Terraform-Registry-shorthand misclassification, e.g. a repo whose top-level directory is literally \"terraform-aws-modules\", or a module chain deeper than the resolver's depth bound); both halves of a spurious added_in_config/added_in_state pair carry \"derived\" when the pairing is unambiguous, not only the config-side half -- check the finding's evidence array for the specific reason before trusting it as genuine drift. \"unresolved\" means backend-owner resolution found zero candidate config repos AT EVALUATION TIME, not that no owner exists: an unsynced repo and a genuinely untracked backend look identical today, and a later evaluation of the same generation can resolve to exact or ambiguous instead once an owning repo is present. A scope that has not resolved at evaluation time is reported as one \"unresolved\" finding, not an empty page, so it can be told apart from a scope that resolved cleanly and simply has no drift. Provider-neutral: config-vs-state drift is not cloud-specific. Provide scope_id.",
@@ -1548,7 +1568,8 @@
         ],
         "type": "object"
       },
-      "name": "list_terraform_config_state_drift_findings"
+      "name": "list_terraform_config_state_drift_findings",
+      "title": "List Terraform Config State Drift Findings"
     },
     {
       "description": "Summarize replatforming drift and readiness as bounded rollups by account, environment, and service over the provider-neutral source-state taxonomy (exact, derived, partial, ambiguous, stale, unavailable, unsupported, unknown, rejected) plus an import-ready vs needs-review vs refused readiness view. Ambiguous or missing attribution is counted under explicit buckets, never guessed. Provide scope_id or account_id.",
@@ -1586,7 +1607,8 @@
         },
         "type": "object"
       },
-      "name": "get_replatforming_rollups"
+      "name": "get_replatforming_rollups",
+      "title": "Get Replatforming Rollups"
     },
     {
       "description": "For each active AWS drift finding, compose a bounded ownership packet of owner, repository, module, service, and environment candidates with explicit ambiguity reasons, confidence, freshness, and the read-only safety gate. Candidates come from reducer-owned fields only; a single candidate is derived, never exact, and conflicting candidates are surfaced with ambiguity reasons rather than collapsed to a single guessed owner. Raw tags stay provenance-only and never become owner candidates. Provide scope_id or account_id.",
@@ -1624,7 +1646,8 @@
         },
         "type": "object"
       },
-      "name": "find_unmanaged_resource_owners"
+      "name": "find_unmanaged_resource_owners",
+      "title": "Find Unmanaged Resource Owners"
     },
     {
       "description": "Calculate the cyclomatic complexity of a specific function to measure its complexity. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected.",
@@ -1655,7 +1678,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "calculate_cyclomatic_complexity"
+      "name": "calculate_cyclomatic_complexity",
+      "title": "Calculate Cyclomatic Complexity"
     },
     {
       "description": "Find the most complex functions in the codebase based on cyclomatic complexity. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected.",
@@ -1674,7 +1698,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "find_most_complex_functions"
+      "name": "find_most_complex_functions",
+      "title": "Find Most Complex Functions"
     },
     {
       "description": "Inspect bounded code-quality and refactoring metrics for functions: complexity, function length, argument count, or combined refactoring candidates. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected.",
@@ -1739,7 +1764,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "inspect_code_quality"
+      "name": "inspect_code_quality",
+      "title": "Inspect Code Quality"
     },
     {
       "description": "Find parallel implementations in one repository: functions with identical token streams (exact), identical streams up to renaming (renamed), reducer-verified near-duplicate pairs (drifted), targets fronted by a canonical wrapper with cross-package direct callers (wrapper_bypass), or cohort members missing a call the cohort majority makes (convention_outlier), ranked members x tokens with reasons that sum to the score. Suppressions are counted per rule, never silent; truth level is derived. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected.",
@@ -1786,7 +1812,8 @@
         ],
         "type": "object"
       },
-      "name": "find_code_divergence"
+      "name": "find_code_divergence",
+      "title": "Find Code Divergence"
     },
     {
       "description": "Drill into one divergence finding addressed by kind and fingerprint: the same member shape as the findings report plus bounded follow-up calls with arguments filled in (call chain and file range per member). Truth level is derived. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected.",
@@ -1829,7 +1856,8 @@
         ],
         "type": "object"
       },
-      "name": "investigate_code_divergence"
+      "name": "investigate_code_divergence",
+      "title": "Investigate Code Divergence"
     },
     {
       "description": "One-call divergence rollup for one repository: counts of assembled post-suppression findings by kind, the total, and the top top_per_kind findings per kind in final score order, with per-rule suppression counts and per-kind truncation flags. A capped window marks its kind truncated so a quiet count is distinguishable from a complete one. A graph track the bounded read budget cuts short degrades to a counted graph-timeout suppression with its kind truncated instead of failing the call. Truth level is derived. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected.",
@@ -1857,7 +1885,8 @@
         ],
         "type": "object"
       },
-      "name": "report_code_divergence"
+      "name": "report_code_divergence",
+      "title": "Report Code Divergence"
     },
     {
       "description": "Fallback tool to run a direct, read-only Cypher query against the code graph. Shared-key/all-scope callers only: the query text is caller-supplied and unbounded, so it cannot be intersected against a tenant grant. A scoped or browser-session token is rejected before this tool's request ever reaches the graph.",
@@ -1880,7 +1909,8 @@
         ],
         "type": "object"
       },
-      "name": "execute_cypher_query"
+      "name": "execute_cypher_query",
+      "title": "Execute Cypher Query"
     },
     {
       "description": "Executes a read-only Cypher query and returns a bounded, renderable graph visualization packet (nodes and edges) projected from the graph nodes, relationships, and paths in the result. RETURN whole graph entities (for example RETURN n, r, m) rather than scalar properties; scalar columns are not renderable and yield an explicit unsupported packet. The query is bounded with an injected LIMIT and executed against a read-only session. Shared-key/all-scope callers only: the query text is caller-supplied and unbounded, so it cannot be intersected against a tenant grant. A scoped or browser-session token is rejected before this tool's request ever reaches the graph.",
@@ -1903,7 +1933,8 @@
         ],
         "type": "object"
       },
-      "name": "visualize_graph_query"
+      "name": "visualize_graph_query",
+      "title": "Visualize Graph Query"
     },
     {
       "description": "Search the pre-indexed package registry catalog (package bundles) by package name, namespace, or PURL. Supply a non-empty query or ecosystem scope; unscoped requests are rejected. Scoped (personal-token) callers see only packages whose visibility is public: private packages, and packages whose fact carries no visibility, are hidden, and an empty grant returns an empty page. Results are ordered by ecosystem, name, and package id, and truncated reports whether more matches exist than the limit.",
@@ -1937,7 +1968,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "search_registry_bundles"
+      "name": "search_registry_bundles",
+      "title": "Search Registry Bundles"
     },
     {
       "description": "List a bounded page of indexed repositories. For an exact indexed-repository count, use the authoritative total field, which is independent of page size; count is only the number of rows in the current page. Omit the name filter for the full inventory count: with name present total counts the filtered set. This tool is discovery (finding candidates from a partial name), not resolution: first hit is not identity, drill down with get_repository_stats. Full rows are for small limits; request compact (the default) for large pages such as limit=500. Cite list_indexed_repositories.total as the evidence source.",
@@ -1973,7 +2005,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "list_indexed_repositories"
+      "name": "list_indexed_repositories",
+      "title": "List Indexed Repositories"
     },
     {
       "description": "Get bounded read-model statistics about an indexed repository, scoped by repository selector.",
@@ -1987,7 +2020,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "get_repository_stats"
+      "name": "get_repository_stats",
+      "title": "Get Repository Stats"
     },
     {
       "description": "Execute a language-specific query to find code entities (functions, classes, structs, etc.) filtered by programming language. Supports 15 languages: c, cpp, csharp, dart, go, haskell, java, javascript, perl, python, ruby, rust, scala, swift, typescript. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected.",
@@ -2036,7 +2070,8 @@
         ],
         "type": "object"
       },
-      "name": "execute_language_query"
+      "name": "execute_language_query",
+      "title": "Execute Language Query"
     },
     {
       "description": "Find the transitive call chain between two functions by following CALLS edges in the code graph. Returns shortest paths up to a configurable depth. Scoped tokens receive only chains whose every hop is in a granted repository; an ungranted repository selector is rejected. Provide start or start_entity_id, and end or end_entity_id; calls missing either pair are rejected.",
@@ -2084,7 +2119,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "find_function_call_chain"
+      "name": "find_function_call_chain",
+      "title": "Find Function Call Chain"
     },
     {
       "description": "Compare up to K distinct simple call paths between two functions in one repository, shortest first with weakest-edge confidence per path. Bounded breadth-first traversal over one-hop graph reads (depth at most 6, default 4; paths at most 20, default 5). Single-repo v1: repo_id is required and cross_repo is refused. Scoped tokens receive only paths whose every hop is in a granted repository; an ungranted repository selector is rejected.",
@@ -2126,7 +2162,8 @@
         ],
         "type": "object"
       },
-      "name": "compare_code_paths"
+      "name": "compare_code_paths",
+      "title": "Compare Code Paths"
     },
     {
       "description": "Inspect bounded taint-path evidence for one repository, labeled as derived reducer evidence when present and partial when absent or ambiguous.",
@@ -2166,7 +2203,8 @@
         ],
         "type": "object"
       },
-      "name": "dispatch_taint_path"
+      "name": "dispatch_taint_path",
+      "title": "Dispatch Taint Path"
     },
     {
       "description": "Inspect bounded reaching-definition summaries for one repository from exact parser-emitted data-flow facts.",
@@ -2206,7 +2244,8 @@
         ],
         "type": "object"
       },
-      "name": "dispatch_reaching_def"
+      "name": "dispatch_reaching_def",
+      "title": "Dispatch Reaching Def"
     },
     {
       "description": "Inspect bounded control-flow graph summaries for one repository from exact parser-emitted data-flow facts.",
@@ -2246,7 +2285,8 @@
         ],
         "type": "object"
       },
-      "name": "dispatch_cfg_summary"
+      "name": "dispatch_cfg_summary",
+      "title": "Dispatch CFG Summary"
     },
     {
       "description": "Inspect bounded program-dependence summaries for one repository, labeled as partial derived summaries when control and def-use facts are combined.",
@@ -2286,7 +2326,8 @@
         ],
         "type": "object"
       },
-      "name": "dispatch_pdg_summary"
+      "name": "dispatch_pdg_summary",
+      "title": "Dispatch PDG Summary"
     },
     {
       "description": "Count indexed repositories and files for one language family without fetching per-repository coverage.",
@@ -2302,7 +2343,8 @@
         ],
         "type": "object"
       },
-      "name": "count_repositories_by_language"
+      "name": "count_repositories_by_language",
+      "title": "Count Repositories by Language"
     },
     {
       "description": "List a bounded page of indexed repositories that contain files for one language family.",
@@ -2332,7 +2374,8 @@
         ],
         "type": "object"
       },
-      "name": "list_repositories_by_language"
+      "name": "list_repositories_by_language",
+      "title": "List Repositories by Language"
     },
     {
       "description": "Return aggregate repository and file counts for indexed language buckets.",
@@ -2356,7 +2399,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "get_repository_language_inventory"
+      "name": "get_repository_language_inventory",
+      "title": "Get Repository Language Inventory"
     },
     {
       "description": "Get a high-level overview of the indexed ecosystem: repos, tiers, infrastructure counts, and cross-repo relationships.",
@@ -2365,7 +2409,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "get_ecosystem_overview"
+      "name": "get_ecosystem_overview",
+      "title": "Get Ecosystem Overview"
     },
     {
       "description": "Get a bounded, summary-first graph packet: hot entities (most-connected code functions by call degree), key relationship type counts, and a per-scope ecosystem map. Provide repo_id for the repo-scoped packet (hot entities, relationship counts, repo ecosystem map). Without repo_id only bounded ecosystem-wide label counts plus a note are returned; hot-entity ranking requires repo_id. Deterministic, truth-labeled, and never runs a whole-graph hot-entity scan.",
@@ -2386,7 +2431,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "get_graph_summary_packet"
+      "name": "get_graph_summary_packet",
+      "title": "Get Graph Summary Packet"
     },
     {
       "description": "Investigate deterministic cross-repository API contract impact without string similarity inference. HTTP provider evidence is supported; topic and grpc return explicit unsupported family states until deterministic projections land. Provide at least one of provider_repo_id, consumer_repo_id, repo_id, topic, or service_name; calls with none are rejected.",
@@ -2450,7 +2496,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "investigate_contract_impact"
+      "name": "investigate_contract_impact",
+      "title": "Investigate Contract Impact"
     },
     {
       "description": "Trace the full deployment chain for a service across ArgoCD Applications and ApplicationSets.",
@@ -2520,7 +2567,8 @@
         ],
         "type": "object"
       },
-      "name": "trace_deployment_chain"
+      "name": "trace_deployment_chain",
+      "title": "Trace Deployment Chain"
     },
     {
       "description": "Return a bounded story of the files, repositories, values layers, image tag sources, runtime settings, resource limits, and rendered targets that influence a service deployment. Provide service_name or workload_id.",
@@ -2549,7 +2597,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "investigate_deployment_config"
+      "name": "investigate_deployment_config",
+      "title": "Investigate Deployment Config"
     },
     {
       "description": "Find all repos and resources affected by changing a target. target and target_type are both required.",
@@ -2584,7 +2633,8 @@
         ],
         "type": "object"
       },
-      "name": "find_blast_radius"
+      "name": "find_blast_radius",
+      "title": "Find Blast Radius"
     },
     {
       "description": "Search infrastructure resources (cloud, K8s, Terraform, ArgoCD, Crossplane, Helm) by text or structured scope.",
@@ -2638,7 +2688,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "find_infra_resources"
+      "name": "find_infra_resources",
+      "title": "Find Infra Resources"
     },
     {
       "description": "Resolve a queue, database, cloud resource, Terraform resource, or Kubernetes object into a bounded investigation packet with workload users, provisioning repositories, source handles, ambiguity metadata, and next calls. Provide query or resource_id.",
@@ -2687,7 +2738,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "investigate_resource"
+      "name": "investigate_resource",
+      "title": "Investigate Resource"
     },
     {
       "description": "Analyze infrastructure relationships: what deploys what, what provisions what, what image a workload runs, what workloads run an image, or what image a Lambda function uses.",
@@ -2716,7 +2768,8 @@
         ],
         "type": "object"
       },
-      "name": "analyze_infra_relationships"
+      "name": "analyze_infra_relationships",
+      "title": "Analyze Infra Relationships"
     },
     {
       "description": "Get a lightweight identity and coverage summary for a repository: file count, languages, entity count, entity types, and indexing coverage state. Use this for a quick overview before calling get_repo_context, which returns the full enriched context including entry points, infrastructure, relationships, API surface, and deployment evidence. Provide exactly one of repo_id (preferred) or repo_name; the call is rejected if neither is set. Choose by need: get_repo_summary for counts and languages, get_repo_context for relationships, consumers, and API surface, or get_repo_story for a narrative with sections and drilldowns.",
@@ -2733,7 +2786,8 @@
         },
         "type": "object"
       },
-      "name": "get_repo_summary"
+      "name": "get_repo_summary",
+      "title": "Get Repo Summary"
     },
     {
       "description": "Get complete context for a repository in a single call. Accepts a repository selector such as canonical ID, name, repo slug, or indexed path. Choose by need: get_repo_summary for counts and languages, get_repo_context for relationships, consumers, and API surface, or get_repo_story for a narrative with sections and drilldowns.",
@@ -2757,7 +2811,8 @@
         ],
         "type": "object"
       },
-      "name": "get_repo_context"
+      "name": "get_repo_context",
+      "title": "Get Repo Context"
     },
     {
       "description": "Dereference a relationship evidence pointer by resolved_id and return durable source/target metadata, confidence_basis, evidence kinds, rationale, and preview details. A resolved_id is readable only while retention keeps its relationship generation: an id from a removed generation, including one read from a graph edge, answers not found like an id that never existed, so re-read the repository or service context for a current pointer.",
@@ -2773,7 +2828,8 @@
         ],
         "type": "object"
       },
-      "name": "get_relationship_evidence"
+      "name": "get_relationship_evidence",
+      "title": "Get Relationship Evidence"
     },
     {
       "description": "Analyze a base/head diff or explicit changed files before editing or landing a change, returning bounded affected code, graph impact, missing evidence, and next calls. Provide changed_paths with repo_id, changes with repo_id, target, service_name, or topic; calls with none are rejected.",
@@ -2893,7 +2949,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "analyze_pre_change_impact"
+      "name": "analyze_pre_change_impact",
+      "title": "Analyze Pre-Change Impact"
     },
     {
       "description": "Build a read-only developer_change_plan.v1 artifact from a base/head diff or explicit changed files, returning ordered actions, risk, tests, missing evidence, and bounded next calls. Provide changed_paths with repo_id, changes with repo_id, target, service_name, or topic; calls with none are rejected.",
@@ -3017,7 +3074,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "plan_developer_change"
+      "name": "plan_developer_change",
+      "title": "Plan Developer Change"
     },
     {
       "description": "List package registry package identities by package_id or ecosystem/name without inferring repository ownership; malformed rows are returned under identity_issues. Populated by the opt-in package_registry collector (off in a default deploy; enable with ESHU_COLLECTOR_INSTANCES_JSON plus registry credentials), so a default git-only deploy returns an empty page. Provide package_id or ecosystem; ecosystem is required when name is provided; calls with neither are rejected.",
@@ -3048,7 +3106,8 @@
         ],
         "type": "object"
       },
-      "name": "list_package_registry_packages"
+      "name": "list_package_registry_packages",
+      "title": "List Package Registry Packages"
     },
     {
       "description": "List package registry version identities for one Package.uid without inferring repository ownership. Populated by the opt-in package_registry collector (off in a default deploy; enable with ESHU_COLLECTOR_INSTANCES_JSON plus registry credentials), so a default git-only deploy returns an empty page.",
@@ -3072,7 +3131,8 @@
         ],
         "type": "object"
       },
-      "name": "list_package_registry_versions"
+      "name": "list_package_registry_versions",
+      "title": "List Package Registry Versions"
     },
     {
       "description": "Get a structured story for a repository. Accepts a repository selector such as canonical ID, name, repo slug, or indexed path. Choose by need: get_repo_summary for counts and languages, get_repo_context for relationships, consumers, and API surface, or get_repo_story for a narrative with sections and drilldowns.",
@@ -3096,7 +3156,8 @@
         ],
         "type": "object"
       },
-      "name": "get_repo_story"
+      "name": "get_repo_story",
+      "title": "Get Repo Story"
     },
     {
       "description": "Get repository-scoped durable coverage and completeness data for one repository selector.",
@@ -3112,7 +3173,8 @@
         ],
         "type": "object"
       },
-      "name": "get_repository_coverage"
+      "name": "get_repository_coverage",
+      "title": "Get Repository Coverage"
     },
     {
       "description": "Trace an infrastructure resource back to the code and repositories that own or configure it. Scoped (personal-token) callers get only paths whose terminal repository and every interior node their grant owns; a path through any other node is dropped whole, an ungranted start looks unknown, and truncated counts the raw page (#5167). The response then carries scoped: true and withheld_sections.",
@@ -3144,7 +3206,8 @@
         ],
         "type": "object"
       },
-      "name": "trace_resource_to_code"
+      "name": "trace_resource_to_code",
+      "title": "Trace Resource to Code"
     },
     {
       "description": "Explain the dependency path between two canonical entities. Scoped (personal-token) callers must own both endpoints (otherwise the answer is not found) and every node on the path (otherwise no path is returned, exactly as when none exists) (#5167). The response then carries scoped: true and withheld_sections.",
@@ -3170,7 +3233,8 @@
         ],
         "type": "object"
       },
-      "name": "explain_dependency_path"
+      "name": "explain_dependency_path",
+      "title": "Explain Dependency Path"
     },
     {
       "description": "Find the blast or change surface for a workload, cloud resource, or terraform module. Provide the target to analyze; target is required.",
@@ -3197,7 +3261,8 @@
         ],
         "type": "object"
       },
-      "name": "find_change_surface"
+      "name": "find_change_surface",
+      "title": "Find Change Surface"
     },
     {
       "description": "Investigate the code, repository, workload, infrastructure, and transitive impact surface for a service, module, resource, code topic, or changed path set in one bounded call. Provide at least one of target, service_name, workload_id, resource_id, module_id, topic, query, or changed_paths with repo_id; calls with none are rejected.",
@@ -3281,7 +3346,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "investigate_change_surface"
+      "name": "investigate_change_surface",
+      "title": "Investigate Change Surface"
     },
     {
       "description": "Compare the dependency surface for a workload across two environments with shared, dedicated, evidence, limitation, and next-call story fields.",
@@ -3314,7 +3380,8 @@
         ],
         "type": "object"
       },
-      "name": "compare_environments"
+      "name": "compare_environments",
+      "title": "Compare Environments"
     },
     {
       "description": "Return graph-backed infrastructure resource totals for one optional scope without paging through individual resources. Provides total resources and rollups by provider, environment, and label (CloudResource / TerraformResource / TerraformStateResource / K8sResource / CloudFormationResource / ArgoCDApplication / CrossplaneXRD / HelmChart / etc.). Pass `category` (k8s / terraform / argocd / crossplane / helm / cloud) to narrow the label set. Unscoped reads after the infra read model backfill report truth basis hybrid (content-derived nodes counted from the Postgres infra read model; CloudResource, TerraformStateResource, and Terraform-state TerraformModule / TerraformOutput nodes from the graph); scoped reads stay on the graph.",
@@ -3359,7 +3426,8 @@
         },
         "type": "object"
       },
-      "name": "count_infra_resources"
+      "name": "count_infra_resources",
+      "title": "Count Infra Resources"
     },
     {
       "description": "Return a paginated grouped count of graph-backed infrastructure resources along one dimension (provider, environment, resource_category, resource_service, label). Replaces the page-and-iterate caller pattern for ecosystem-level inventory questions. Narrow with `category` to restrict the label set. Unscoped reads after the infra read model backfill report truth basis hybrid, content_index when no graph read is needed, or authoritative_graph when only graph-served labels resolve (category=cloud); scoped reads stay on the graph.",
@@ -3424,7 +3492,8 @@
         },
         "type": "object"
       },
-      "name": "get_infra_resource_inventory"
+      "name": "get_infra_resource_inventory",
+      "title": "Get Infra Resource Inventory"
     },
     {
       "description": "List canonical multi-cloud resource identities (reducer_cloud_resource_identity) by bounded provider, scope, and management_origin filters. Returns provider, normalized identity, management_origin, per-layer evidence flags, provider-neutral source state, optional keyed tag fingerprints, optional bounded identity-policy evidence, and optional sanitized freshness evidence. Unsupported on lightweight local runtime. account_id/project_id/subscription_id are provider-SPECIFIC aliases (account_id->aws or cloudflare, project_id->gcp, subscription_id->azure): all three resolve against one shared canonical key with no per-provider disambiguation, so a numeric value could otherwise match the wrong provider's resource. Each alias REQUIRES its matching provider; omitting provider, or supplying a mismatched provider (e.g. provider=gcp with account_id), is rejected as invalid_argument. When an account_id/project_id/subscription_id-filtered call returns zero resources, check the response's warning_flags array before concluding the account does not exist.",
@@ -3479,7 +3548,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "list_cloud_resource_inventory"
+      "name": "list_cloud_resource_inventory",
+      "title": "List Cloud Resource Inventory"
     },
     {
       "description": "List runtime drift findings for a bounded canonical scope across aws, gcp, and azure, aggregating reducer_multi_cloud_runtime_drift_finding (gcp, azure) and reducer_aws_cloud_runtime_drift_finding (aws) in one query. Filterable by provider, canonical cloud_resource_uid, and finding_kind; cloud_resource_uid filtering matches only gcp/azure findings. Returns provider, normalized identity, finding_kind, management_status, provider-neutral source state, and refusal-safety posture; an aws-origin finding's safety verdict is derived through the same classification list_aws_runtime_drift_findings uses, so the identical row never disagrees across the two tools. Unsafe findings are reported as rejected, not omitted. Unsupported on lightweight local runtime. Provide scope_id, account_id, project_id, or subscription_id; calls with none are rejected.",
@@ -3536,7 +3606,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "list_cloud_runtime_drift_findings"
+      "name": "list_cloud_runtime_drift_findings",
+      "title": "List Cloud Runtime Drift Findings"
     },
     {
       "description": "List package-native dependency edges by Package.uid or PackageVersion.uid without inferring repository ownership or runtime consumption. Populated by the opt-in package_registry collector (off in a default deploy; enable with ESHU_COLLECTOR_INSTANCES_JSON plus registry credentials), so a default git-only deploy returns an empty page. Provide package_id or version_id; calls with neither are rejected.",
@@ -3568,7 +3639,8 @@
         },
         "type": "object"
       },
-      "name": "list_package_registry_dependencies"
+      "name": "list_package_registry_dependencies",
+      "title": "List Package Registry Dependencies"
     },
     {
       "description": "List reducer-owned package ownership candidates, publication evidence, and manifest-backed consumption correlations by package_id or repository_id. A correlation persists only after the opt-in package_registry collector populates registry identities to correlate against (off in a default deploy; enable with ESHU_COLLECTOR_INSTANCES_JSON plus registry credentials), so a default git-only deploy returns an empty page. Provide package_id or repository_id; calls with neither are rejected.",
@@ -3605,7 +3677,8 @@
         },
         "type": "object"
       },
-      "name": "list_package_registry_correlations"
+      "name": "list_package_registry_correlations",
+      "title": "List Package Registry Correlations"
     },
     {
       "description": "List reducer-owned correlation admission decisions by domain, scope, generation, state, or anchor. These rows explain admitted, rejected, ambiguous, stale, missing-evidence, and permission-hidden candidates before or beside canonical graph edges; they are not themselves canonical graph edges.",
@@ -3665,7 +3738,8 @@
         ],
         "type": "object"
       },
-      "name": "list_admission_decisions"
+      "name": "list_admission_decisions",
+      "title": "List Admission Decisions"
     },
     {
       "description": "Return graph-backed (:Package) totals for one optional scope without paging through individual packages. Provides total packages and a per-ecosystem rollup. Use before list_package_registry_packages when the question is a count, not a list.",
@@ -3699,7 +3773,8 @@
         },
         "type": "object"
       },
-      "name": "count_package_registry_packages"
+      "name": "count_package_registry_packages",
+      "title": "Count Package Registry Packages"
     },
     {
       "description": "Return a paginated grouped count of graph-backed (:Package) nodes along one dimension (ecosystem, registry, namespace, package_manager, visibility). Replaces the page-and-iterate caller pattern for ecosystem-level inventory questions.",
@@ -3759,7 +3834,8 @@
         },
         "type": "object"
       },
-      "name": "get_package_registry_package_inventory"
+      "name": "get_package_registry_package_inventory",
+      "title": "Get Package Registry Package Inventory"
     },
     {
       "description": "List reducer-owned CI/CD run, artifact, and environment correlations by run, repository, commit, artifact digest, image reference, or environment. Repository-scoped results include an evidence_summary that separates static workflow files, live run rows, run-to-artifact/image bridge evidence, and public-safe missing-hop classes. Live run rows come from the opt-in ci_cd_run collector polling the provider run API such as GitHub Actions (off in a default deploy; enable with ESHU_COLLECTOR_INSTANCES_JSON plus a provider token), so a default git-only deploy returns only static workflow evidence and no run correlation rows. Provide at least one of scope_id, repository_id, commit_sha, provider_run_id, artifact_digest, image_ref, or environment; calls with none are rejected.",
@@ -3826,7 +3902,8 @@
         },
         "type": "object"
       },
-      "name": "list_ci_cd_run_correlations"
+      "name": "list_ci_cd_run_correlations",
+      "title": "List CI/CD Run Correlations"
     },
     {
       "description": "Return reducer-owned CI/CD run correlation totals for one optional scope without paging through individual correlation rows. Provides total correlations and rollups by outcome, environment, and provider. Use before list_ci_cd_run_correlations when the question is a count, not a list.",
@@ -3874,7 +3951,8 @@
         },
         "type": "object"
       },
-      "name": "count_ci_cd_run_correlations"
+      "name": "count_ci_cd_run_correlations",
+      "title": "Count CI/CD Run Correlations"
     },
     {
       "description": "Return a paginated grouped count of reducer-owned CI/CD run correlations along one dimension (outcome, environment, repository_id, provider). Replaces the page-and-iterate caller pattern for ecosystem-level inventory questions.",
@@ -3947,7 +4025,8 @@
         },
         "type": "object"
       },
-      "name": "get_ci_cd_run_correlation_inventory"
+      "name": "get_ci_cd_run_correlation_inventory",
+      "title": "Get CI/CD Run Correlation Inventory"
     },
     {
       "description": "List reducer-owned service catalog ownership and drift correlations by entity, repository, service, workload, owner, or scope, including repository-local descriptor evidence and external confirmation state. Provide at least one of scope_id, entity_ref, repository_id, service_id, workload_id, or owner_ref; calls with none are rejected.",
@@ -4011,7 +4090,8 @@
         },
         "type": "object"
       },
-      "name": "list_service_catalog_correlations"
+      "name": "list_service_catalog_correlations",
+      "title": "List Service Catalog Correlations"
     },
     {
       "description": "List a repository's CODEOWNERS rule-to-owner declarations (issue #5419 Phase 4) from the Phase 3 DECLARES_CODEOWNER graph edges, plus an effective_owner resolved by manifest-vs-codeowners precedence: a service-catalog manifest declaration with an exact or derived reducer outcome wins; otherwise the CODEOWNERS last-match-wins rule (the highest order_index rule) applies; otherwise effective_owner is empty.",
@@ -4046,7 +4126,8 @@
         ],
         "type": "object"
       },
-      "name": "list_codeowners_ownership"
+      "name": "list_codeowners_ownership",
+      "title": "List CODEOWNERS Ownership"
     },
     {
       "description": "List reducer-owned Kubernetes workload ownership and drift correlations by cluster, workload object, namespace, image reference, source digest, or scope. Provide at least one of scope_id, cluster_id, workload_object_id, namespace, image_ref, or source_digest; calls with none are rejected.",
@@ -4106,7 +4187,8 @@
         },
         "type": "object"
       },
-      "name": "list_kubernetes_correlations"
+      "name": "list_kubernetes_correlations",
+      "title": "List Kubernetes Correlations"
     },
     {
       "description": "List reducer-owned secrets/IAM identity trust chains (workload to ServiceAccount to IAM role to Vault policy) by scope, chain, workload object, service account join key, or IAM role fingerprint. State is one of exact, partial, unresolved, stale, permission_hidden, or unsupported; only exact chains have every hop resolved with explicit evidence. Provide at least one of scope_id, chain_id, workload_object_id, service_account_join_key, or iam_role_fingerprint; calls with none are rejected.",
@@ -4157,7 +4239,8 @@
         },
         "type": "object"
       },
-      "name": "list_secrets_iam_identity_trust_chains"
+      "name": "list_secrets_iam_identity_trust_chains",
+      "title": "List Secrets IAM Identity Trust Chains"
     },
     {
       "description": "List reducer-owned secrets/IAM privilege posture observations: risky broad or partial posture evidence (for example a role with external trust and no sts:ExternalId) that the reducer keeps provenance-only and never promotes to an exact path. Filter by scope, observation, risk type, severity, or state. Provide scope_id or observation_id; calls with neither are rejected.",
@@ -4203,7 +4286,8 @@
         },
         "type": "object"
       },
-      "name": "list_secrets_iam_privilege_posture_observations"
+      "name": "list_secrets_iam_privilege_posture_observations",
+      "title": "List Secrets IAM Privilege Posture Observations"
     },
     {
       "description": "List reducer-owned secrets/IAM secret access paths: Vault policy-to-KV metadata paths reported only as reachable from an exact identity chain, as fingerprints and capabilities, never as secret values. Filter by scope, path, parent chain, vault mount join key, or state. Provide at least one of scope_id, path_id, chain_id, or vault_mount_join_key; calls with none are rejected.",
@@ -4249,7 +4333,8 @@
         },
         "type": "object"
       },
-      "name": "list_secrets_iam_secret_access_paths"
+      "name": "list_secrets_iam_secret_access_paths",
+      "title": "List Secrets IAM Secret Access Paths"
     },
     {
       "description": "List reducer-owned secrets/IAM posture gaps: missing, stale, permission_hidden, or unsupported evidence that blocks exact trust-chain truth, surfaced rather than silently dropped. Filter by scope, gap, gap type, service account join key, or state. Provide at least one of scope_id, gap_id, or service_account_join_key; calls with none are rejected.",
@@ -4295,7 +4380,8 @@
         },
         "type": "object"
       },
-      "name": "list_secrets_iam_posture_gaps"
+      "name": "list_secrets_iam_posture_gaps",
+      "title": "List Secrets IAM Posture Gaps"
     },
     {
       "description": "Summarize reducer-owned secrets/IAM posture for one scope as provenance-only grouped counts: identity trust chains by state, privilege posture observations by risk type and severity, secret access paths by state, and posture gaps by gap type, plus S3 external-principal grant posture (total, by grant outcome, by resolution mode, and public/cross-account/service-principal tallies) read from the canonical GRANTS_ACCESS_TO graph edges. Returns counts only \u2014 no fingerprints, principal identities, paths, or evidence. Requires scope_id.",
@@ -4311,7 +4397,8 @@
         ],
         "type": "object"
       },
-      "name": "count_secrets_iam_posture"
+      "name": "count_secrets_iam_posture",
+      "title": "Count Secrets IAM Posture"
     },
     {
       "description": "List reducer-owned observability coverage correlations: whether a monitored cloud resource or service has alarm, dashboard, log, or trace coverage, and which coverage gaps remain, by scope, provider, coverage signal, observability object, target resource, or target service. Provide at least one of scope_id, provider, coverage_signal, observability_object_ref, target_uid, or target_service_ref; calls with none are rejected.",
@@ -4387,7 +4474,8 @@
         },
         "type": "object"
       },
-      "name": "list_observability_coverage_correlations"
+      "name": "list_observability_coverage_correlations",
+      "title": "List Observability Coverage Correlations"
     },
     {
       "description": "Return the API/MCP vulnerability scanner read contract, including supported filters, unsupported filters, route consistency rules, backing read models, remediation packet schema, and missing-evidence semantics.",
@@ -4410,7 +4498,8 @@
         },
         "type": "object"
       },
-      "name": "get_vulnerability_scanner_read_contract"
+      "name": "get_vulnerability_scanner_read_contract",
+      "title": "Get Vulnerability Scanner Read Contract"
     },
     {
       "description": "List reducer-owned container image identity facts by digest, image reference, source repository bridge, OCI repository, or outcome. Populated by the opt-in oci_registry collector (off in a default deploy; enable with ESHU_COLLECTOR_INSTANCES_JSON plus container-registry credentials), so a default git-only deploy returns an empty page. Provide at least one of digest, image_ref, source_repository_id, repository_id, or outcome; calls with none are rejected.",
@@ -4454,7 +4543,8 @@
         },
         "type": "object"
       },
-      "name": "list_container_image_identities"
+      "name": "list_container_image_identities",
+      "title": "List Container Image Identities"
     },
     {
       "description": "List the bounded, ordered ContainerImageTagObservation history captured for one repository_id+tag (issue #5459): what digest the tag was first observed as, and the order its digests changed. repository_id and tag are both required; the server composes the image_ref anchor from them. A tag that flips back to a previously observed digest (A -> B -> A) collapses onto the same observation node rather than producing a new event, and first_observed_at is a set-once value that holds the FIRST projected observation rather than a full chronological event log -- see the route's doc comment for both limitations. Populated by the opt-in oci_registry collector (off in a default deploy; enable with ESHU_COLLECTOR_INSTANCES_JSON plus container-registry credentials), so a default git-only deploy returns an empty page. Scoped (personal-token) callers see only rows bound to their repository grant through ContainerImage-[:BUILT_FROM]->Repository (#6564): a row is kept only when the image at its resolved_digest is BUILT_FROM a granted repository, previous_digest is omitted unless its image is too, and observations whose image has no BUILT_FROM edge are withheld, so a scoped caller can see less history than the shared ESHU_API_KEY does. mutated is left exactly as observed, so a row with mutated=true and no previous_digest still tells you some prior digest existed, without telling you which. A grant-filtered page is refilled across further reads until it holds limit rows, the history ends, or a small per-request read cap is reached, so a short page does NOT tell you how many rows were withheld; each refill read covers a fixed 200 raw rows whatever limit you asked for, so one request scans a constant 800. A scan that read only withheld rows comes back with zero rows and truncated=true rather than ending the history. Continue with next_cursor, an encrypted token bound to this image_ref -- its plaintext names one row's first_observed_at and uid rather than a row position, so paging is forward-only (an observation inserted before that point is not returned later) and the token stays valid if you change limit mid-walk. Pass it back verbatim as cursor; you cannot parse or synthesize one, and a token this server did not issue -- one issued before a key rotation, or one issued under repository grants other than the ones you hold now -- gets a 400, so restart from page one. Keep following it until truncated is false. What a capped page discloses is a COUNT and never an identity: zero rows with truncated=true means the next 800 raw observations after the row you were last shown, or after the frontier of your previous capped page, held nothing you are entitled to. You cannot aim that span, cannot read the frontier, and never learn a withheld observation's first_observed_at, uid or digest. If the server has no cursor sealing key configured (ESHU_AUTH_SECRET_ENC_KEY/_FILE), a scoped caller's truncated page omits next_cursor and truth.reason says so, and sending a cursor gets a 503; unscoped callers are unaffected. offset is for unscoped/shared-key callers only: a scoped caller sending a non-zero offset gets a 400, and a grant-filtered response omits the offset field. Scoped responses carry grant_filtered=true.",
@@ -4492,7 +4582,8 @@
         ],
         "type": "object"
       },
-      "name": "list_container_image_tag_history"
+      "name": "list_container_image_tag_history",
+      "title": "List Container Image Tag History"
     },
     {
       "description": "List reducer-owned vulnerability impact findings by CVE, package, repository, image digest, or impact status. The default precise profile requires supported exact-version evidence such as npm, Maven, Cargo, Pub pubspec.lock, NuGet, or Swift Package.resolved. Each row carries `vulnerable_range`, a reachability envelope with states such as reachable, not_called, unknown, unavailable, and missing_evidence, and an advisory-only remediation block (issue #595). Reachability does not change impact truth; JavaScript/TypeScript parser/SCIP package API evidence is partial prioritization evidence, and not_called is emitted only when an ecosystem-specific scanner proves stronger semantics. Exact Kubernetes digest-runtime evidence includes `kubernetes_runtime_workload_refs` plus `kubernetes_runtime_probe.candidate_limit`, bounded across the serialized page to 200 refs; repeated findings share that budget while every eligible finding retains at least one exact ref. Nullable `workload_refs_truncated` never discloses hidden scoped candidates. Suppression decisions (VEX, operator-policy, provider dismissal evidence) are attached to each row; set include_suppressed=true to surface findings hidden by operator suppression and use suppression_state to filter by a specific decision. Findings are seeded by the opt-in vulnerability_intelligence and security_alert collectors (off in a default deploy; enable with ESHU_COLLECTOR_INSTANCES_JSON plus advisory-feed or provider credentials), so a default git-only deploy returns an empty page whose readiness envelope reports not_configured rather than a false fresh-zero. Provide at least one of cve_id, advisory_id, package_id, repository_id, subject_digest, image_ref, impact_status, ecosystem, workload_id, service_id, environment, severity, priority_bucket, or min_priority_score above zero; calls with none are rejected.",
@@ -4662,7 +4753,8 @@
         },
         "type": "object"
       },
-      "name": "list_supply_chain_impact_findings"
+      "name": "list_supply_chain_impact_findings",
+      "title": "List Supply Chain Impact Findings"
     },
     {
       "description": "List source-only advisory evidence by CVE, advisory, package, repository, service, or workload. Repository/service/workload scopes derive advisory anchors from reducer-owned impact findings only; provider-alert-only rows are not promoted into owned vulnerability truth. Defaults to detail=summary (canonical IDs, counts, source/EPSS/KEV rollups, and disagreements) and limit=10; request detail=handles for bounded projected lists or detail=full for complete source records. Provide at least one of cve_id, advisory_id, package_id, repository_id, service_id, or workload_id; calls with none are rejected.",
@@ -4720,7 +4812,8 @@
         },
         "type": "object"
       },
-      "name": "list_advisory_evidence"
+      "name": "list_advisory_evidence",
+      "title": "List Advisory Evidence"
     },
     {
       "description": "Explain one reducer-owned vulnerability finding or bounded advisory/package/repository/image/workload/service path with evidence, anchors, remediation, freshness, missing-evidence reasons, and ambiguous-scope refusal envelopes. Exact Kubernetes digest-runtime evidence includes bounded `kubernetes_runtime_workload_refs` plus `kubernetes_runtime_probe.candidate_limit`; nullable `workload_refs_truncated` never discloses hidden scoped candidates. The remediation block reports current observed version, vulnerable range, first patched version, whether the manifest range admits that fix, direct/transitive designation, parent package needed for a transitive upgrade, and an exact/partial/unknown confidence. Remediation is strictly advisory; Eshu does not auto-open pull requests. Provide finding_id, or advisory_id/cve_id plus one of package_id, repository_id, subject_digest, image_ref, workload_id, or service_id; calls with none are rejected.",
@@ -4765,7 +4858,8 @@
         },
         "type": "object"
       },
-      "name": "explain_supply_chain_impact"
+      "name": "explain_supply_chain_impact",
+      "title": "Explain Supply Chain Impact"
     },
     {
       "description": "List reducer-owned provider security alert reconciliations by repository, provider, package, CVE, or GHSA anchor while keeping provider state separate from Eshu impact state. Rows expose Eshu-owned package evidence under eshu_package, including observed_version and missing_evidence, and include reason_code plus structured missing_evidence details for provider_only, stale, unsupported, and ambiguous outcomes. An unmatched row written after the reducer stopped waiting for impact evidence carries impact_wait_outcome (gave_up_unmatched or gave_up_bound_exceeded); a genuine no-match, where the impact work succeeded and found nothing, has no impact_wait_outcome. Rows written by a pre-#8956 binary (including mid rolling deploy) carry no impact_wait_outcome either, so an untagged unmatched row from such a generation is not proof of a genuine no-match. Built from provider alert facts emitted by the opt-in security_alert collector (off in a default deploy; enable with ESHU_COLLECTOR_INSTANCES_JSON plus provider credentials), so a default git-only deploy returns an empty page. An empty page reports coverage.state (complete, target_incomplete, or not_configured) and coverage.reasons naming why it is not complete: collector not configured, repository outside every target, still collecting, a terminal fetch failure, the collector did not read the repository of an organization target in full (org_repository_* reasons), no authorized repositories, or the collector state could not be read. Without repository_id, complete reports configured-target health only and says nothing about whether a particular repository is inside a target; anchor by repository_id for repository coverage. A scoped token with no grants gets not_configured with reason no_authorized_repositories. A zero-row answer is clean only when coverage.state is complete and the reducer's security_alert_reconciliation domain has no pending or dead-lettered work for the scope (get_freshness_causality). Provide at least one of repository_id, provider, package_id, cve_id, or ghsa_id; provider_state and reconciliation_status are filters only; calls with none are rejected.",
@@ -4829,7 +4923,8 @@
         },
         "type": "object"
       },
-      "name": "list_security_alert_reconciliations"
+      "name": "list_security_alert_reconciliations",
+      "title": "List Security Alert Reconciliations"
     },
     {
       "description": "List reducer-owned SBOM and attestation attachment evidence by repository, workload, service, image digest, or document identity. Inspect attachment_scope and missing_evidence before treating parse-only rows as image evidence. SBOM component evidence is bounded to 100 deduplicated rows per document; component_count remains the full pre-cap count and component_evidence_truncated reports overflow. SBOM warning summaries are returned as a bounded preview with aggregate warning_summary_count and warning_summaries_truncated. Each row also carries dependency_relationships (declared dependency edges between components) and external_references (advisory/website/VCS links), each bounded to a write-time cap per document with an honest dependency_relationship_count/external_reference_count and a _truncated flag when the cap was hit; these are declared-evidence rows, not resolved graph truth, so a from/to/component id may not match an indexed component. Each row also carries slsa_provenance_predicate_type and slsa_provenance_builder_id joined from a matching attestation.slsa_provenance fact (empty when none joined). Populated by the opt-in sbom_attestation collector (off in a default deploy; enable with ESHU_COLLECTOR_INSTANCES_JSON plus SBOM document URLs or OCI referrer credentials), so a default git-only deploy returns an empty page. Provide at least one of subject_digest, document_id, document_digest, repository_id, workload_id, or service_id; calls with none are rejected.",
@@ -4898,7 +4993,8 @@
         },
         "type": "object"
       },
-      "name": "list_sbom_attestation_attachments"
+      "name": "list_sbom_attestation_attachments",
+      "title": "List SBOM Attestation Attachments"
     },
     {
       "description": "Return reducer-owned vulnerability impact totals for one optional scope without paging through individual findings. Provides total, affected, not_affected, by-priority-bucket counts, and a CVSS severity rollup (critical/high/medium/low/none). Use before list_supply_chain_impact_findings when the question is a count, not a list.",
@@ -5037,7 +5133,8 @@
         },
         "type": "object"
       },
-      "name": "count_supply_chain_impact_findings"
+      "name": "count_supply_chain_impact_findings",
+      "title": "Count Supply Chain Impact Findings"
     },
     {
       "description": "Return a paginated grouped count of reducer-owned vulnerability impact findings along one dimension (impact_status, priority_bucket, severity, repository_id, ecosystem, cve_id, package_id, service_id, workload_id, environment). Replaces the page-and-iterate caller pattern for ecosystem-level inventory questions. The service_id, workload_id, and environment dimensions resolve at read time, count a multi-service finding in every group, and add per-bucket completeness plus distinct_findings, the distinct finding count over the whole filtered set (equal to the count tool total_findings; an unscoped call can lag it while the winners read model is stale, an unscoped call with image_ref reads the per-support read model, and an unscoped call with the default precise profile reads the winners read model plus a supplement of the best precise copy of each finding whose canonical copy is not precise; a scoped-token call is served from the per-support read model, which serves both filters and agrees under a scope-id grant), ordered by max_priority_score, count, then value; compose them with a filter such as group_by=environment with service_id.",
@@ -5207,7 +5304,8 @@
         },
         "type": "object"
       },
-      "name": "get_supply_chain_impact_inventory"
+      "name": "get_supply_chain_impact_inventory",
+      "title": "Get Supply Chain Impact Inventory"
     },
     {
       "description": "Return reducer-owned provider security alert reconciliation totals for one optional scope without paging through individual reconciliation rows. Provides total reconciliations, rollups by reconciliation_status, provider, provider_state, source_freshness, and provider-source coverage. Use before list_security_alert_reconciliations when the question is a count, not a list. A zero total that is not proven complete is empty for a named reason: coverage.reasons lists it, and truth is not exact and fresh; an organization repository the collector did not read in full is derived and fresh, so key on coverage.state, not freshness. Without repository_id, complete reports configured-target health only and says nothing about whether a particular repository is inside a target; anchor by repository_id for repository coverage. A scoped token with no grants gets not_configured with reason no_authorized_repositories. A zero-row answer is clean only when coverage.state is complete and the reducer's security_alert_reconciliation domain has no pending or dead-lettered work for the scope (get_freshness_causality).",
@@ -5244,7 +5342,8 @@
         },
         "type": "object"
       },
-      "name": "count_security_alert_reconciliations"
+      "name": "count_security_alert_reconciliations",
+      "title": "Count Security Alert Reconciliations"
     },
     {
       "description": "Return a paginated grouped count of reducer-owned provider alert reconciliations along one dimension (reconciliation_status, provider, provider_state, repository_id, package_id). Replaces the page-and-iterate caller pattern for ecosystem-level inventory questions. An empty first page reports provider-source coverage; one that is not proven complete is empty for a named reason: coverage.reasons lists it, and truth is not exact and fresh; an organization repository the collector did not read in full is derived and fresh, so key on coverage.state, not freshness. Without repository_id, complete reports configured-target health only and says nothing about whether a particular repository is inside a target; anchor by repository_id for repository coverage. A scoped token with no grants gets not_configured with reason no_authorized_repositories. A zero-row answer is clean only when coverage.state is complete and the reducer's security_alert_reconciliation domain has no pending or dead-lettered work for the scope (get_freshness_causality).",
@@ -5307,7 +5406,8 @@
         },
         "type": "object"
       },
-      "name": "get_security_alert_reconciliation_inventory"
+      "name": "get_security_alert_reconciliation_inventory",
+      "title": "Get Security Alert Reconciliation Inventory"
     },
     {
       "description": "Return reducer-owned container image identity totals for one optional scope without paging through individual identity rows. Provides total identities and rollups by outcome (exact_digest / tag_resolved) and identity_strength. Use before list_container_image_identities when the question is a count, not a list.",
@@ -5340,7 +5440,8 @@
         },
         "type": "object"
       },
-      "name": "count_container_image_identities"
+      "name": "count_container_image_identities",
+      "title": "Count Container Image Identities"
     },
     {
       "description": "Return a paginated grouped count of reducer-owned container image identities along one dimension (outcome, identity_strength, repository_id). Replaces the page-and-iterate caller pattern for ecosystem-level inventory questions.",
@@ -5397,7 +5498,8 @@
         },
         "type": "object"
       },
-      "name": "get_container_image_identity_inventory"
+      "name": "get_container_image_identity_inventory",
+      "title": "Get Container Image Identity Inventory"
     },
     {
       "description": "Return reducer-owned SBOM and attestation attachment totals for one optional scope without paging through individual attachments. Provides total attachments and rollups by attachment_status and artifact_kind.",
@@ -5451,7 +5553,8 @@
         },
         "type": "object"
       },
-      "name": "count_sbom_attestation_attachments"
+      "name": "count_sbom_attestation_attachments",
+      "title": "Count SBOM Attestation Attachments"
     },
     {
       "description": "Return a paginated grouped count of reducer-owned SBOM and attestation attachments along one dimension (attachment_status, artifact_kind, subject_digest). Replaces the page-and-iterate caller pattern for ecosystem-level inventory questions. Provide at least one of subject_digest, document_id, document_digest, repository_id, workload_id, or service_id; calls with none are rejected.",
@@ -5529,7 +5632,8 @@
         },
         "type": "object"
       },
-      "name": "get_sbom_attestation_attachment_inventory"
+      "name": "get_sbom_attestation_attachment_inventory",
+      "title": "Get SBOM Attestation Attachment Inventory"
     },
     {
       "description": "Get a bounded incident context packet from collected incident evidence, including explicit missing slots plus intended/applied/live PagerDuty routing and deployable, runtime, image, build, commit, PR, and work-item slots only when provider or reducer evidence proves them.",
@@ -5577,7 +5681,8 @@
         ],
         "type": "object"
       },
-      "name": "get_incident_context"
+      "name": "get_incident_context",
+      "title": "Get Incident Context"
     },
     {
       "description": "List bounded Jira/work-item source evidence by scope, project, work-item key, provider issue id, URL fingerprint, external URL, or observed-after window. Evidence remains source-only and does not verify pull request, commit, deployment, runtime artifact, image, version, service, or incident truth. Provide at least one of scope_id, project_key, work_item_key, provider_work_item_id, external_url, url_fingerprint, or observed_after; calls with none are rejected.",
@@ -5625,7 +5730,8 @@
         },
         "type": "object"
       },
-      "name": "list_work_item_evidence"
+      "name": "list_work_item_evidence",
+      "title": "List Work Item Evidence"
     },
     {
       "description": "Derive a bounded visualization packet from an already-authorized answer response. Supports service_story, evidence_citation, and incident_context source responses without running a new query.",
@@ -5655,7 +5761,8 @@
         ],
         "type": "object"
       },
-      "name": "derive_visualization_packet"
+      "name": "derive_visualization_packet",
+      "title": "Derive Visualization Packet"
     },
     {
       "description": "Inspect bounded scope generation lifecycle history (active, pending, superseded, completed, failed) for a scope, repository, collector, source system, generation, or status. Each row carries the current active generation, trigger kind, freshness hint, observed/activated/superseded timestamps, the per-generation queue status, and the latest failure when present (latest_failure also carries prior_failure when the newest failure row kept one: the status, failure class, message, and updated_at it had before a supersede, a stale-scope reclaim or an operator note rewrote them). Unknown scope/repository/generation selectors return an explicit not-found, never a confident empty list. Scoped tokens receive only granted repositories and scopes; an ungranted selector returns not-found. An all-scope bearer token carries no grant for that filter to bind, so it is refused with a 403 under hosted_multi_tenant and under any unrecognized governance mode; local_no_policy, hosted_single_tenant, and an unset mode (which defaults to local_no_policy) admit it when it is bound to one tenant and workspace, and it then reads the whole corpus, as an admin credential does on every other route there.",
@@ -5702,7 +5809,8 @@
         },
         "type": "object"
       },
-      "name": "get_generation_lifecycle"
+      "name": "get_generation_lifecycle",
+      "title": "Get Generation Lifecycle"
     },
     {
       "description": "Summarize what changed in a repository scope since a prior generation or instant. Exactly one mutually exclusive scope selector is required: scope_id or repository. Diffs the prior generation's fact set against the current active generation's fact set, keyed by stable fact key, into per-category counts (files, content entities, facts) for added, updated, unchanged, retired, and superseded keys plus bounded sample handles. Supply since_generation_id for an exact prior generation or since_observed_at (RFC3339) for the generation observed at or before that instant. Unknown scope/repository returns not-found; a scope with no current active generation returns an explicit unavailable diff rather than zero deltas. Retired and superseded are never collapsed into unchanged. Scoped tokens receive only granted repositories and scopes; an ungranted selector returns not-found. An all-scope bearer token carries no grant for that filter to bind, so it is refused with a 403 under hosted_multi_tenant and under any unrecognized governance mode; local_no_policy, hosted_single_tenant, and an unset mode (which defaults to local_no_policy) admit it when it is bound to one tenant and workspace, and it then reads the whole corpus, as an admin credential does on every other route there.",
@@ -5734,7 +5842,8 @@
         },
         "type": "object"
       },
-      "name": "get_changed_since"
+      "name": "get_changed_since",
+      "title": "Get Changed Since"
     },
     {
       "description": "Get the per-repository commit receipt and build-completeness verdict for one repository selector (#5143): did eshu pick up its latest commit, and is the evidence for that commit fully built. verdict is one of current, building, behind, unobserved, not_selected, or unknown. verdict=not_selected means every live git collector selector has confirmed evidence it no longer selects this repository (archived, excluded by rule, or missing from complete listings, for at least two cycles spanning five minutes) and no generation was observed after that state began, so no newer commit will arrive. The selection object is always present: state is selected, not_selected, pending_confirmation, excluded_still_ingested, or unknown (no live selector row, live_selector_count 0 and null timestamps); only not_selected changes the verdict. verdict=current speaks to build completeness for the resolved generation, not necessarily a commit receipt: observed_commit may be empty -- legitimate for non-git scopes, pre-delta-baseline generations, and snapshot-trigger git generations (trigger_kind=snapshot, for example a cassette-replayed source with no commit to report) -- represented explicitly rather than fabricated. shared_enrichment reports cross-repo materialization backlog referencing this repository's generation as a separate axis from stages, so a different repository's shared backlog is never attributed here. Optionally supply expected_commit to ask whether a specific commit SHA is reflected; a mismatch always renders behind, whether or not a generation is actively progressing.",
@@ -5754,7 +5863,8 @@
         ],
         "type": "object"
       },
-      "name": "get_repository_freshness"
+      "name": "get_repository_freshness",
+      "title": "Get Repository Freshness"
     },
     {
       "description": "Summarize what changed for a service since a prior service materialization generation. Diffs the prior service generation's evidence snapshot set against the current active generation's set, keyed by a generation-independent service_evidence_key, into per-family counts (ownership, deployment, runtime, dependencies, docs, incidents, vulnerabilities) for added, updated, unchanged, retired, and superseded keys plus bounded sample handles. Supply service_id and since_generation_id. An unknown service_id returns service_not_found; a since reference that matches no service generation returns not_found; a service with no current active generation returns an explicit unavailable diff rather than zero deltas. Retired and superseded are never collapsed into unchanged. A service id is catalog-relative, so two tenants may both declare it; each ingestion scope that materialized it holds its own lineage (#6475). Pass scope_id to pick one. With no scope_id, the one readable lineage with an active generation is served; more than one admitted lineage with an active generation (or, when none is active, more than one attributed lineage) returns a 409 ambiguous error whose details.scope_ids lists only the scope ids the caller may read; re-ask with one of them. An unattributed legacy lineage is served only to an unscoped caller and only when no attributed lineage has an active generation (unattributed=true). After the service is re-materialized under a scope, a pre-upgrade baseline generation id from an unattributed row no longer resolves and returns not_found. Scoped tokens receive only lineages of granted scopes and repositories; an ungranted service_id or scope_id returns service_not_found, and another lineage's since_generation_id returns the same not_found as an unknown id. An all-scope bearer token carries no grant for that filter to bind, so it is refused with a 403 under hosted_multi_tenant and under any unrecognized governance mode; local_no_policy, hosted_single_tenant, and an unset mode (which defaults to local_no_policy) admit it when it is bound to one tenant and workspace, and it then reads every lineage, as an admin credential does on every other route there.",
@@ -5786,7 +5896,8 @@
         ],
         "type": "object"
       },
-      "name": "get_service_changed_since"
+      "name": "get_service_changed_since",
+      "title": "Get Service Changed Since"
     },
     {
       "description": "Resolve an exact case-sensitive entity name (or exact/prefix cloud_resource identifier such as name, resource_id, ARN, or UID). Omitting type (and repo_id) runs a global search across every kind (repository, workload, package, cloud_resource, and content entity) and returns one ranked list where each match carries its kind, canonical id, and next selector; names under 3 characters are refused. A supplied type narrows the global lookup to that index (workload and cloud_resource use their authoritative graph paths). Use resolve_entity to turn a known name, ARN, or ID into a canonical handle; use find_infra_resources for broader free-text or filtered cloud/IaC inventory searches. Repository, directory, and file types require repo_id. Canonical content-entity IDs keep their dedicated exact path.",
@@ -5828,7 +5939,8 @@
         ],
         "type": "object"
       },
-      "name": "resolve_entity"
+      "name": "resolve_entity",
+      "title": "Resolve Entity"
     },
     {
       "description": "Get context for a canonical entity ID.",
@@ -5848,7 +5960,8 @@
         ],
         "type": "object"
       },
-      "name": "get_entity_context"
+      "name": "get_entity_context",
+      "title": "Get Entity Context"
     },
     {
       "description": "Get logical or environment-specific context for a canonical workload identifier.",
@@ -5876,7 +5989,8 @@
         ],
         "type": "object"
       },
-      "name": "get_workload_context"
+      "name": "get_workload_context",
+      "title": "Get Workload Context"
     },
     {
       "description": "Get a structured story for a workload.",
@@ -5896,7 +6010,8 @@
         ],
         "type": "object"
       },
-      "name": "get_workload_story"
+      "name": "get_workload_story",
+      "title": "Get Workload Story"
     },
     {
       "description": "Alias for workload context that accepts service workload selectors through workload_id. When a downstream read bound fired, support_overview names the paged downstream-consumer list (list_service_downstream_consumers) for the keyset-ordered remainder past the dossier read bound.",
@@ -5928,7 +6043,8 @@
         ],
         "type": "object"
       },
-      "name": "get_service_context"
+      "name": "get_service_context",
+      "title": "Get Service Context"
     },
     {
       "description": "Get the one-call service dossier for a service: identity, API surface, deployment lanes, dependencies, consumers, and evidence graph. Select the service with one of service_id, workload_id, or service_name; the first one given wins in that order. repo separates only services that live in different repositories, so two same-named services in one repository stay ambiguous. When the answer is ambiguous, call again with service_id set to a candidate's next_selector value; a candidate with legacy_id true is a leftover, not the live workload; choose a scoped candidate. The repository filter repo, repository_id, or repo_id applies with every service selector (service_id, workload_id, or service_name); give at most one, and conflicting values are rejected. Choose by need: get_repo_summary for counts and languages, get_repo_context for relationships, consumers, and API surface, or get_repo_story for a narrative with sections and drilldowns.",
@@ -5977,7 +6093,8 @@
         },
         "type": "object"
       },
-      "name": "get_service_story"
+      "name": "get_service_story",
+      "title": "Get Service Story"
     },
     {
       "description": "Page a service's API surface endpoints in path, endpoint_id order. Select the service with one of service_id, workload_id, or service_name; the first one given wins in that order. repo separates only services that live in different repositories. Returns the endpoints page with endpoint_count (the true total), detail_truncated, and next_offset (absent when the page is complete); repeat with offset set to next_offset until it is absent. The story and context dossiers keep only a 50-row api_surface preview and point here. The repository filter repo, repository_id, or repo_id applies with every service selector (service_id, workload_id, or service_name); give at most one, and conflicting values are rejected. Choose by need: get_repo_summary for counts and languages, get_repo_context for relationships, consumers, and API surface, or get_repo_story for a narrative with sections and drilldowns.",
@@ -6026,7 +6143,8 @@
         },
         "type": "object"
       },
-      "name": "list_service_api_endpoints"
+      "name": "list_service_api_endpoints",
+      "title": "List Service API Endpoints"
     },
     {
       "description": "Page a service's downstream consumer repositories in (repository, repo_id) order. Select the service with one of service_id, workload_id, or service_name; the first one given wins in that order. repo separates only services that live in different repositories. Returns the page with truncated, next_cursor (absent when the page is terminal), consumer_truncation_sources naming which read bound fired, searched_hostnames, and effective_read_bound. Repeat with after_repository/after_repo_id set to the previous page's next_cursor until next_cursor is absent. lower_bound is true when a read bound fired (then the paged set is not a census), false when the read completed without hitting a bound. The repository filter repo, repository_id, or repo_id applies with every service selector (service_id, workload_id, or service_name); give at most one, and conflicting values are rejected. Choose by need: get_repo_summary for counts and languages, get_repo_context for relationships, consumers, and API surface, or get_repo_story for a narrative with sections and drilldowns.",
@@ -6077,7 +6195,8 @@
         },
         "type": "object"
       },
-      "name": "list_service_downstream_consumers"
+      "name": "list_service_downstream_consumers",
+      "title": "List Service Downstream Consumers"
     },
     {
       "description": "Plan a service investigation across related repositories, deployment sources, indexed docs, and evidence drilldowns. Select the service with service_id or service_name; service_id wins. repo separates only services that live in different repositories. When the answer is ambiguous, call again with service_id set to a candidate's next_selector value; a candidate with legacy_id true is a leftover, not the live workload; choose a scoped candidate. The repository filter repo, repository_id, or repo_id applies with every service selector (service_id, workload_id, or service_name); give at most one, and conflicting values are rejected. Choose by need: get_repo_summary for counts and languages, get_repo_context for relationships, consumers, and API surface, or get_repo_story for a narrative with sections and drilldowns.",
@@ -6118,7 +6237,8 @@
         },
         "type": "object"
       },
-      "name": "investigate_service"
+      "name": "investigate_service",
+      "title": "Investigate Service"
     },
     {
       "description": "Compose the one-call service intelligence report for a service: identity, code-to-runtime trace, deployment/config influence, supply-chain, and incidents, each with preserved truth labels, evidence handles, limitations, and bounded next calls, plus deterministic suggested investigations. Returns schema service_intelligence_report.v1. Select the service with one of service_id, workload_id, or service_name; the first one given wins in that order. repo separates only services that live in different repositories. When the answer is ambiguous, call again with service_id set to a candidate's next_selector value; a candidate with legacy_id true is a leftover, not the live workload; choose a scoped candidate. The repository filter repo, repository_id, or repo_id applies with every service selector (service_id, workload_id, or service_name); give at most one, and conflicting values are rejected. Choose by need: get_repo_summary for counts and languages, get_repo_context for relationships, consumers, and API surface, or get_repo_story for a narrative with sections and drilldowns.",
@@ -6155,7 +6275,8 @@
         },
         "type": "object"
       },
-      "name": "get_service_intelligence_report"
+      "name": "get_service_intelligence_report",
+      "title": "Get Service Intelligence Report"
     },
     {
       "description": "Return source for a repo-relative file using a repository selector plus relative path. A file is indexed only if it matched a parser-registry name, prefix, extension, or documentation format, or is a .gitmodules or CODEOWNERS file. Dotfiles are not hidden: .eslintrc.js and .github/workflows/ci.yml are indexed; extensionless names with no registry entry, such as .env, are not. A file not found may simply not be indexed, or may be gitignored, in .eshuignore, in a default-pruned directory (for example node_modules, vendor, dist, or build; the full set is under Default skips in the .eshuignore reference, eshuignore.md#default-skips), have an ignored extension, be generated, or be a symlink whose target fails admission (it leaves the repository, sits in a skipped path, dangles or loops, or is a different file kind).",
@@ -6176,7 +6297,8 @@
         ],
         "type": "object"
       },
-      "name": "get_file_content"
+      "name": "get_file_content",
+      "title": "Get File Content"
     },
     {
       "description": "Return a line range for a repo-relative file using a repository selector plus relative path. A file is indexed only if it matched a parser-registry name, prefix, extension, or documentation format, or is a .gitmodules or CODEOWNERS file. Dotfiles are not hidden: .eslintrc.js and .github/workflows/ci.yml are indexed; extensionless names with no registry entry, such as .env, are not. A file not found may simply not be indexed, or may be gitignored, in .eshuignore, in a default-pruned directory (for example node_modules, vendor, dist, or build; the full set is under Default skips in the .eshuignore reference, eshuignore.md#default-skips), have an ignored extension, be generated, or be a symlink whose target fails admission (it leaves the repository, sits in a skipped path, dangles or loops, or is a different file kind).",
@@ -6208,7 +6330,8 @@
         ],
         "type": "object"
       },
-      "name": "get_file_lines"
+      "name": "get_file_lines",
+      "title": "Get File Lines"
     },
     {
       "description": "Return source for a content-bearing graph entity.",
@@ -6224,7 +6347,8 @@
         ],
         "type": "object"
       },
-      "name": "get_entity_content"
+      "name": "get_entity_content",
+      "title": "Get Entity Content"
     },
     {
       "description": "Hydrate a bounded set of file and entity handles into ranked source, docs, manifest, and deployment citations.",
@@ -6297,7 +6421,8 @@
         ],
         "type": "object"
       },
-      "name": "build_evidence_citation_packet"
+      "name": "build_evidence_citation_packet",
+      "title": "Build Evidence Citation Packet"
     },
     {
       "description": "Search indexed file content across repositories (substring match, ordered by repository then path by default). Pass group_by=\"repo_id\" (default limit 50, requires a trigram when unscoped) to prefilter and rank matching repositories by match_count before drilling into specific repo_ids, or pass order=\"unordered\" for a fast bounded trigram scan when deterministic order and cursor pagination are not needed. A call with no repo_ids runs inside a work budget (2000 ms by default): when the budget ends before the page is proven complete, the reply is still a success with truncated=true, truth.level=partial, and a partial object (reason, rows_scanned_in_order, rows_matched, cursor, budget_ms, elapsed_ms, overrun_ms, progressed, hint). The rows returned are an ordered prefix of the exact answer. To continue, pass partial.cursor as cursor and offset = max(0, offset - rows_matched), but only while partial.progressed is true: progressed=false means the call scanned nothing inside the budget and resuming repeats the same request, so scope with repo_ids, raise budget_ms for this request (100..10000), or stop, and bound any resume loop. Omitted budget_ms uses the configured server budget; budget_ms on scoped searches is refused. To get an exact answer, add repo_ids to scope the search; find candidate repositories first with `list_indexed_repositories` (`name` filter). Search rows carry match_snippet (a bounded excerpt around the first match; it may start or end mid-token) and match_line (the 1-based line: exact or absent, never approximate); either field is absent when its derivation does not apply. Use get_file_lines for wider context. documents_not_searched names how many documents no completed statement read on an unscoped reply (0 on an exact page; -1 when the count itself was cancelled and the number is unknown, never zero); documents_not_searched_state labels it in-band as exact, partial, or unknown. Scoped searches and search_entity_content carry neither field. A file is indexed only if it matched a parser-registry name, prefix, extension, or documentation format, or is a .gitmodules or CODEOWNERS file. Dotfiles are not hidden: .eslintrc.js and .github/workflows/ci.yml are indexed; extensionless names with no registry entry, such as .env, are not. A file not found may simply not be indexed, or may be gitignored, in .eshuignore, in a default-pruned directory (for example node_modules, vendor, dist, or build; the full set is under Default skips in the .eshuignore reference, eshuignore.md#default-skips), have an ignored extension, be generated, or be a symlink whose target fails admission (it leaves the repository, sits in a skipped path, dangles or loops, or is a different file kind).",
@@ -6376,7 +6501,8 @@
         ],
         "type": "object"
       },
-      "name": "search_file_content"
+      "name": "search_file_content",
+      "title": "Search File Content"
     },
     {
       "description": "Search cached entity source snippets across repositories (default 10 rows). Each row's source_cache is clipped to 4,096 bytes and a clipped row carries source_cache_clipped; the response reports source_cache_clip_bytes and source_cache_clipped_rows. A docstring is clipped to 512 bytes the same way (docstring_clipped, docstring_total_bytes, docstring_clip_bytes, docstring_clipped_rows). Use get_entity_content with the row's entity_id for the full body and docstring. A call with no repo_ids runs inside a work budget (2000 ms by default): when the budget ends before the page is proven complete, the reply is still a success with truncated=true, truth.level=partial, and a partial object (reason, rows_scanned_in_order, rows_matched, cursor, budget_ms, elapsed_ms, overrun_ms, progressed, hint). The rows returned are an ordered prefix of the exact answer. To continue, pass partial.cursor as cursor and offset = max(0, offset - rows_matched), but only while partial.progressed is true: progressed=false means the call scanned nothing inside the budget and resuming repeats the same request, so scope with repo_ids, ask the operator to raise the server budget, or stop, and bound any resume loop. To get an exact answer, add repo_ids to scope the search; find candidate repositories first with `list_indexed_repositories` (`name` filter). A reply is capped at 262,144 bytes (256 KiB). Rows carry up to several KiB each, so a limit near 200 can exceed the cap: the reply is then a page of whole rows with truncated=true, budget_page, and next_offset; pass next_offset as offset to read the remainder. A reply can carry both partial and next_offset when the cap trimmed a partial page. Then page with next_offset first, keeping the same cursor; follow partial.cursor only from a reply without budget_page, because partial.rows_matched also counts the rows the cap trimmed and resuming from partial.cursor would skip them. A budget_page without next_offset has reached the 10,000 offset cap: repeat the call with a limit no larger than budget_page.rows_returned.",
@@ -6443,7 +6569,8 @@
         ],
         "type": "object"
       },
-      "name": "search_entity_content"
+      "name": "search_entity_content",
+      "title": "Search Entity Content"
     },
     {
       "description": "List durable documentation truth findings by bounded filters.",
@@ -6503,7 +6630,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "list_documentation_findings"
+      "name": "list_documentation_findings",
+      "title": "List Documentation Findings"
     },
     {
       "description": "List collected documentation source, document, section, link, mention, or claim-candidate facts by bounded scope filters.",
@@ -6562,7 +6690,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "list_documentation_facts"
+      "name": "list_documentation_facts",
+      "title": "List Documentation Facts"
     },
     {
       "description": "Return the bounded evidence packet for one documentation finding.",
@@ -6578,7 +6707,8 @@
         ],
         "type": "object"
       },
-      "name": "get_documentation_evidence_packet"
+      "name": "get_documentation_evidence_packet",
+      "title": "Get Documentation Evidence Packet"
     },
     {
       "description": "Check whether a saved documentation evidence packet version is current.",
@@ -6598,7 +6728,8 @@
         ],
         "type": "object"
       },
-      "name": "check_documentation_evidence_packet_freshness"
+      "name": "check_documentation_evidence_packet_freshness",
+      "title": "Check Documentation Evidence Packet Freshness"
     },
     {
       "description": "List deterministic query playbooks. Default (compact) view returns id/name/version/prompt_family/description with bounded paging; view=full returns the complete shape (required inputs, ordered steps, expected truth, evidence, and failure modes).",
@@ -6628,7 +6759,8 @@
         },
         "type": "object"
       },
-      "name": "list_query_playbooks"
+      "name": "list_query_playbooks",
+      "title": "List Query Playbooks"
     },
     {
       "description": "Resolve one query playbook and declared inputs into an ordered, bounded call sequence without executing the calls.",
@@ -6651,7 +6783,8 @@
         ],
         "type": "object"
       },
-      "name": "resolve_query_playbook"
+      "name": "resolve_query_playbook",
+      "title": "Resolve Query Playbook"
     },
     {
       "description": "List guided investigation workflows. Default (compact) view returns id/name/version/domain/description with bounded paging; view=full returns the complete shape (input shape, required and optional evidence, expected output packet, grouped atomic tools, starter prompts, and missing-evidence routing).",
@@ -6681,7 +6814,8 @@
         },
         "type": "object"
       },
-      "name": "list_investigation_workflows"
+      "name": "list_investigation_workflows",
+      "title": "List Investigation Workflows"
     },
     {
       "description": "Resolve one guided investigation workflow and observed missing-evidence state into bounded recommended next calls without executing the calls.",
@@ -6711,7 +6845,8 @@
         ],
         "type": "object"
       },
-      "name": "resolve_investigation_workflow"
+      "name": "resolve_investigation_workflow",
+      "title": "Resolve Investigation Workflow"
     },
     {
       "description": "Export an investigation_evidence_packet.v2 artifact for one bounded supply-chain impact investigation. The packet is composed by the shared evidence-packet builder used by API and CLI surfaces, preserving truth labels, missing evidence, refusal state, reproduce handles, and source-fact bounds.",
@@ -6761,7 +6896,8 @@
         },
         "type": "object"
       },
-      "name": "export_supply_chain_impact_packet"
+      "name": "export_supply_chain_impact_packet",
+      "title": "Export Supply Chain Impact Packet"
     },
     {
       "description": "Export an investigation_evidence_packet.v2 artifact for deployable-unit admission truth. The packet carries reducer admission decisions, graph/query answers, missing evidence, reproduce handles, and refusal state without synthesizing unproven deployment correlation.",
@@ -6795,7 +6931,8 @@
         ],
         "type": "object"
       },
-      "name": "export_deployable_unit_packet"
+      "name": "export_deployable_unit_packet",
+      "title": "Export Deployable Unit Packet"
     },
     {
       "description": "Export an investigation_evidence_packet.v2 artifact for bounded runtime drift findings across aws, gcp, and azure. Reads the same aggregated store list_cloud_runtime_drift_findings does (reducer_multi_cloud_runtime_drift_finding merged with reducer_aws_cloud_runtime_drift_finding), so provider=aws and an unfiltered query both include real AWS findings, with the same safety verdict list_cloud_runtime_drift_findings and list_aws_runtime_drift_findings report for the same row. The packet preserves source-state, safety/refusal posture, missing evidence, and reproduce handles for a canonical cloud scope. Provide scope_id, account_id, project_id, or subscription_id; calls with none are rejected.",
@@ -6838,7 +6975,8 @@
         },
         "type": "object"
       },
-      "name": "export_cloud_runtime_drift_packet"
+      "name": "export_cloud_runtime_drift_packet",
+      "title": "Export Cloud Runtime Drift Packet"
     },
     {
       "description": "List opt-in LLM-assisted documentation observations with truth basis, freshness, provider profile, prompt version, redaction version, and policy state. Provide at least one of scope_id, repo, provider_profile_id, source, subject, status, freshness, or fact_id; calls with none are rejected.",
@@ -6926,7 +7064,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "list_semantic_documentation_observations"
+      "name": "list_semantic_documentation_observations",
+      "title": "List Semantic Documentation Observations"
     },
     {
       "description": "List opt-in non-canonical code hints with truth basis, freshness, provider profile, prompt version, redaction version, policy state, and corroboration state. Provide at least one of scope_id, repo, provider_profile_id, source, subject, status, freshness, or fact_id; calls with none are rejected.",
@@ -7017,7 +7156,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "list_semantic_code_hints"
+      "name": "list_semantic_code_hints",
+      "title": "List Semantic Code Hints"
     },
     {
       "description": "Search curated Eshu context for a repository with explicit scope, limit, timeout, truth, and truncation metadata. The response reports corpus_state in words: results: [] with corpus_state populated means the corpus was searched and nothing matched (a real answer); with corpus_state empty means there is nothing to search, so retrying with different words is pointless.",
@@ -7097,7 +7237,8 @@
         ],
         "type": "object"
       },
-      "name": "search_semantic_context"
+      "name": "search_semantic_context",
+      "title": "Search Semantic Context"
     },
     {
       "description": "Return durable documentation finding totals for one optional scope without paging through individual findings. Provides total findings and rollups by status, truth_level, and freshness_state. Inherits the same per-document read permissions as list_documentation_findings.",
@@ -7134,7 +7275,8 @@
         },
         "type": "object"
       },
-      "name": "count_documentation_findings"
+      "name": "count_documentation_findings",
+      "title": "Count Documentation Findings"
     },
     {
       "description": "Return a paginated grouped count of durable documentation findings along one dimension (status, truth_level, freshness_state, finding_type, source_id). Replaces the page-and-iterate caller pattern for ecosystem-level inventory questions. Inherits the same per-document read permissions as list_documentation_findings.",
@@ -7197,7 +7339,8 @@
         },
         "type": "object"
       },
-      "name": "get_documentation_finding_inventory"
+      "name": "get_documentation_finding_inventory",
+      "title": "Get Documentation Finding Inventory"
     },
     {
       "description": "Return component extension inventory with installed, enabled, claim-capable, failed, revoked, and incompatible states from API registry readback.",
@@ -7211,7 +7354,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "list_component_extensions"
+      "name": "list_component_extensions",
+      "title": "List Component Extensions"
     },
     {
       "description": "Return sanitized diagnostics for one installed component extension, including component ID, version, digest, lifecycle states, and policy status.",
@@ -7227,7 +7371,8 @@
         ],
         "type": "object"
       },
-      "name": "get_component_extension_diagnostics"
+      "name": "get_component_extension_diagnostics",
+      "title": "Get Component Extension Diagnostics"
     },
     {
       "description": "Return the advisory collector extraction readiness catalog: each tracked collector family's classification (keep_in_tree, extraction_candidate, blocked, or external_ready), per-criterion checklist, and blockers. Advisory static policy data; it does not move code.",
@@ -7241,7 +7386,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "list_collector_extraction_readiness"
+      "name": "list_collector_extraction_readiness",
+      "title": "List Collector Extraction Readiness"
     },
     {
       "description": "Return the advisory extraction readiness drilldown for one collector family, including the per-criterion checklist and rationale. Advisory only; it does not move code.",
@@ -7257,7 +7403,8 @@
         ],
         "type": "object"
       },
-      "name": "get_collector_extraction_readiness"
+      "name": "get_collector_extraction_readiness",
+      "title": "Get Collector Extraction Readiness"
     },
     {
       "description": "Return the core fact-kind to supported schema-version registry: the schema version a core reducer or query consumer currently supports for each core fact kind. Static in-binary registry data; it does not move code.",
@@ -7271,7 +7418,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "list_fact_schema_versions"
+      "name": "list_fact_schema_versions",
+      "title": "List Fact Schema Versions"
     },
     {
       "description": "Return the supported schema version for one core fact kind. When candidate is set, classify that collector version as supported, unsupported_major, unsupported_minor, or unknown_kind so an incompatible collector fact version is detected safely. Advisory only; it does not move code.",
@@ -7291,7 +7439,8 @@
         ],
         "type": "object"
       },
-      "name": "get_fact_schema_version"
+      "name": "get_fact_schema_version",
+      "title": "Get Fact Schema Version"
     },
     {
       "description": "Return collector runtime status including coordinator-managed, direct-mode, disabled, and unregistered evidence categories. An instance with a failed_terminal work item updated inside its window (3 x scan_interval, 30 minute floor) and no later completed work item of the same instance for that scope reports health degraded plus a bounded last_failure_class (the per-collector-kind enum in the OpenAPI contract, extension_defined for a class an extension collector defines, or unknown), last_failure_operation, last_failure_terminal, and last_failure_at. An operator-acknowledged failure reads health at least partial (never healthy; a stale vulnerability source or a degraded failure on the same instance keeps the higher health) with an acknowledged_failure object (bounded failure_class, failure_operation, failed_at, acknowledged_at; the operator's reason is admin-only) instead of degraded. Scoped callers receive only the per-kind health aggregate; last_failure_* and acknowledged_failure are withheld from them. A later completed work item of the same instance for that scope clears a failure, or an operator acknowledgement (POST /api/v0/admin/collector-failures/acknowledge) replaces degraded with partial; a later pending or retrying item does not clear it, and a failure no later run revisits ages out after the window. Failure messages and provider status codes are never returned.",
@@ -7300,7 +7449,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "list_collectors"
+      "name": "list_collectors",
+      "title": "List Collectors"
     },
     {
       "description": "Return the current status for the configured ingesters.",
@@ -7309,7 +7459,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "list_ingesters"
+      "name": "list_ingesters",
+      "title": "List Ingesters"
     },
     {
       "description": "Return the current status for one ingester.",
@@ -7324,7 +7475,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "get_ingester_status"
+      "name": "get_ingester_status",
+      "title": "Get Ingester Status"
     },
     {
       "description": "Return the latest checkpointed index status. Shared-key callers get the full deployment-wide report. Scoped (personal-token) callers get only repository_count, counted over their granted repositories, plus scoped=true, completeness_state=scoped_repository_count_only, and a withheld_sections list naming the deployment-wide sections they do not receive (status, reasons, queue, queue_blockages, coordinator, scope_activity, aws_materialization, semantic_extraction, terraform_state): those are process-global and cannot be attributed to a grant. A scoped caller with no granted repositories gets a count of 0. Use the shared ESHU_API_KEY for the full report.",
@@ -7333,7 +7485,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "get_index_status"
+      "name": "get_index_status",
+      "title": "Get Index Status"
     },
     {
       "description": "Return the hosted operator readiness report across status snapshot loading, queue drain, collector completion, shared projection backlog, and API/MCP query readback.",
@@ -7342,7 +7495,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "get_hosted_readiness"
+      "name": "get_hosted_readiness",
+      "title": "Get Hosted Readiness"
     },
     {
       "description": "Return per-collector-family promotion readiness: promotion state (implemented, partial, failed, stale, gated, disabled, permission_hidden, unsupported), reducer readback status, evidence counts, last proof time, blockers, and a recommended next action. An instance with a failed_terminal work item updated inside its window (3 x scan_interval, 30 minute floor) and no later completed work item of the same instance for that scope makes the instance promotion_state failed with the blocker \"terminal fetch failure: <class> (<operation>)\" and adds a bounded last_failure_class (the per-collector-kind enum in the OpenAPI contract, extension_defined for a class an extension collector defines, or unknown), last_failure_operation, and last_failure_at. An operator-acknowledged failure reads promotion_state partial with the blocker \"terminal fetch failure acknowledged: <class> (<operation>)\" and an acknowledged_failure object (bounded failure_class, failure_operation, failed_at, acknowledged_at; the operator's reason is admin-only), never implemented. Scoped callers keep these fields and the blocker; only instance_id is withheld. A later completed work item of the same instance for that scope clears a failure, or an operator acknowledgement (POST /api/v0/admin/collector-failures/acknowledge) replaces failed with partial; a later pending or retrying item does not clear it, and a failure no later run revisits ages out after the window. Redacts credentials and raw provider payloads.",
@@ -7351,7 +7505,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "get_collector_readiness"
+      "name": "get_collector_readiness",
+      "title": "Get Collector Readiness"
     },
     {
       "description": "Return the unified operator read model in one call: queue depth with claim-latency and stuck-work signals, reducer-domain backlogs, collector-family promotion verdicts with the newest proof artifact (an instance with an unresolved terminal fetch failure makes its family promotion_state failed with the blocker \"terminal fetch failure: <class> (<operation>)\", the same rule as get_collector_readiness), and dead-letter state classed by reducer domain and collector-generation commit. Scoped tokens receive the same aggregate counts with raw correlation IDs and instance labels redacted.",
@@ -7360,7 +7515,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "get_operator_control_plane"
+      "name": "get_operator_control_plane",
+      "title": "Get Operator Control Plane"
     },
     {
       "description": "Return a bounded, deterministic page of durable fact_work_items dead letters with filters for failure_class, domain, scope_id, collector_kind, and updated_at window. Requires limit and timeout_ms; scoped tokens only see granted component scopes.",
@@ -7407,7 +7563,8 @@
         ],
         "type": "object"
       },
-      "name": "list_dead_letter_work_items"
+      "name": "list_dead_letter_work_items",
+      "title": "List Dead Letter Work Items"
     },
     {
       "description": "Return a bounded, deterministic page of durable reducer_input_invalid_facts rows for one ingestion scope generation (issue #4630): facts the reducer quarantined during typed-payload decode because a required field was missing or null. Requires scope_id, generation_id, limit, and timeout_ms; scoped tokens only see granted scopes.",
@@ -7446,7 +7603,8 @@
         ],
         "type": "object"
       },
-      "name": "list_reducer_input_invalid_facts"
+      "name": "list_reducer_input_invalid_facts",
+      "title": "List Reducer Input Invalid Facts"
     },
     {
       "description": "Return a bounded, deterministic page of durable changed_since_scope_cursor rows that are poisoned (a changed-since link hit its counting-failure limit) or retrying (a counted failure is pending on the scope's head activation, backing off toward its next attempt). The changed-since link writer is a runner over its own ledger, not a fact_work_items queue domain, so this state never appears in list_dead_letter_work_items or list_reducer_input_invalid_facts (#7290, #7127 ruling 8.10). Requires limit and timeout_ms; supports optional status (poisoned or retrying), scope_id, and cursor (the last scope_id of a prior page, for forward pagination) filters. Scoped tokens only see granted component scopes.",
@@ -7479,7 +7637,8 @@
         ],
         "type": "object"
       },
-      "name": "list_changed_since_poisoned_links"
+      "name": "list_changed_since_poisoned_links",
+      "title": "List Changed Since Poisoned Links"
     },
     {
       "description": "Return the freshness causality read model: why answers are stale by closed cause (pending generation, reducer backlog, dead-lettered domain, missing collector completion, plus per-answer content-coverage, unsupported-profile, and retention-expired classes), the generation lifecycle including retired generations, and pending projection work. Scoped tokens receive the same aggregate counts with raw scope/generation identifiers withheld.",
@@ -7488,7 +7647,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "get_freshness_causality"
+      "name": "get_freshness_causality",
+      "title": "Get Freshness Causality"
     },
     {
       "description": "Return redacted hosted governance status across policy mode, shared-token posture, tenancy, egress, semantic, extension, redaction, retention, audit, and aggregate decision readbacks.",
@@ -7497,7 +7657,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "get_hosted_governance_status"
+      "name": "get_hosted_governance_status",
+      "title": "Get Hosted Governance Status"
     },
     {
       "description": "Return semantic extraction capability status, including no-provider unavailable state, redacted provider profiles, queue, budget, audit readbacks, and whether deterministic paths are affected.",
@@ -7506,7 +7667,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "get_semantic_capability_status"
+      "name": "get_semantic_capability_status",
+      "title": "Get Semantic Capability Status"
     },
     {
       "description": "Return optional governed answer narration status, including disabled-by-default posture, deterministic fallback availability, retention posture, and validator reason codes.",
@@ -7515,7 +7677,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "get_answer_narration_status"
+      "name": "get_answer_narration_status",
+      "title": "Get Answer Narration Status"
     },
     {
       "description": "Return the reconciled Eshu capability catalog: per-capability maturity, public surfaces, owner package, known gaps, linked issues, and per-capability authorization metadata, with optional maturity and owner filters and bounded paging. Default (compact) view omits per-capability runtime profiles and proof signals and the top-level role/grant/data-class authorization catalog; pass view=full and/or include_authorization=true to opt into that detail.",
@@ -7559,7 +7722,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "get_capability_catalog"
+      "name": "get_capability_catalog",
+      "title": "Get Capability Catalog"
     },
     {
       "description": "Return the generated Eshu surface inventory: every platform surface across six categories (command, collector, reducer_domain, api_route, mcp_tool, console_page) with its readiness lane (implemented, partial, gated, foundation_only, fixture_only, research_only, not_implemented, unsupported), owner, promotion proof, docs, notes, and collector-only source provenance contracts. Collector contracts map emitted fact kinds to projection/read surfaces, proof gates, fixtures, and a truth profile that distinguishes deterministic, provider-gated, and optional semantic output. Use it to summarize what surfaces exist, how production-ready each is, and which read surfaces consume collector facts. Supports optional category and readiness filters with bounded paging.",
@@ -7587,7 +7751,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "get_surface_inventory"
+      "name": "get_surface_inventory",
+      "title": "Get Surface Inventory"
     },
     {
       "description": "Trace bounded reachability from an internet-exposed handler through CALLS edges to a cloud sink (privileged IAM action, readable secret, SQL table, or internet-exposed endpoint) from the curated catalog. Findings are derived (symbol-level reachability, not value-flow) and use the conservative truth-state vocabulary (exact/partial/ambiguous/unresolved). Never fabricates a path: when a code-to-cloud bridge edge is not materialized, the cloud-sink segment is reported unresolved. Provide source (handler name) with repo_id, or source_entity_id. Scoped (personal-token) callers see only paths whose source, chain, and sink their grant owns: a foreign source looks not found, a path crossing another tenant's code is dropped whole, and SecretsIAMSecretMetadataPath and CidrBlock sinks are always withheld, as coverage.unresolved_reason states (#5167).",
@@ -7615,7 +7780,8 @@
         },
         "type": "object"
       },
-      "name": "trace_exposure_path"
+      "name": "trace_exposure_path",
+      "title": "Trace Exposure Path"
     },
     {
       "description": "Ask Eshu a free-form natural-language question about your repositories, services, dependencies, infrastructure, or runtime environment. The engine plans the most efficient retrieval path, assembles evidence-backed AnswerPackets, and returns the answer with truth metadata. This tool is default-off: it requires ESHU_ASK_ENABLED=true and a configured agent_reasoning provider profile. When unavailable, it returns state='unavailable'.",
@@ -7644,7 +7810,8 @@
         ],
         "type": "object"
       },
-      "name": "ask"
+      "name": "ask",
+      "title": "Ask"
     },
     {
       "description": "List a bounded slice of concrete typed graph edges for one relationship verb, each with source/target endpoints, evidence, and optional source_tool label. verb is required; source_tool narrows results to edges stamped by that tool (Tier-2 cross-repo verbs only \u2014 Tier-1 self-labeling and Tier-3 code verbs always return an empty slice for any source_tool filter). limit defaults to 50 and is capped at 200. truncated is set when more edges exist beyond the returned slice.",
@@ -7700,7 +7867,8 @@
         ],
         "type": "object"
       },
-      "name": "list_relationship_edges"
+      "name": "list_relationship_edges",
+      "title": "List Relationship Edges"
     },
     {
       "description": "List indexed files for a repository, reconstructed from the content-index file store. Returns a bounded directory tree with file names, paths, types (file/dir), sizes (line counts), and languages. language filters entries to a single language family (e.g. go, typescript, python, terraform). path scopes the listing to a subdirectory; recursive expands the full subtree. truncated is set when the repository has more than 50 000 indexed files. A file is indexed only if it matched a parser-registry name, prefix, extension, or documentation format, or is a .gitmodules or CODEOWNERS file. Dotfiles are not hidden: .eslintrc.js and .github/workflows/ci.yml are indexed; extensionless names with no registry entry, such as .env, are not. A file not found may simply not be indexed, or may be gitignored, in .eshuignore, in a default-pruned directory (for example node_modules, vendor, dist, or build; the full set is under Default skips in the .eshuignore reference, eshuignore.md#default-skips), have an ignored extension, be generated, or be a symlink whose target fails admission (it leaves the repository, sits in a skipped path, dangles or loops, or is a different file kind).",
@@ -7733,7 +7901,8 @@
         ],
         "type": "object"
       },
-      "name": "list_repository_files"
+      "name": "list_repository_files",
+      "title": "List Repository Files"
     },
     {
       "description": "List the runtime versions repositories declare (pin files such as .nvmrc, .tool-versions, rust-toolchain and runtime.txt; package.json, go.mod, Composer and Python manifest constraints), so a security question such as which repositories declare a Node major below 20 has one answer. Send runtime and major_below (or version_below such as 20.10) to compare; a comparison needs runtime. The comparison returns only declarations it can place (exact and partial specs). Range, alias (lts/*, node, system) and unresolved specs are never guessed: they are excluded and named in partial_reasons, with their counts in excluded_from_comparison. Read partial_reasons before concluding a fleet is clean. There is no effective-version view: every declaration is returned with its scope_dir (. at the repository root), so a root .nvmrc and a services/web/.nvmrc are separate rows. Rows are ordered by repo_id, relative_path, line_number, runtime and order_index. When truncated is true, pass next_cursor as cursor to continue. Use get_repo_context for one repository's declared-runtime summary.",
@@ -7780,7 +7949,8 @@
         },
         "type": "object"
       },
-      "name": "list_runtime_version_declarations"
+      "name": "list_runtime_version_declarations",
+      "title": "List Runtime Version Declarations"
     },
     {
       "description": "Find persisted Dockerfile install declarations by exact package or download name across authorized repositories. Results are ordered by repository, path, line and entity ID. Pass next_cursor to continue until truncated is false.",
@@ -7834,7 +8004,8 @@
         ],
         "type": "object"
       },
-      "name": "search_dockerfile_installs"
+      "name": "search_dockerfile_installs",
+      "title": "Search Dockerfile Installs"
     },
     {
       "description": "Find repositories declaring a PHP directive or server mode in committed PHP/Apache configuration. Returns only guarded structured evidence with file and line; raw configuration bodies are withheld. Supply a non-empty directive or mode; other requests are rejected.",
@@ -7869,7 +8040,8 @@
         },
         "type": "object"
       },
-      "name": "search_php_configuration"
+      "name": "search_php_configuration",
+      "title": "Search PHP Configuration"
     },
     {
       "description": "List admitted SSM host inventory observations with capture status by bounded instance, account, region, and status filters. Returns committed allowlisted application rows and platform observations per EC2 managed host with a read-time status overlay (successful, partial, stale, unknown). Statuses partial/stale/unknown preserve the prior generation's rows; the response never synthesizes vulnerability or supply-chain findings. Unsupported on lightweight local and authoritative runtimes (graph-backed reads).",
@@ -7911,7 +8083,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "list_ssm_host_inventory"
+      "name": "list_ssm_host_inventory",
+      "title": "List SSM Host Inventory"
     },
     {
       "description": "List cloud provider resources from the authoritative graph and active Postgres facts (bounded, filterable, keyset-paged via GET /api/v0/cloud/resources). Filter by provider, resource_type (e.g. aws_ec2_instance, aws_rds_db_instance, aws_s3_bucket, aws_ecs_service, aws_lambda_function), region, account_id, service_kind, state, management_origin (declared/applied/observed), owning_repo_id, or free-text q. Returns IaC ownership metadata (management_origin, owning_repo_id, terraform_state_address) and non-secret allowlisted per-type attributes (EC2: instance_type/vpc_id/ami_id/subnet_id; RDS: engine/engine_version/vpc_id/multi_az; S3: versioning_status/block_public_access_all/encryption; ECS: cluster_arn/launch_type/task_definition_arn; Lambda: runtime/package_type/vpc_id/image_uri). Follow next_cursor.after_resource_type and next_cursor.after_id to page.",
@@ -7977,7 +8150,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "list_cloud_resources"
+      "name": "list_cloud_resources",
+      "title": "List Cloud Resources"
     },
     {
       "description": "Return grouped counts of cloud provider resources via GET /api/v0/cloud/resources/summary without paging individual rows. Supports group_by in {resource_type (default), provider, account_id, region, management_origin} and optional filters provider, resource_type, region, account_id, service_kind, state, management_origin, owning_repo_id, and q.",
@@ -8047,7 +8221,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "count_cloud_resources"
+      "name": "count_cloud_resources",
+      "title": "Count Cloud Resources"
     },
     {
       "description": "List current active-generation Terraform/IaC resources, modules (including source and version), data sources, state resources (state-resource), and backends (backend) via GET /api/v0/iac/resources. Supports full-inventory q search, kind/type/provider/module/repository filters, optional include_facets totals, and (after_name, after_id) keyset pagination.",
@@ -8109,7 +8284,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "list_iac_resources"
+      "name": "list_iac_resources",
+      "title": "List IaC Resources"
     },
     {
       "description": "List materialized active-generation multi-cloud DNS records across AWS Route53 (raw), GCP Cloud DNS (fingerprinted), Azure DNS (fingerprinted), and Cloudflare DNS (raw or redacted) from dns_records_current. Filterable by provider (aws, gcp, azure, cloudflare), account_id, hosted_zone_id, hosted_zone_name, record_name, record_type, target, or owning_repo_id. Results are deterministically ordered by normalized_record_name, record_type, hosted_zone_id, record_uid with bounded keyset pagination (default limit 50, max 200; pass next_cursor as cursor). Includes zone_cloud_resource_uid and exact unique target_cloud_resource_uid when uniquely resolved (omitted when unresolved or ambiguous). Use for DNS-to-cloud routing discovery rather than raw zone-wide dumps when filters are known.",
@@ -8167,7 +8343,8 @@
         },
         "type": "object"
       },
-      "name": "list_dns_records"
+      "name": "list_dns_records",
+      "title": "List DNS Records"
     },
     {
       "description": "List active-generation Terraform provider declarations across lockfiles, required_providers blocks, provider blocks, and applied Terraform state bindings, with version-skew filtering (version_below, major_below), exclusion reporting for ranges and unresolved constraints, grouped rollups, and keyset cursor pagination.",
@@ -8224,7 +8401,8 @@
         },
         "type": "object"
       },
-      "name": "list_terraform_providers"
+      "name": "list_terraform_providers",
+      "title": "List Terraform Providers"
     },
     {
       "description": "List active-generation Terraform and Terragrunt module declarations with normalized source classification (registry, git, local), semver comparison (version_below), consumer counts, active USES_MODULE internal repository resolution, grouped rollups, and keyset cursor pagination.",
@@ -8276,7 +8454,8 @@
         },
         "type": "object"
       },
-      "name": "list_terraform_modules"
+      "name": "list_terraform_modules",
+      "title": "List Terraform Modules"
     },
     {
       "description": "Trace live deployed CloudResource, TerraformStateResource, and DNSRecord infrastructure owned by, provisioned by, built from, or consumed by a repository via GET /api/v0/repositories/{repo_id}/deployed-infrastructure. Covers IaC ownership (MATCHES_STATE, TRACKS_STATE, APPLIED_AS, owning_repo_id), runtime container image provenance (BUILT_FROM, RUNS_IMAGE, AWS_lambda_function_uses_image, USES), workload instance usage (DEFINES, INSTANCE_OF, USES), and DNS hops (ROUTES_TO, IN_ZONE, owning_repo_id). Supports provider, account_id, region, resource_type, environment, include_dns (default true), include_security_findings (default false), limit (1..200, default 50), and keyset cursor pagination.",
@@ -8334,7 +8513,8 @@
         ],
         "type": "object"
       },
-      "name": "trace_repo_to_infrastructure"
+      "name": "trace_repo_to_infrastructure",
+      "title": "Trace Repo to Infrastructure"
     },
     {
       "description": "List non-secret structural metadata extracted from Java deployment XML (WEB-INF/web.xml, context.xml, server.xml, components.xml, pages.xml), Java .properties, and Jinja2 XML/.properties server templates: datasources, JNDI resources, servlet/framework declarations, and secret references. Scope optionally with repo_id, service_id, or service_name; filter by config_kind, provider, jndi_name, or host. Rows are ordered deterministically by (repo_id, relative_path, start_line, entity_id); pass next_cursor as cursor when truncated is true. Literal secret values and source_cache bodies are unconditionally withheld.",
@@ -8389,7 +8569,8 @@
         },
         "type": "object"
       },
-      "name": "list_deployment_config_inventory"
+      "name": "list_deployment_config_inventory",
+      "title": "List Deployment Config Inventory"
     },
     {
       "description": "List pre-materialized toxic exposure combination findings across EC2 hosts via GET /api/v0/security/toxic-combinations. Supports account, environment, min_factors (1..20), severity (critical|high|medium|low), limit (1..100, default 25), and offset pagination. Returns ranked findings with active factor breakdowns, host identity, and truth.omissions for absent optional collectors (ssm, code_or_iac, wafv2_or_cloudflare).",
@@ -8437,7 +8618,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "list_toxic_exposure_combinations"
+      "name": "list_toxic_exposure_combinations",
+      "title": "List Toxic Exposure Combinations"
     },
     {
       "description": "Investigate a bounded seven-domain security blast radius for an EC2 host via POST /api/v0/impact/host-blast-radius. Provide at least one selector (uid, arn, instance_id, or hostname). Covers ingress_edge, host_posture_and_cves (IMDS, SSM, EOL, CVEs, toxic findings), iam_blast_radius, vpc_lateral_reachability, code_and_iac_ownership (authoritative separated from heuristic_tag_candidates), forensic_log_locations, and active_security_findings.",
@@ -8471,7 +8653,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "investigate_host_blast_radius"
+      "name": "investigate_host_blast_radius",
+      "title": "Investigate Host Blast Radius"
     },
     {
       "description": "List materialized cloud security findings coalesced across GuardDuty, Security Hub, Inspector2, and AWS Config via GET /api/v0/security/findings. Supports optional filters account_id, region, source_service, category (threat|posture|vulnerability|health), severity (CRITICAL|HIGH|MEDIUM|LOW|INFORMATIONAL), status (ACTIVE|ARCHIVED|ALL, default ACTIVE), exploit_available, fix_available, deduped_only, resource (linked CloudResource ARN, resource ID, or UID), limit (1..200, default 50), and offset pagination. Returns deterministic findings sorted by severity rank, recency, and UID with linked affected_resources and truth.omissions for absent or truncated results.",
@@ -8548,7 +8731,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "list_security_findings"
+      "name": "list_security_findings",
+      "title": "List Security Findings"
     },
     {
       "description": "List live Kubernetes objects observed by the live collector, filtered by cluster, namespace, kind, name substring, label, image, service account, node, workload, environment, or deploying repository. Pages with an opaque cursor.",
@@ -8612,7 +8796,8 @@
         },
         "type": "object"
       },
-      "name": "list_kubernetes_resources"
+      "name": "list_kubernetes_resources",
+      "title": "List Kubernetes Resources"
     },
     {
       "description": "Count live Kubernetes objects grouped by cluster, namespace, kind, environment, or node instance type, with freshness from the latest observation.",
@@ -8686,7 +8871,8 @@
         ],
         "type": "object"
       },
-      "name": "count_kubernetes_resources"
+      "name": "count_kubernetes_resources",
+      "title": "Count Kubernetes Resources"
     },
     {
       "description": "Get the bounded graph neighborhood of one live Kubernetes object: namespace, ownership, exposure, storage, secrets, and GitOps sections, each capped and grant-filtered.",
@@ -8706,7 +8892,8 @@
         ],
         "type": "object"
       },
-      "name": "get_kubernetes_topology"
+      "name": "get_kubernetes_topology",
+      "title": "Get Kubernetes Topology"
     },
     {
       "description": "Summarize materialized cloud security findings grouped by account_id (default), source_service, severity, finding_type, resource_type, or category via GET /api/v0/security/findings/summary without paging individual rows. Supports full filter parity with list_security_findings (account_id, region, source_service, category, severity, status, exploit_available, fix_available, deduped_only) and returns per-group severity breakdowns plus exploit_available, fix_available, and cross_tool_deduped totals with honest truth.omissions.",
@@ -8779,7 +8966,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "count_security_findings"
+      "name": "count_security_findings",
+      "title": "Count Security Findings"
     },
     {
       "description": "Correlate a single CVE end-to-end across NVD/OSV/GHSA/KEV/EPSS advisory metadata, supply-chain code impact with hydrated repository names, provider security alerts, container images and SBOM/attestation attachments, active cloud security findings (including Inspector2 findings), and overlapping toxic combination hosts via GET /api/v0/security/cve/{cve_id}/correlation. Surfaces absent cross-domain links explicitly in missing_bridges and truth.omissions without fabricating bridges.",
@@ -8797,7 +8985,8 @@
         ],
         "type": "object"
       },
-      "name": "correlate_cve_end_to_end"
+      "name": "correlate_cve_end_to_end",
+      "title": "Correlate CVE End-to-End"
     },
     {
       "description": "Summarize composite executive DevSecOps security posture across code supply-chain impact, cloud security findings, toxic combination hosts, hardcoded secret candidates, aggregate collector fleet readiness, and honest cross-domain correlation coverage percentages via GET /api/v0/security/posture. Optionally filter by account_id or environment.",
@@ -8816,7 +9005,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "get_devsecops_posture"
+      "name": "get_devsecops_posture",
+      "title": "Get DevSecOps Posture"
     },
     {
       "description": "Deterministically rank top concrete DevSecOps remediation actions across code and cloud via GET /api/v0/security/remediation/top-actions by combined risk and blast-radius reduction across supply-chain dependency upgrades, toxic host posture controls, cloud posture findings, and hardcoded secret remediation. Returns transparent additive score_breakdown and bounded evidence_handles.",
@@ -8842,7 +9032,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "rank_remediation_actions"
+      "name": "rank_remediation_actions",
+      "title": "Rank Remediation Actions"
     }
   ],
   "router_catalog": {
@@ -10894,7 +11085,8 @@
         "required": [],
         "type": "object"
       },
-      "name": "find_tool"
+      "name": "find_tool",
+      "title": "Find Tool"
     },
     {
       "description": "Run one Eshu tool by name with its arguments, as found by find_tool. Arguments are checked against the tool's input schema first. The response is the same as calling the tool directly. It cannot call find_tool, call_tool, or ask.",
@@ -10916,7 +11108,45 @@
         ],
         "type": "object"
       },
-      "name": "call_tool"
+      "name": "call_tool",
+      "title": "Call Tool"
+    },
+    {
+      "description": "Run 1 to 5 read-only Eshu tools concurrently in one bounded batch and return per-call results in input order with partial failure isolation. Arguments for each call are canonicalized and validated against the target tool's input schema first. Cannot call find_tool, call_tool, batch_call_tools, or ask, and enforces the aggregate 256 KiB response byte budget.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "calls": {
+            "description": "Ordered list of 1 to 5 read-only tool calls to execute concurrently.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "arguments": {
+                  "description": "Arguments for the named tool, matching its input schema. Defaults to an empty object when omitted.",
+                  "type": "object"
+                },
+                "name": {
+                  "description": "Registered tool name to execute.",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "name"
+              ],
+              "type": "object"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "calls"
+        ],
+        "type": "object"
+      },
+      "name": "batch_call_tools",
+      "title": "Batch Call Tools"
     }
   ],
   "source": {
@@ -10929,7 +11159,7 @@
     },
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
     "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
-    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106 overlays; tools/list serves registry_tools in order.",
+    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110 overlays; tools/list serves registry_tools in order.",
     "repo": "github.com/eshu-hq/eshu",
     "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go"
   }

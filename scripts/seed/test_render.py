@@ -59,7 +59,7 @@ AFFECTED_106_NEW_TOOLS = (
 )
 EXPECTED_SOURCE_NOTE = (
     "Served definitions are 21101490ed seed facts plus documented post-pin "
-    "#12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106 overlays; tools/list serves registry_tools in order."
+    "#12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110 overlays; tools/list serves registry_tools in order."
 )
 
 
@@ -1380,10 +1380,11 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(future_sweep, snapshot_sweep)
 
 
-# The #12426 and #106 cases live in sibling modules (file-size budget);
+# The #12426, #106, and #110 cases live in sibling modules (file-size budget);
 # importing the classes here keeps them in the contract-parity workflow, which
 # runs this file.
 from test_render_106 import Render106Test, strip_106_overlay  # noqa: E402,F401
+from test_render_110 import Render110Test, strip_110_overlay  # noqa: E402,F401
 from test_render_12426 import Render12426Test  # noqa: E402,F401
 
 

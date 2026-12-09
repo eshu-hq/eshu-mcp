@@ -51,6 +51,7 @@ func cloneAnnotations(a *ToolAnnotations) *ToolAnnotations {
 // express (the description states the selector instead).
 type ToolDefinition struct {
 	Name         string           `json:"name"`
+	Title        string           `json:"title,omitempty"`
 	Description  string           `json:"description"`
 	InputSchema  any              `json:"inputSchema"`
 	OutputSchema map[string]any   `json:"outputSchema,omitempty"`

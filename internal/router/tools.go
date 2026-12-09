@@ -11,6 +11,8 @@ const (
 	FindToolName = "find_tool"
 	// CallToolName is the MCP name of the tool-invocation tool.
 	CallToolName = "call_tool"
+	// BatchCallToolName is the MCP name of the bounded parallel batch tool.
+	BatchCallToolName = "batch_call_tools"
 )
 
 const (
@@ -18,10 +20,12 @@ const (
 	DefaultLimit = 5
 	// MaxLimit is the largest find_tool candidate count a caller may request.
 	MaxLimit = 10
+	// MaxBatchCalls is the largest number of calls batch_call_tools accepts.
+	MaxBatchCalls = 5
 )
 
 // Intercepts reports whether name is a router tool the MCP root must hand to
 // Host.Serve instead of dispatch.
 func Intercepts(name string) bool {
-	return name == FindToolName || name == CallToolName
+	return name == FindToolName || name == CallToolName || name == BatchCallToolName
 }

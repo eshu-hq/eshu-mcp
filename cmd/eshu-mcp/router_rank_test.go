@@ -79,8 +79,8 @@ func TestBuildServerRouterSurfacesBootAndRank(t *testing.T) {
 		surface    router.Surface
 		advertised int
 	}{
-		{router.SurfaceRouter, 2},
-		{router.SurfaceCoreRouter, 12},
+		{router.SurfaceRouter, 3},
+		{router.SurfaceCoreRouter, 13},
 	} {
 		server, extra, summary := buildServer(quietLogger(), testClient(t), "https://core:8443",
 			"deploy-key", mcpserver.DiscoveryConfig{}, true, tc.surface, resultshape.Mode(""), "")
@@ -117,7 +117,7 @@ func TestBuildServerRouterSurfacesBootAndRank(t *testing.T) {
 			if !ok {
 				t.Fatalf("candidate = %T, want an object", item)
 			}
-			for _, key := range []string{"name", "why", "cost", "inputSchema", "example", "score"} {
+			for _, key := range []string{"name", "why", "cost", "collector_readiness", "inputSchema", "example", "score"} {
 				if _, ok := candidate[key]; !ok {
 					t.Fatalf("candidate %v missing %q", candidate, key)
 				}

@@ -174,6 +174,10 @@ func validateString(schema map[string]any, text string, path string, errs *error
 }
 
 func validateArray(schema map[string]any, items []any, path string, errs *errorSink) {
+	if limit, ok := asNumber(schema["minItems"]); ok && float64(len(items)) < limit {
+		errs.add(FieldError{Path: path, Keyword: "minItems", Message: fmt.Sprintf("must have at least %s items", formatNumber(limit))})
+		return
+	}
 	if limit, ok := asNumber(schema["maxItems"]); ok && float64(len(items)) > limit {
 		// Stop here: per-item errors on an oversized array only inflate the
 		// response.

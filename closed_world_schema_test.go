@@ -13,7 +13,7 @@ import (
 func TestRouterPairDeclaresClosedWorld(t *testing.T) {
 	t.Parallel()
 
-	for _, name := range []string{"find_tool", "call_tool"} {
+	for _, name := range []string{"find_tool", "call_tool", "batch_call_tools"} {
 		var found bool
 		for _, tool := range RouterTools() {
 			if tool.Name != name {
@@ -47,8 +47,9 @@ func TestRouterPairCoversRouteReadKeys(t *testing.T) {
 	t.Parallel()
 
 	cases := map[string][]string{
-		"find_tool": {"intent", "name", "anchors", "limit"},
-		"call_tool": {"name", "arguments"},
+		"find_tool":        {"intent", "name", "anchors", "limit"},
+		"call_tool":        {"name", "arguments"},
+		"batch_call_tools": {"calls"},
 	}
 	for _, tool := range RouterTools() {
 		want, ok := cases[tool.Name]
