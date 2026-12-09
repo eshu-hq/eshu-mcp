@@ -54,6 +54,11 @@ type Server struct {
 	// command refuses to boot without the explicit escape hatch.
 	transportAuth func(http.Handler) http.Handler
 
+	// estateProvider supplies the live upstream summary for eshu://estate/context;
+	// estateCache isolates cached snapshots per principal/auth fingerprint.
+	estateProvider EstateContextProvider
+	estateCache    *estateContextCache
+
 	router router.Host
 }
 
@@ -65,12 +70,13 @@ func NewServer(tools []registry.ToolDefinition, dispatch Dispatcher, logger *slo
 		logger = slog.Default()
 	}
 	s := &Server{
-		tools:    tools,
-		name:     name,
-		version:  version,
-		logger:   logger,
-		dispatch: dispatch,
-		sessions: make(map[string]*sseSession),
+		tools:       tools,
+		name:        name,
+		version:     version,
+		logger:      logger,
+		dispatch:    dispatch,
+		sessions:    make(map[string]*sseSession),
+		estateCache: newEstateContextCache(),
 	}
 	for _, opt := range opts {
 		opt(s)
@@ -257,7 +263,9 @@ func (s *Server) handleMessage(ctx context.Context, req *jsonrpcRequest, authHea
 			Result: mcpInitializeResult{
 				ProtocolVersion: negotiated,
 				Capabilities: mcpCapabilities{
-					Tools: &mcpToolsCap{ListChanged: false},
+					Tools:     &mcpToolsCap{ListChanged: false},
+					Resources: &mcpResourcesCap{Subscribe: false, ListChanged: false},
+					Prompts:   &mcpPromptsCap{ListChanged: false},
 				},
 				ServerInfo: mcpServerInfo{
 					Name:    s.name,
@@ -283,6 +291,18 @@ func (s *Server) handleMessage(ctx context.Context, req *jsonrpcRequest, authHea
 			return s.errorResponse(req.ID, -32602, "invalid params")
 		}
 		return &jsonrpcResponse{JSONRPC: "2.0", ID: req.ID, Result: s.callTool(ctx, params, authHeader)}
+
+	case "resources/list":
+		return &jsonrpcResponse{JSONRPC: "2.0", ID: req.ID, Result: s.listResources()}
+
+	case "resources/read":
+		return s.handleReadResource(ctx, req.ID, req.Params, authHeader)
+
+	case "prompts/list":
+		return &jsonrpcResponse{JSONRPC: "2.0", ID: req.ID, Result: s.listPrompts()}
+
+	case "prompts/get":
+		return s.handleGetPrompt(req.ID, req.Params)
 
 	case "ping":
 		return &jsonrpcResponse{JSONRPC: "2.0", ID: req.ID, Result: map[string]any{}}

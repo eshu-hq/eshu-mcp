@@ -209,6 +209,7 @@ func buildServer(logOut *slog.Logger, client *readcontract.Client, coreBaseURL, 
 	opts := []mcpserver.ServerOption{
 		mcpserver.WithToolSurface(surface),
 		mcpserver.WithResultShape(shape),
+		mcpserver.WithEstateContextProvider(mcpserver.NewCoreEstateContextProvider(client)),
 		mcpserver.WithRouterRanker(func(tools []eshuregistry.ToolDefinition) router.Ranker {
 			return rank.New(tools, catalog)
 		}),
