@@ -82,16 +82,16 @@ var knownListToolSpecs = map[string]listPagingSpec{
 	"find_code":                                  {mode: pagingModeOffset, arrayKey: "results", countKey: "count"},
 	"search_entity_content":                      {mode: pagingModeOffset, arrayKey: "results", countKey: "count", useSourceBound: true},
 	"search_file_content":                        {mode: pagingModeOffset, arrayKey: "results", countKey: "count", useSourceBound: true},
-	"list_security_findings":                     {mode: pagingModeOffset, arrayKey: "findings", countKey: "count"},
-	"list_toxic_exposure_combinations":           {mode: pagingModeOffset, arrayKey: "findings", countKey: "count"},
+	"list_security_findings":                     {mode: pagingModeOffset, arrayKey: "findings", countKey: "count", maxOffset: 100000},
+	"list_toxic_exposure_combinations":           {mode: pagingModeOffset, arrayKey: "findings", countKey: "count", maxOffset: 100000},
 	"investigate_hardcoded_secrets":              {mode: pagingModeOffset, arrayKey: "findings", countKey: "count", maxOffset: 10000},
 	"find_unmanaged_resources":                   {mode: pagingModeOffset, arrayKey: "findings", countKey: "findings_count"},
-	"list_aws_runtime_drift_findings":            {mode: pagingModeOffset, arrayKey: "findings", countKey: "findings_count"},
+	"list_aws_runtime_drift_findings":            {mode: pagingModeOffset, arrayKey: "drift_findings", countKey: "findings_count"},
 	"list_cloud_runtime_drift_findings":          {mode: pagingModeOffset, arrayKey: "drift_findings", countKey: "findings_count"},
-	"list_indexed_repositories":                  {mode: pagingModeOffset, arrayKey: "repositories", countKey: "count"},
-	"list_repositories_by_language":              {mode: pagingModeOffset, arrayKey: "repositories", countKey: "count"},
+	"list_indexed_repositories":                  {mode: pagingModeOffset, arrayKey: "repositories", countKey: "count", maxOffset: 10000},
+	"list_repositories_by_language":              {mode: pagingModeOffset, arrayKey: "repositories", countKey: "repository_count", maxOffset: 10000},
 	"list_service_api_endpoints":                 {mode: pagingModeOffset, arrayKey: "endpoints", countKey: "count"},
-	"list_terraform_config_state_drift_findings": {mode: pagingModeOffset, arrayKey: "findings", countKey: "count"},
+	"list_terraform_config_state_drift_findings": {mode: pagingModeOffset, arrayKey: "drift_findings", countKey: "findings_count"},
 	"list_supply_chain_impact_findings": {
 		mode:           pagingModeCursor,
 		arrayKey:       "findings",
@@ -167,6 +167,9 @@ func resolveListPagingSpec(toolName string, data map[string]any) (listPagingSpec
 	if data == nil {
 		return listPagingSpec{}, nil, false
 	}
+	if toolName == "search_file_content" && isUnpageableFileContentSearch(data) {
+		return listPagingSpec{}, nil, false
+	}
 	spec, known := knownListToolSpec(toolName)
 
 	// Rank-walk mode for find_code / search_entity_content takes precedence
@@ -196,6 +199,8 @@ func resolveListPagingSpec(toolName string, data map[string]any) (listPagingSpec
 				}
 				spec.cursorBindings = bindings
 			}
+		default:
+			return listPagingSpec{}, nil, false
 		}
 	} else if !known {
 		return listPagingSpec{}, nil, false
@@ -216,16 +221,31 @@ func resolveListPagingSpec(toolName string, data map[string]any) (listPagingSpec
 	if spec.countKey == "" {
 		if _, hasFindingsCount := data["findings_count"]; hasFindingsCount {
 			spec.countKey = "findings_count"
-		} else {
+		} else if _, hasRepoCount := data["repository_count"]; hasRepoCount {
+			spec.countKey = "repository_count"
+		} else if _, hasCount := data["count"]; hasCount {
 			spec.countKey = "count"
 		}
 	}
 	return spec, rows, true
 }
 
+func isUnpageableFileContentSearch(data map[string]any) bool {
+	if strings.EqualFold(strings.TrimSpace(stringVal(data, "order")), "unordered") {
+		return true
+	}
+	if data["partial"] != nil {
+		return true
+	}
+	if data["group_by"] != nil {
+		return true
+	}
+	return false
+}
+
 func resolvePrimaryRowSlice(data map[string]any, preferredKey string) (string, []any, bool) {
 	if preferredKey != "" {
-		if rows, ok := data[preferredKey].([]any); ok && len(rows) >= 2 {
+		if rows, ok := data[preferredKey].([]any); ok {
 			return preferredKey, rows, true
 		}
 	}
@@ -237,7 +257,9 @@ func resolvePrimaryRowSlice(data map[string]any, preferredKey string) (string, [
 		}
 	}
 	if expectedCount == 0 {
-		expectedCount = legacyReturnedCount(data)
+		if n, ok := legacyExplicitCount(data); ok {
+			expectedCount = n
+		}
 	}
 
 	var fallbackKey string

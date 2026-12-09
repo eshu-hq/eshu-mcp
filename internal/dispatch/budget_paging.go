@@ -62,7 +62,9 @@ func buildBudgetPagedEnvelope(
 
 	page[spec.arrayKey] = kept
 	if spec.countKey != "" {
-		page[spec.countKey] = keep
+		if _, present := data[spec.countKey]; present {
+			page[spec.countKey] = keep
+		}
 	}
 	if _, hasCount := data["count"]; hasCount {
 		page["count"] = keep

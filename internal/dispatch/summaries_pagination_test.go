@@ -253,6 +253,7 @@ func TestSummarizePaginationCanonical(t *testing.T) {
 					"total_count_accuracy": "exact",
 					"current_page":         float64(5),
 					"has_more":             true,
+					"next_args":            map[string]any{"offset": float64(100)},
 				},
 			},
 			wantSubstr: []string{
@@ -269,6 +270,7 @@ func TestSummarizePaginationCanonical(t *testing.T) {
 					"total_count":          float64(0),
 					"total_count_accuracy": "lower_bound",
 					"has_more":             true,
+					"next_args":            map[string]any{"after_finding_id": "f-0"},
 				},
 			},
 			wantSubstr: []string{
@@ -355,6 +357,7 @@ func TestSummarizePaginationLegacyFallback(t *testing.T) {
 		data := map[string]any{
 			"count":     float64(14),
 			"limit":     float64(50),
+			"offset":    float64(0),
 			"truncated": false,
 		}
 		got := summarizeToolText("list_security_findings", envelopeWith(data, freshTruth()))

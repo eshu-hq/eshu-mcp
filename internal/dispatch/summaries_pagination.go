@@ -22,6 +22,7 @@ type paginationSummarySpec struct {
 	totalPages          int
 	currentPage         int
 	hasMore             bool
+	hasContinuation     bool
 	budgetTrimmed       bool
 	suggestedRollupTool string
 	continuationArgName string
@@ -69,6 +70,9 @@ func parseCanonicalPagination(pag, data map[string]any) paginationSummarySpec {
 		}
 	}
 
+	nextArgs, hasNextArgsMap := pag["next_args"].(map[string]any)
+	hasContinuation := hasNextArgsMap && len(nextArgs) > 0
+
 	return paginationSummarySpec{
 		returned:            max(0, returned),
 		totalCount:          max(0, totalCount),
@@ -77,6 +81,7 @@ func parseCanonicalPagination(pag, data map[string]any) paginationSummarySpec {
 		totalPages:          max(0, totalPages),
 		currentPage:         max(0, currentPage),
 		hasMore:             hasMore,
+		hasContinuation:     hasContinuation,
 		budgetTrimmed:       boolVal(pag, "budget_trimmed"),
 		suggestedRollupTool: strings.TrimSpace(stringVal(pag, "suggested_rollup_tool")),
 		continuationArgName: "next_args",
@@ -84,41 +89,57 @@ func parseCanonicalPagination(pag, data map[string]any) paginationSummarySpec {
 }
 
 func parseLegacyPagination(data map[string]any) (paginationSummarySpec, bool) {
-	truncatedRaw, hasTruncated := data["truncated"]
+	truncatedRaw, hasTruncatedKey := data["truncated"]
 	truncated, truncatedIsBool := truncatedRaw.(bool)
-	hasNextOffset := data["next_offset"] != nil
-	hasNextCursor := data["next_cursor"] != nil
-	totalFindings, hasTotalFindings := optionalIntVal(data, "total_findings_count")
+	hasTruncated := hasTruncatedKey && truncatedIsBool
+	_, hasNextOffset := optionalIntVal(data, "next_offset")
+	hasNextCursor := hasLegacyNextCursor(data)
+	explicitTotal, hasExplicitTotal := legacyExplicitTotal(data)
 
-	if !hasTruncated && !hasNextOffset && !hasNextCursor && !hasTotalFindings {
+	if !hasTruncated && !hasNextOffset && !hasNextCursor && !hasExplicitTotal {
 		return paginationSummarySpec{}, false
 	}
 
-	returned := max(0, legacyReturnedCount(data))
-	offset := max(0, intVal(data, "offset"))
-	limit := intVal(data, "limit")
-	hasMore := (truncatedIsBool && truncated) || hasNextOffset || hasNextCursor
+	limit, hasLimit := optionalIntVal(data, "limit")
+	rows, hasRows := legacyPrimaryRowSlice(data)
+	hasRecognizedListCount := hasLegacyListCountKey(data) || hasExplicitTotal
+	hasListPagingShape := hasRows && (hasNextOffset || hasNextCursor || (hasLimit && limit > 0))
+	if !hasRecognizedListCount && !hasListPagingShape {
+		return paginationSummarySpec{}, false
+	}
+
+	returned := max(0, legacyReturnedCountWithRows(data, rows, hasRows))
+	offset, hasOffset := optionalIntVal(data, "offset")
+	if !hasOffset || offset < 0 {
+		offset = 0
+		hasOffset = false
+	}
+	hasMore := (hasTruncated && truncated) || hasNextOffset || hasNextCursor
+	hasContinuation := hasNextOffset || hasNextCursor
 
 	spec := paginationSummarySpec{
 		returned:            returned,
 		hasMore:             hasMore,
-		continuationArgName: legacyContinuationName(data),
+		hasContinuation:     hasContinuation,
+		continuationArgName: legacyContinuationName(hasNextCursor, hasNextOffset),
 	}
 
 	switch {
-	case hasTotalFindings:
-		spec.totalCount = max(0, totalFindings)
+	case hasExplicitTotal:
+		spec.totalCount = max(0, explicitTotal)
 		spec.hasTotalCount = true
 		spec.accuracy = "exact"
 		if limit > 0 && spec.totalCount > 0 {
 			spec.totalPages = ceilDiv(spec.totalCount, limit)
-			spec.currentPage = (offset / limit) + 1
+			if hasOffset {
+				spec.currentPage = (offset / limit) + 1
+			}
 		}
 	case hasMore:
 		spec.totalCount = max(returned, offset+returned)
 		spec.hasTotalCount = true
 		spec.accuracy = "lower_bound"
-	default:
+	case hasOffset:
 		spec.totalCount = max(returned, offset+returned)
 		spec.hasTotalCount = true
 		spec.accuracy = "exact"
@@ -127,21 +148,92 @@ func parseLegacyPagination(data map[string]any) (paginationSummarySpec, bool) {
 	return spec, true
 }
 
-func legacyReturnedCount(data map[string]any) int {
+func legacyExplicitCount(data map[string]any) (int, bool) {
 	if n, ok := optionalIntVal(data, "count"); ok {
-		return n
+		return n, true
 	}
 	if n, ok := optionalIntVal(data, "findings_count"); ok {
+		return n, true
+	}
+	return 0, false
+}
+
+func legacyReturnedCount(data map[string]any) int {
+	if n, ok := legacyExplicitCount(data); ok {
+		return n
+	}
+	rows, hasRows := legacyPrimaryRowSlice(data)
+	return legacyReturnedCountWithRows(data, rows, hasRows)
+}
+
+func legacyReturnedCountWithRows(data map[string]any, rows []any, hasRows bool) int {
+	if n, ok := legacyExplicitCount(data); ok {
+		return n
+	}
+	if hasRows {
+		return len(rows)
+	}
+	if n, ok := optionalIntVal(data, "repository_count"); ok {
+		return n
+	}
+	if n, ok := optionalIntVal(data, "endpoint_count"); ok {
 		return n
 	}
 	return 0
 }
 
-func legacyContinuationName(data map[string]any) string {
-	if data["next_cursor"] != nil {
+func hasLegacyListCountKey(data map[string]any) bool {
+	for _, key := range []string{"count", "findings_count", "repository_count", "endpoint_count"} {
+		if _, ok := optionalIntVal(data, key); ok {
+			return true
+		}
+	}
+	return false
+}
+
+func legacyExplicitTotal(data map[string]any) (int, bool) {
+	for _, key := range []string{"total_findings_count", "total"} {
+		if n, ok := optionalIntVal(data, key); ok && n >= 0 {
+			return n, true
+		}
+	}
+	return 0, false
+}
+
+func hasLegacyNextCursor(data map[string]any) bool {
+	raw, ok := data["next_cursor"]
+	if !ok || raw == nil {
+		return false
+	}
+	switch v := raw.(type) {
+	case string:
+		return strings.TrimSpace(v) != ""
+	case map[string]any:
+		return len(v) > 0
+	default:
+		return false
+	}
+}
+
+func legacyPrimaryRowSlice(data map[string]any) ([]any, bool) {
+	if data == nil {
+		return nil, false
+	}
+	for _, key := range candidateListArrayKeys {
+		rows, ok := data[key].([]any)
+		if !ok || !allMapRows(rows) {
+			continue
+		}
+		return rows, true
+	}
+	return nil, false
+}
+
+func legacyContinuationName(hasNextCursor, hasNextOffset bool) string {
+	if hasNextCursor {
 		return "next_cursor"
 	}
-	if data["next_offset"] != nil {
+	if hasNextOffset {
 		return "next_offset"
 	}
 	return "next_args"
@@ -179,6 +271,9 @@ func formatPaginationSummary(spec paginationSummarySpec) string {
 		} else {
 			lead = fmt.Sprintf("Returned %s result(s) (%s).", returnedStr, statusSuffix)
 		}
+		if !spec.hasContinuation {
+			return formatNoContinuationGuidance(lead, spec.suggestedRollupTool)
+		}
 		if spec.suggestedRollupTool != "" {
 			return fmt.Sprintf("%s Pass %s for the next page, or call %s for a rollup.", lead, argName, spec.suggestedRollupTool)
 		}
@@ -202,10 +297,20 @@ func formatPaginationSummary(spec paginationSummarySpec) string {
 		return fmt.Sprintf("%s Narrow filters or call a count/summary rollup tool instead of paginating.", lead)
 	}
 
+	if !spec.hasContinuation {
+		return formatNoContinuationGuidance(lead, spec.suggestedRollupTool)
+	}
 	if spec.currentPage > 0 && spec.currentPage < spec.totalPages {
 		return fmt.Sprintf("%s Pass %s for page %s.", lead, argName, formatIntWithCommas(spec.currentPage+1))
 	}
 	return fmt.Sprintf("%s Pass %s for the next page.", lead, argName)
+}
+
+func formatNoContinuationGuidance(lead, suggestedRollupTool string) string {
+	if suggestedRollupTool != "" {
+		return fmt.Sprintf("%s Narrow filters, lower limit, or call %s for a rollup.", lead, suggestedRollupTool)
+	}
+	return fmt.Sprintf("%s Narrow filters or lower limit to inspect further results.", lead)
 }
 
 func formatCountWithAccuracy(n int, accuracy string) string {

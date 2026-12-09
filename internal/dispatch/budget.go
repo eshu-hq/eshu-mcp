@@ -68,11 +68,12 @@ func boundedToolLabel(requested string) string {
 // result.Shape. Under the dual shape, if both complete copies exceed the
 // budget but the full embedded resource fits, the structured copy is
 // omitted. The structured shape sends one copy, so it skips that step. If
-// the result still exceeds the budget and the tool pages (budgetPagedTools),
-// the result becomes the largest page of whole rows that fits, marked
-// truncated with a next_offset (trimToBudgetPage). Otherwise, or when the
-// first row alone is over budget, a bounded error envelope replaces the
-// result.
+// the result still exceeds the budget and resolveListPagingSpec classifies
+// the response as safely auto-pageable, trimToBudgetPage trims it to the
+// largest page of whole rows that fits, marked truncated with synchronized
+// continuation metadata (next_offset, next_cursor, rank_walk.next_cursor,
+// and pagination.next_args). Otherwise, or when the first row alone is over
+// budget, a bounded error envelope replaces the result.
 //
 // The replacement is itself an error envelope (IsError=true) so MCP clients
 // and summarizers treat it as a structured failure, not partial data. A

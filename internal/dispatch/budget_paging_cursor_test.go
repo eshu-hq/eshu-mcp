@@ -53,6 +53,9 @@ func TestBudgetPagingKeysetCursorReminting(t *testing.T) {
 		}
 		page := mustMap(t, paged.Envelope.Data, "paged data")
 		kept := mustSlice(t, page["findings"], "findings")
+		if len(kept) < 1 || len(kept) >= len(rows) {
+			t.Fatalf("kept = %d, want proper prefix of %d", len(kept), len(rows))
+		}
 		wantID := fmt.Sprintf("impact-%03d", len(kept)-1)
 
 		nextCursor := mustMap(t, page["next_cursor"], "next_cursor")
@@ -63,6 +66,9 @@ func TestBudgetPagingKeysetCursorReminting(t *testing.T) {
 			t.Errorf("cursor tool must not emit next_offset: %v", page["next_offset"])
 		}
 		pag := mustMap(t, page["pagination"], "pagination")
+		if pag["budget_trimmed"] != true {
+			t.Errorf("pagination.budget_trimmed = %v, want true", pag["budget_trimmed"])
+		}
 		nextArgs := mustMap(t, pag["next_args"], "next_args")
 		if nextArgs["after_finding_id"] != wantID {
 			t.Errorf("pagination.next_args.after_finding_id = %v, want %q", nextArgs["after_finding_id"], wantID)
@@ -88,18 +94,28 @@ func TestBudgetPagingKeysetCursorReminting(t *testing.T) {
 		env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
 		full := &Result{Value: env, Envelope: env, Shape: resultshape.Structured}
 
-		paged := applyResponseBudget(full, "list_security_alert_reconciliations", 6000, nil)
+		const budget = 6000
+		paged := applyResponseBudget(full, "list_security_alert_reconciliations", budget, nil)
 		if paged.IsError {
 			t.Fatalf("expected budget page, got error: %+v", paged.Envelope)
 		}
+		if gotBytes := renderedSizeFor(t, "list_security_alert_reconciliations", paged); gotBytes > budget {
+			t.Fatalf("rendered bytes = %d > budget %d", gotBytes, budget)
+		}
 		page := mustMap(t, paged.Envelope.Data, "paged data")
 		kept := mustSlice(t, page["reconciliations"], "reconciliations")
+		if len(kept) < 1 || len(kept) >= len(rows) {
+			t.Fatalf("kept = %d, want proper prefix of %d", len(kept), len(rows))
+		}
 		wantID := fmt.Sprintf("recon-%03d", len(kept)-1)
 		nextCursor := mustMap(t, page["next_cursor"], "next_cursor")
 		if nextCursor["after_reconciliation_id"] != wantID {
 			t.Errorf("next_cursor.after_reconciliation_id = %v, want %q", nextCursor["after_reconciliation_id"], wantID)
 		}
 		pag := mustMap(t, page["pagination"], "pagination")
+		if pag["budget_trimmed"] != true {
+			t.Errorf("pagination.budget_trimmed = %v, want true", pag["budget_trimmed"])
+		}
 		nextArgs := mustMap(t, pag["next_args"], "next_args")
 		if nextArgs["after_reconciliation_id"] != wantID {
 			t.Errorf("pagination.next_args.after_reconciliation_id = %v, want %q", nextArgs["after_reconciliation_id"], wantID)
@@ -144,12 +160,19 @@ func TestBudgetPagingKeysetCursorReminting(t *testing.T) {
 		env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
 		full := &Result{Value: env, Envelope: env, Shape: resultshape.Structured}
 
-		paged := applyResponseBudget(full, "list_cloud_resources", 6000, nil)
+		const budget = 6000
+		paged := applyResponseBudget(full, "list_cloud_resources", budget, nil)
 		if paged.IsError {
 			t.Fatalf("expected budget page, got error: %+v", paged.Envelope)
 		}
+		if gotBytes := renderedSizeFor(t, "list_cloud_resources", paged); gotBytes > budget {
+			t.Fatalf("rendered bytes = %d > budget %d", gotBytes, budget)
+		}
 		page := mustMap(t, paged.Envelope.Data, "paged data")
 		kept := mustSlice(t, page["resources"], "resources")
+		if len(kept) < 1 || len(kept) >= len(rows) {
+			t.Fatalf("kept = %d, want proper prefix of %d", len(kept), len(rows))
+		}
 		wantType := fmt.Sprintf("aws_type_%02d", len(kept)-1)
 		wantID := fmt.Sprintf("res-%03d", len(kept)-1)
 
@@ -158,6 +181,9 @@ func TestBudgetPagingKeysetCursorReminting(t *testing.T) {
 			t.Errorf("next_cursor = %#v, want (%q, %q)", nextCursor, wantType, wantID)
 		}
 		pag := mustMap(t, page["pagination"], "pagination")
+		if pag["budget_trimmed"] != true {
+			t.Errorf("pagination.budget_trimmed = %v, want true", pag["budget_trimmed"])
+		}
 		nextArgs := mustMap(t, pag["next_args"], "next_args")
 		if nextArgs["after_resource_type"] != wantType || nextArgs["after_id"] != wantID {
 			t.Errorf("pagination.next_args = %#v, want (%q, %q)", nextArgs, wantType, wantID)
@@ -198,17 +224,28 @@ func TestBudgetPagingKeysetCursorReminting(t *testing.T) {
 		env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
 		full := &Result{Value: env, Envelope: env, Shape: resultshape.Structured}
 
-		paged := applyResponseBudget(full, "list_codeowners_ownership", 6000, nil)
+		const budget = 6000
+		paged := applyResponseBudget(full, "list_codeowners_ownership", budget, nil)
 		if paged.IsError {
 			t.Fatalf("expected budget page, got error: %+v", paged.Envelope)
 		}
+		if gotBytes := renderedSizeFor(t, "list_codeowners_ownership", paged); gotBytes > budget {
+			t.Fatalf("rendered bytes = %d > budget %d", gotBytes, budget)
+		}
 		page := mustMap(t, paged.Envelope.Data, "paged data")
 		kept := mustSlice(t, page["ownership"], "ownership")
+		if len(kept) < 1 || len(kept) >= len(rows) {
+			t.Fatalf("kept = %d, want proper prefix of %d", len(kept), len(rows))
+		}
 		wantIdx := float64(len(kept) - 1)
 		wantPattern := fmt.Sprintf("dir-%02d/*", len(kept)-1)
 		nextCursor := mustMap(t, page["next_cursor"], "next_cursor")
 		if nextCursor["after_order_index"] != wantIdx || nextCursor["after_pattern"] != wantPattern {
 			t.Errorf("next_cursor = %#v, want (%v, %q)", nextCursor, wantIdx, wantPattern)
+		}
+		pag := mustMap(t, page["pagination"], "pagination")
+		if pag["budget_trimmed"] != true {
+			t.Errorf("pagination.budget_trimmed = %v, want true", pag["budget_trimmed"])
 		}
 	})
 
