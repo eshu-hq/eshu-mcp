@@ -39,7 +39,7 @@ API (use `eshu-api` or the core), changes to stored data or access rules
 
 ## Quickstart
 
-You'll need Go 1.26.11 (see `go.mod`) and a running core. The shared key
+You'll need Go 1.26.12 (see `go.mod`) and a running core. The shared key
 below is the simplest of the three credential options.
 
 ```bash
