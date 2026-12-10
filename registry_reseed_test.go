@@ -199,31 +199,30 @@ func TestRegistryReseedCloudSecurityFindings(t *testing.T) {
 	}
 }
 
-// TestRegistryReseedObservabilityIncident12237 pins the eshu#12237 reseed on
-// top of #106, #12426, #12405, #12306, #12308, Wave 4 #12222, Wave 3
+// TestRegistryReseedOwnership12459 pins the eshu#12459 reseed (#12460 + #12463)
+// on top of #12237, #106, #12426, #12405, #12306, #12308, Wave 4 #12222, Wave 3
 // #12224/#12225, and eshu#12223 base commit 21101490ed: the contract carries
-// all 198 tools in registration order, updates ownership_map_sha256 for the
-// seven observability & PagerDuty fleet routes, preserves all prior tail
-// segments through positions 187..190 (DevSecOps #106), and appends the seven
-// #12237 tools at 191..197.
-func TestRegistryReseedObservabilityIncident12237(t *testing.T) {
+// all 199 tools in registration order, updates ownership_map_sha256 for
+// POST /api/v0/ownership/resolve, preserves all prior tail segments through
+// positions 191..197 (#12237), and appends resolve_resource_owners at 198.
+func TestRegistryReseedOwnership12459(t *testing.T) {
 	t.Parallel()
 
 	decoded, repoRoot := loadToolsContract(t)
 	if decoded.Source.Commit != "21101490edc904cc23f932a26ce32d2215a62ccd" {
 		t.Errorf("source.commit = %q, want eshu#12223 base commit 21101490ed", decoded.Source.Commit)
 	}
-	if decoded.Source.CensusCountConstant != 198 {
-		t.Errorf("source.census_count_constant = %d, want 198", decoded.Source.CensusCountConstant)
+	if decoded.Source.CensusCountConstant != 199 {
+		t.Errorf("source.census_count_constant = %d, want 199", decoded.Source.CensusCountConstant)
 	}
 	if decoded.Source.OwnershipMap != "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md" {
 		t.Errorf("source.ownership_map = %q, want go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMap)
 	}
-	if decoded.Registry.ToolCount != 198 {
-		t.Errorf("registry.tool_count = %d, want 198", decoded.Registry.ToolCount)
+	if decoded.Registry.ToolCount != 199 {
+		t.Errorf("registry.tool_count = %d, want 199", decoded.Registry.ToolCount)
 	}
-	if len(decoded.Registry.ToolOrder) != 198 {
-		t.Fatalf("len(tool_order) = %d, want 198", len(decoded.Registry.ToolOrder))
+	if len(decoded.Registry.ToolOrder) != 199 {
+		t.Fatalf("len(tool_order) = %d, want 199", len(decoded.Registry.ToolOrder))
 	}
 	if pair := decoded.Registry.ToolOrder[117:119]; len(pair) != 2 || pair[0] != "list_service_api_endpoints" || pair[1] != "list_service_downstream_consumers" {
 		t.Errorf("tool_order[117:119] = %q, want the in-census #10477/#10535 pair", pair)
@@ -264,17 +263,20 @@ func TestRegistryReseedObservabilityIncident12237(t *testing.T) {
 		"list_escalation_policies",
 		"get_oncall_schedule",
 	}
-	if tail := decoded.Registry.ToolOrder[191:]; len(tail) != len(want12237) {
-		t.Fatalf("tool_order[191:] len = %d, want %d (%v)", len(tail), len(want12237), want12237)
+	if obsTail := decoded.Registry.ToolOrder[191:198]; len(obsTail) != len(want12237) {
+		t.Fatalf("tool_order[191:198] len = %d, want %d (%v)", len(obsTail), len(want12237), want12237)
 	} else {
 		for i, w := range want12237 {
-			if tail[i] != w {
-				t.Errorf("tool_order[%d] = %q, want %q", 191+i, tail[i], w)
+			if obsTail[i] != w {
+				t.Errorf("tool_order[%d] = %q, want %q", 191+i, obsTail[i], w)
 			}
 		}
 	}
-	if decoded.Source.OwnershipMapSHA256 != "b5aea3c879be0fa52d2688e35f2c346e5eb3e9b8dbeb7e3e1932389929e7dc33" {
-		t.Errorf("ownership_map_sha256 = %q, want the #12237 map; resync docs/source/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMapSHA256)
+	if decoded.Registry.ToolOrder[198] != "resolve_resource_owners" {
+		t.Errorf("tool_order[198] = %q, want resolve_resource_owners", decoded.Registry.ToolOrder[198])
+	}
+	if decoded.Source.OwnershipMapSHA256 != "2d5cb17e824d5e00b24064f2f8a377d6d915a45c40f59a522507dd121c1f1f0f" {
+		t.Errorf("ownership_map_sha256 = %q, want the #12459 map; resync docs/source/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMapSHA256)
 	}
 	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "source", "CUTOVER_OWNERSHIP.md"))
 	if err != nil {
@@ -295,6 +297,7 @@ func TestRegistryReseedObservabilityIncident12237(t *testing.T) {
 		"`GET /api/v0/incidents/services`",
 		"`GET /api/v0/incidents/escalation-policies`",
 		"`GET /api/v0/incidents/oncall`",
+		"`POST /api/v0/ownership/resolve`",
 	} {
 		if !strings.Contains(string(ownershipRaw), route) {
 			t.Errorf("CUTOVER_OWNERSHIP.md missing route %s", route)
