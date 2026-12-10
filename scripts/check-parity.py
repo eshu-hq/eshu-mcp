@@ -196,7 +196,7 @@ def main():
     )
     check(
         digest == OWNERSHIP_SHA256,
-        "verbatim ownership map matches #106 reseed hash",
+        "verbatim ownership map matches #12237 reseed hash",
     )
 
     defs_path = ROOT / "contracts" / "tool-registry" / "v1" / "tool_definitions.json"

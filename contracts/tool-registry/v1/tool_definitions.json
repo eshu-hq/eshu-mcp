@@ -9363,7 +9363,7 @@
         "type": "object"
       },
       "name": "list_pagerduty_services",
-      "title": "List Pagerduty Services"
+      "title": "List PagerDuty Services"
     },
     {
       "description": "List PagerDuty escalation policies from the indexed pagerduty_entities_current read model, filtered by name substring, service ID, team, or scope. Pages with an opaque cursor.",
@@ -9445,7 +9445,7 @@
         "type": "object"
       },
       "name": "get_oncall_schedule",
-      "title": "Get Oncall Schedule"
+      "title": "Get On-Call Schedule"
     }
   ],
   "router_catalog": {

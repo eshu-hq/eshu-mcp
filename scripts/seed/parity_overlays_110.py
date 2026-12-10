@@ -112,6 +112,8 @@ TITLE_ACRONYMS = {
     "kev": "KEV",
     "mcp": "MCP",
     "oci": "OCI",
+    "oncall": "On-Call",
+    "pagerduty": "PagerDuty",
     "pdg": "PDG",
     "php": "PHP",
     "sbom": "SBOM",
