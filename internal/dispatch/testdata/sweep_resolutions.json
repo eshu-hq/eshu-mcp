@@ -1402,6 +1402,20 @@
       "query": {}
     }
   ],
+  "get_oncall_schedule": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/incidents/oncall",
+      "query": {
+        "limit": "5"
+      }
+    }
+  ],
   "get_operator_control_plane": [
     {
       "arguments": {},
@@ -2409,6 +2423,20 @@
       }
     }
   ],
+  "list_escalation_policies": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/incidents/escalation-policies",
+      "query": {
+        "limit": "5"
+      }
+    }
+  ],
   "list_fact_schema_versions": [
     {
       "arguments": {
@@ -2435,6 +2463,20 @@
       "path": "/api/v0/iac/resources",
       "query": {
         "kind": "resource",
+        "limit": "5"
+      }
+    }
+  ],
+  "list_incidents": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/incidents",
+      "query": {
         "limit": "5"
       }
     }
@@ -2546,6 +2588,48 @@
       }
     }
   ],
+  "list_observability_dashboards": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/observability/dashboards",
+      "query": {
+        "limit": "5"
+      }
+    }
+  ],
+  "list_observability_rules": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/observability/rules",
+      "query": {
+        "limit": "5"
+      }
+    }
+  ],
+  "list_observability_signals": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/observability/signals",
+      "query": {
+        "limit": "5"
+      }
+    }
+  ],
   "list_package_registry_correlations": [
     {
       "arguments": {
@@ -2615,6 +2699,20 @@
       "query": {
         "limit": "5",
         "package_id": "sweep-seed-missing"
+      }
+    }
+  ],
+  "list_pagerduty_services": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/incidents/services",
+      "query": {
+        "limit": "5"
       }
     }
   ],

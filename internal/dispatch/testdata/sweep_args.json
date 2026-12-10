@@ -1,1923 +1,1979 @@
 {
+  "get_oncall_schedule": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "label": "default"
+    }
+  ],
+  "list_escalation_policies": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "label": "default"
+    }
+  ],
+  "list_incidents": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "label": "default"
+    }
+  ],
+  "list_observability_dashboards": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "label": "default"
+    }
+  ],
+  "list_observability_rules": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "label": "default"
+    }
+  ],
+  "list_observability_signals": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "label": "default"
+    }
+  ],
+  "list_pagerduty_services": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "label": "default"
+    }
+  ],
   "tools": {
-    "list_indexed_repositories": [
-      {
-        "label": "default",
-        "arguments": {
-          "limit": 50,
-          "offset": 0
-        }
-      }
-    ],
-    "get_repository_language_inventory": [
-      {
-        "label": "default",
-        "arguments": {
-          "limit": 5
-        }
-      }
-    ],
-    "count_repositories_by_language": [
-      {
-        "label": "default",
-        "arguments": {
-          "language": "go"
-        }
-      }
-    ],
-    "list_repositories_by_language": [
-      {
-        "label": "default",
-        "arguments": {
-          "language": "go",
-          "limit": 5
-        }
-      }
-    ],
-    "get_repo_summary": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO"
-        }
-      }
-    ],
-    "get_repo_context": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO"
-        }
-      }
-    ],
-    "get_repo_story": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO"
-        }
-      }
-    ],
-    "get_repository_coverage": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO"
-        }
-      }
-    ],
-    "get_repository_freshness": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO"
-        }
-      }
-    ],
-    "get_repository_stats": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO"
-        }
-      }
-    ],
-    "list_repository_files": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO"
-        }
-      }
-    ],
-    "get_file_content": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "relative_path": "README.md"
-        },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "relative_path README.md is not seeded: the fixture indexes no repository content"
-      }
-    ],
-    "get_file_lines": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "relative_path": "README.md",
-          "start_line": 1,
-          "end_line": 5
-        },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "relative_path README.md is not seeded: the fixture indexes no repository content"
-      }
-    ],
-    "get_entity_content": [
-      {
-        "label": "default",
-        "arguments": {
-          "entity_id": "sweep-seed-missing"
-        },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "entity_id sweep-seed-missing names no seeded entity"
-      }
-    ],
-    "get_entity_context": [
-      {
-        "label": "default",
-        "arguments": {
-          "entity_id": "sweep-seed-missing"
-        },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "entity_id sweep-seed-missing names no seeded entity"
-      }
-    ],
-    "search_file_content": [
-      {
-        "label": "default",
-        "arguments": {
-          "pattern": "sweep",
-          "repo_ids": [
-            "$REPO"
-          ],
-          "limit": 5
-        }
-      }
-    ],
-    "search_entity_content": [
-      {
-        "label": "default",
-        "arguments": {
-          "pattern": "sweep",
-          "repo_ids": [
-            "$REPO"
-          ],
-          "limit": 5
-        }
-      }
-    ],
-    "build_evidence_citation_packet": [
-      {
-        "label": "default",
-        "arguments": {
-          "handles": [
-            {
-              "kind": "file",
-              "repo_id": "$REPO",
-              "relative_path": "README.md"
-            }
-          ],
-          "limit": 5
-        }
-      }
-    ],
-    "resolve_entity": [
-      {
-        "label": "default",
-        "arguments": {
-          "query": "sweep",
-          "repo_id": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
     "analyze_code_relationships": [
       {
-        "label": "find_callers",
         "arguments": {
+          "limit": 5,
           "query_type": "find_callers",
-          "target": "sweepTarget",
           "repo_id": "$REPO",
-          "limit": 5
-        }
+          "target": "sweepTarget"
+        },
+        "label": "find_callers"
       },
       {
-        "label": "who_modifies",
+        "accept": [
+          "ok",
+          "not_found"
+        ],
+        "acceptReason": "target sweepTarget is not seeded: the fixture indexes no code entities",
         "arguments": {
+          "limit": 5,
           "query_type": "who_modifies",
-          "target": "sweepTarget",
           "repo_id": "$REPO",
-          "limit": 5
+          "target": "sweepTarget"
         },
-        "accept": [
-          "ok",
-          "not_found"
-        ],
-        "acceptReason": "target sweepTarget is not seeded: the fixture indexes no code entities"
-      }
-    ],
-    "calculate_cyclomatic_complexity": [
-      {
-        "label": "default",
-        "arguments": {
-          "function_name": "sweepFn",
-          "repo_id": "$REPO"
-        },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "function_name sweepFn is not seeded: the fixture indexes no code entities"
-      }
-    ],
-    "compare_code_paths": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "start": "sweepStart",
-          "end": "sweepEnd",
-          "max_depth": 3,
-          "max_paths": 3
-        },
-        "accept": [
-          "ok",
-          "unsupported_capability",
-          "not_found"
-        ],
-        "acceptReason": "start sweepStart and end sweepEnd name no seeded code entities, so the route answers the typed not_found; stacks without path-comparison support answer unsupported_capability instead, which needs authoritative graph mode"
-      }
-    ],
-    "dispatch_cfg_summary": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "file_path": "main.go",
-          "symbol": "main"
-        }
-      }
-    ],
-    "dispatch_pdg_summary": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "file_path": "main.go",
-          "symbol": "main"
-        }
-      }
-    ],
-    "dispatch_reaching_def": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "file_path": "main.go",
-          "symbol": "main"
-        }
-      }
-    ],
-    "dispatch_taint_path": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "file_path": "main.go",
-          "symbol": "main"
-        }
-      }
-    ],
-    "execute_cypher_query": [
-      {
-        "label": "default",
-        "arguments": {
-          "cypher_query": "MATCH (n:Repository) RETURN n.id LIMIT 1",
-          "limit": 1
-        }
-      }
-    ],
-    "visualize_graph_query": [
-      {
-        "label": "default",
-        "arguments": {
-          "cypher_query": "MATCH (n:Repository) RETURN n LIMIT 1",
-          "limit": 1
-        }
-      }
-    ],
-    "execute_language_query": [
-      {
-        "label": "default",
-        "arguments": {
-          "entity_type": "repository",
-          "language": "go",
-          "repo_id": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "find_code": [
-      {
-        "label": "default",
-        "arguments": {
-          "query": "sweep",
-          "repo_id": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "find_symbol": [
-      {
-        "label": "default",
-        "arguments": {
-          "symbol": "sweepFn",
-          "repo_id": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "find_dead_code": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "investigate_dead_code": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "find_cross_repo_dead_code": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "find_function_call_chain": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "start": "sweepStart",
-          "end": "sweepEnd",
-          "max_depth": 3
-        }
-      }
-    ],
-    "find_most_complex_functions": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "get_code_relationship_story": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "target": "sweepTarget",
-          "limit": 5
-        }
-      }
-    ],
-    "inspect_call_graph_metrics": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "metric_type": "hub_functions",
-          "limit": 5
-        }
-      }
-    ],
-    "inspect_code_inventory": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "inventory_kind": "entity",
-          "limit": 5
-        }
-      }
-    ],
-    "inspect_code_quality": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "check": "complexity",
-          "limit": 5
-        }
-      }
-    ],
-    "investigate_code_topic": [
-      {
-        "label": "default",
-        "arguments": {
-          "topic": "sweep",
-          "repo_id": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "investigate_import_dependencies": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "query_type": "importers",
-          "source_module": "sweep",
-          "limit": 5
-        }
-      }
-    ],
-    "investigate_hardcoded_secrets": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "find_code_divergence": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "limit": 5
-        },
-        "accept": [
-          "ok",
-          "unsupported_capability"
-        ],
-        "acceptReason": "code divergence findings need a query profile with divergence support; profiles without it answer unsupported_capability"
-      }
-    ],
-    "investigate_code_divergence": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "kind": "exact",
-          "fingerprint": "sweep-fingerprint"
-        },
-        "accept": [
-          "ok",
-          "unsupported_capability",
-          "not_found"
-        ],
-        "acceptReason": "fingerprint sweep-fingerprint names no seeded divergence finding, so the route answers the typed not_found; stacks without divergence support answer unsupported_capability instead"
-      }
-    ],
-    "report_code_divergence": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "top_per_kind": 3
-        },
-        "accept": [
-          "ok",
-          "unsupported_capability"
-        ],
-        "acceptReason": "the code divergence report needs a query profile with divergence support; profiles without it answer unsupported_capability"
-      }
-    ],
-    "trace_exposure_path": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "source": "sweep-source",
-          "max_depth": 3
-        }
-      }
-    ],
-    "trace_route_callers": [
-      {
-        "label": "default",
-        "arguments": {
-          "path": "/sweep",
-          "repo_id": "$REPO",
-          "limit": 5
-        },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "path /sweep names no seeded HTTP route"
-      }
-    ],
-    "find_dead_iac": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "investigate_contract_impact": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "get_graph_summary_packet": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "limit": 5
-        }
+        "label": "who_modifies"
       }
     ],
     "analyze_infra_relationships": [
       {
-        "label": "default",
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "target sweep-seed-missing names no seeded infrastructure entity",
         "arguments": {
           "query_type": "what_deploys",
           "target": "sweep-seed-missing"
         },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "target sweep-seed-missing names no seeded infrastructure entity"
+        "label": "default"
       }
     ],
     "analyze_pre_change_impact": [
       {
-        "label": "default",
         "arguments": {
-          "repo_id": "$REPO",
-          "target_type": "repository",
-          "target": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "investigate_change_surface": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "target_type": "repository",
-          "target": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "find_blast_radius": [
-      {
-        "label": "default",
-        "arguments": {
-          "target": "$REPO",
-          "target_type": "repository",
-          "limit": 5
-        }
-      }
-    ],
-    "find_change_surface": [
-      {
-        "label": "default",
-        "arguments": {
-          "target": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "plan_developer_change": [
-      {
-        "label": "default",
-        "arguments": {
-          "repo_id": "$REPO",
-          "target_type": "repository",
-          "target": "$REPO",
-          "developer_intent": "sweep",
-          "limit": 5
-        }
-      }
-    ],
-    "explain_dependency_path": [
-      {
-        "label": "default",
-        "arguments": {
-          "source": "sweep-seed-missing",
-          "target": "sweep-seed-missing"
-        },
-        "accept": [
-          "ok",
-          "not_found"
-        ],
-        "acceptReason": "source and target sweep-seed-missing name no seeded graph node, so the route answers its typed 404 for an unknown or ungranted endpoint"
-      }
-    ],
-    "trace_resource_to_code": [
-      {
-        "label": "default",
-        "arguments": {
-          "start": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "trace_deployment_chain": [
-      {
-        "label": "default",
-        "arguments": {
-          "service_name": "sweep-seed-missing",
-          "max_depth": 3
-        },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "service_name sweep-seed-missing is not a seeded service"
-      }
-    ],
-    "compare_environments": [
-      {
-        "label": "default",
-        "arguments": {
-          "workload_id": "sweep-seed-missing",
-          "left": "prod",
-          "right": "stage",
-          "limit": 5
-        }
-      }
-    ],
-    "investigate_resource": [
-      {
-        "label": "default",
-        "arguments": {
-          "query": "sweep",
-          "limit": 5
-        }
-      }
-    ],
-    "investigate_deployment_config": [
-      {
-        "label": "default",
-        "arguments": {
-          "service_name": "sweep-seed-missing",
-          "limit": 5
-        },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "service_name sweep-seed-missing is not a seeded service"
-      }
-    ],
-    "get_ecosystem_overview": [
-      {
-        "label": "default",
-        "arguments": {}
-      }
-    ],
-    "find_infra_resources": [
-      {
-        "label": "default",
-        "arguments": {
-          "query": "sweep",
-          "limit": 5
-        }
-      }
-    ],
-    "count_infra_resources": [
-      {
-        "label": "default",
-        "arguments": {}
-      }
-    ],
-    "get_infra_resource_inventory": [
-      {
-        "label": "default",
-        "arguments": {
-          "group_by": "provider",
-          "limit": 5
-        }
-      }
-    ],
-    "get_service_context": [
-      {
-        "label": "default",
-        "arguments": {
-          "workload_id": "sweep-seed-missing"
-        },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "workload_id sweep-seed-missing is not a seeded workload"
-      }
-    ],
-    "get_service_story": [
-      {
-        "label": "default",
-        "arguments": {
-          "workload_id": "sweep-seed-missing"
-        },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "workload_id sweep-seed-missing is not a seeded workload"
-      }
-    ],
-    "get_service_intelligence_report": [
-      {
-        "label": "default",
-        "arguments": {
-          "workload_id": "sweep-seed-missing"
-        },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "workload_id sweep-seed-missing is not a seeded workload"
-      }
-    ],
-    "get_workload_context": [
-      {
-        "label": "default",
-        "arguments": {
-          "workload_id": "sweep-seed-missing"
-        },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "workload_id sweep-seed-missing is not a seeded workload"
-      }
-    ],
-    "get_workload_story": [
-      {
-        "label": "default",
-        "arguments": {
-          "workload_id": "sweep-seed-missing"
-        },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "workload_id sweep-seed-missing is not a seeded workload"
-      }
-    ],
-    "investigate_service": [
-      {
-        "label": "default",
-        "arguments": {
-          "service_name": "sweep-seed-missing"
-        },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "service_name sweep-seed-missing is not a seeded service"
-      }
-    ],
-    "get_incident_context": [
-      {
-        "label": "default",
-        "arguments": {
-          "provider_incident_id": "sweep-seed-missing",
-          "limit": 5
-        },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "provider_incident_id sweep-seed-missing is not a seeded incident"
-      }
-    ],
-    "get_relationship_evidence": [
-      {
-        "label": "default",
-        "arguments": {
-          "resolved_id": "sweep-seed-missing"
-        },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "resolved_id sweep-seed-missing is not a seeded resolved relationship"
-      }
-    ],
-    "list_relationship_edges": [
-      {
-        "label": "default",
-        "arguments": {
-          "verb": "DEPENDS_ON",
-          "limit": 5
-        }
-      }
-    ],
-    "list_cloud_resource_inventory": [
-      {
-        "label": "default",
-        "arguments": {
-          "provider": "aws",
-          "limit": 5
-        }
-      },
-      {
-        "label": "cloudflare_account",
-        "arguments": {
-          "provider": "cloudflare",
-          "account_id": "cf-acct-1",
-          "limit": 5
-        }
-      }
-    ],
-    "list_cloud_runtime_drift_findings": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE",
-          "provider": "aws",
-          "limit": 5
-        }
-      }
-    ],
-    "export_cloud_runtime_drift_packet": [
-      {
-        "label": "default",
-        "arguments": {
-          "provider": "aws",
-          "scope_id": "sweep-seed-missing",
-          "max_source_facts": 5
-        }
-      }
-    ],
-    "list_aws_runtime_drift_findings": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE",
-          "limit": 5
-        }
-      }
-    ],
-    "find_unmanaged_resources": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE",
-          "limit": 5
-        }
-      }
-    ],
-    "find_unmanaged_resource_owners": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE",
-          "limit": 5
-        }
-      }
-    ],
-    "get_iac_management_status": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE",
-          "resource_id": "sweep-seed-missing"
-        }
-      }
-    ],
-    "explain_iac_management_status": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE",
-          "resource_id": "sweep-seed-missing"
-        }
-      }
-    ],
-    "get_replatforming_rollups": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE",
-          "limit": 5
-        }
-      }
-    ],
-    "compose_replatforming_plan": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE",
-          "scope_kind": "account",
-          "limit": 5
-        }
-      }
-    ],
-    "propose_terraform_import_plan": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE",
-          "limit": 5
-        }
-      }
-    ],
-    "list_terraform_config_state_drift_findings": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$STATE_SCOPE",
-          "limit": 5
-        }
-      }
-    ],
-    "count_supply_chain_impact_findings": [
-      {
-        "label": "default",
-        "arguments": {}
-      }
-    ],
-    "get_supply_chain_impact_inventory": [
-      {
-        "label": "default",
-        "arguments": {
-          "group_by": "impact_status",
-          "limit": 5
-        }
-      }
-    ],
-    "list_supply_chain_impact_findings": [
-      {
-        "label": "default",
-        "arguments": {
-          "repository_id": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "explain_supply_chain_impact": [
-      {
-        "label": "default",
-        "arguments": {
-          "finding_id": "sweep-seed-missing"
-        }
-      }
-    ],
-    "export_supply_chain_impact_packet": [
-      {
-        "label": "default",
-        "arguments": {
-          "finding_id": "sweep-seed-missing",
-          "max_source_facts": 5
-        }
-      }
-    ],
-    "export_deployable_unit_packet": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "sweep-seed-missing",
-          "generation_id": "sweep-seed-missing",
-          "max_source_facts": 5
-        }
-      }
-    ],
-    "get_vulnerability_scanner_read_contract": [
-      {
-        "label": "default",
-        "arguments": {
-          "route": "impact_findings"
-        }
-      }
-    ],
-    "list_advisory_evidence": [
-      {
-        "label": "default",
-        "arguments": {
-          "repository_id": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "count_security_alert_reconciliations": [
-      {
-        "label": "default",
-        "arguments": {}
-      }
-    ],
-    "get_security_alert_reconciliation_inventory": [
-      {
-        "label": "default",
-        "arguments": {
-          "group_by": "provider",
-          "limit": 5
-        }
-      }
-    ],
-    "list_security_alert_reconciliations": [
-      {
-        "label": "default",
-        "arguments": {
-          "repository_id": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "count_container_image_identities": [
-      {
-        "label": "default",
-        "arguments": {}
-      }
-    ],
-    "get_container_image_identity_inventory": [
-      {
-        "label": "default",
-        "arguments": {
-          "group_by": "outcome",
-          "limit": 5
-        }
-      }
-    ],
-    "list_container_image_identities": [
-      {
-        "label": "default",
-        "arguments": {
-          "repository_id": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "list_container_image_tag_history": [
-      {
-        "label": "default",
-        "arguments": {
-          "repository_id": "oci-registry://sweep.example/sweep",
-          "tag": "latest",
-          "limit": 5
-        }
-      }
-    ],
-    "count_sbom_attestation_attachments": [
-      {
-        "label": "default",
-        "arguments": {}
-      }
-    ],
-    "get_sbom_attestation_attachment_inventory": [
-      {
-        "label": "default",
-        "arguments": {
-          "group_by": "attachment_status",
-          "limit": 5
-        }
-      }
-    ],
-    "list_sbom_attestation_attachments": [
-      {
-        "label": "default",
-        "arguments": {
-          "repository_id": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "count_ci_cd_run_correlations": [
-      {
-        "label": "default",
-        "arguments": {}
-      }
-    ],
-    "get_ci_cd_run_correlation_inventory": [
-      {
-        "label": "default",
-        "arguments": {
-          "group_by": "outcome",
-          "limit": 5
-        }
-      }
-    ],
-    "list_ci_cd_run_correlations": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE",
-          "limit": 5
-        }
-      }
-    ],
-    "count_package_registry_packages": [
-      {
-        "label": "default",
-        "arguments": {}
-      }
-    ],
-    "get_package_registry_package_inventory": [
-      {
-        "label": "default",
-        "arguments": {
-          "group_by": "ecosystem",
-          "limit": 5
-        }
-      }
-    ],
-    "list_package_registry_packages": [
-      {
-        "label": "default",
-        "arguments": {
-          "ecosystem": "npm",
-          "limit": 5
-        }
-      }
-    ],
-    "list_package_registry_versions": [
-      {
-        "label": "default",
-        "arguments": {
-          "package_id": "sweep-seed-missing",
-          "limit": 5
-        }
-      }
-    ],
-    "list_package_registry_correlations": [
-      {
-        "label": "default",
-        "arguments": {
-          "repository_id": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "list_package_registry_dependencies": [
-      {
-        "label": "default",
-        "arguments": {
-          "package_id": "sweep-seed-missing",
-          "limit": 5
-        }
-      }
-    ],
-    "search_registry_bundles": [
-      {
-        "label": "default",
-        "arguments": {
-          "query": "sweep",
-          "limit": 5
-        }
-      }
-    ],
-    "list_admission_decisions": [
-      {
-        "label": "default",
-        "arguments": {
-          "domain": "sweep",
-          "generation_id": "sweep-seed-missing",
-          "scope_id": "sweep-seed-missing",
-          "limit": 5
-        }
-      }
-    ],
-    "list_service_catalog_correlations": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE",
-          "limit": 5
-        }
-      }
-    ],
-    "list_codeowners_ownership": [
-      {
-        "label": "default",
-        "arguments": {
-          "repository_id": "$REPO",
-          "limit": 5
-        }
-      }
-    ],
-    "list_runtime_version_declarations": [
-      {
-        "label": "default",
-        "arguments": {
-          "runtime": "node",
-          "major_below": 20,
-          "limit": 5
-        }
-      }
-    ],
-    "list_kubernetes_correlations": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE",
-          "limit": 5
-        }
-      }
-    ],
-    "list_observability_coverage_correlations": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE",
-          "limit": 5
-        }
-      }
-    ],
-    "list_work_item_evidence": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE",
-          "limit": 5
-        }
-      }
-    ],
-    "count_secrets_iam_posture": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE"
-        }
-      }
-    ],
-    "list_secrets_iam_identity_trust_chains": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE",
-          "limit": 5
-        }
-      }
-    ],
-    "list_secrets_iam_posture_gaps": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE",
-          "limit": 5
-        }
-      }
-    ],
-    "list_secrets_iam_privilege_posture_observations": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE",
-          "limit": 5
-        }
-      }
-    ],
-    "list_secrets_iam_secret_access_paths": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE",
-          "limit": 5
-        }
-      }
-    ],
-    "count_documentation_findings": [
-      {
-        "label": "default",
-        "arguments": {}
-      }
-    ],
-    "get_documentation_finding_inventory": [
-      {
-        "label": "default",
-        "arguments": {
-          "group_by": "status",
-          "limit": 5
-        }
-      }
-    ],
-    "list_documentation_findings": [
-      {
-        "label": "default",
-        "arguments": {
-          "limit": 5
-        }
-      }
-    ],
-    "list_documentation_facts": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE",
-          "limit": 5
-        }
-      }
-    ],
-    "get_documentation_evidence_packet": [
-      {
-        "label": "default",
-        "arguments": {
-          "finding_id": "sweep-seed-missing"
-        },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "finding_id sweep-seed-missing is not a seeded documentation finding"
-      }
-    ],
-    "check_documentation_evidence_packet_freshness": [
-      {
-        "label": "default",
-        "arguments": {
-          "packet_id": "sweep-seed-missing"
-        },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "packet_id sweep-seed-missing is not a seeded evidence packet"
-      }
-    ],
-    "list_semantic_code_hints": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE",
-          "limit": 5
-        }
-      }
-    ],
-    "list_semantic_documentation_observations": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "$SCOPE",
-          "limit": 5
-        }
-      }
-    ],
-    "search_semantic_context": [
-      {
-        "label": "default",
-        "arguments": {
-          "mode": "keyword",
-          "query": "sweep",
-          "repo_id": "$REPO",
           "limit": 5,
-          "timeout_ms": 5000
-        }
-      }
-    ],
-    "get_semantic_capability_status": [
-      {
-        "label": "default",
-        "arguments": {}
-      }
-    ],
-    "get_answer_narration_status": [
-      {
-        "label": "default",
-        "arguments": {}
+          "repo_id": "$REPO",
+          "target": "$REPO",
+          "target_type": "repository"
+        },
+        "label": "default"
       }
     ],
     "ask": [
       {
-        "label": "default",
-        "arguments": {
-          "question": "how many repositories are indexed?",
-          "format": "json"
-        },
         "accept": [
           "ok",
           "ask_default_off"
         ],
-        "acceptReason": "the sweep stack does not set ESHU_ASK_ENABLED, so ask answers its default-off 503 (state unavailable, \"ask is not enabled\") for the question"
-      }
-    ],
-    "get_index_status": [
-      {
-        "label": "default",
-        "arguments": {}
-      }
-    ],
-    "get_changed_since": [
-      {
-        "label": "default",
+        "acceptReason": "the sweep stack does not set ESHU_ASK_ENABLED, so ask answers its default-off 503 (state unavailable, \"ask is not enabled\") for the question",
         "arguments": {
-          "repository": "$REPO",
-          "since_observed_at": "2020-01-01T00:00:00Z",
-          "sample_limit": 5
-        }
-      }
-    ],
-    "get_service_changed_since": [
-      {
-        "label": "default",
-        "arguments": {
-          "service_id": "sweep-seed-missing",
-          "since_generation_id": "sweep-seed-missing",
-          "sample_limit": 5
+          "format": "json",
+          "question": "how many repositories are indexed?"
         },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "service_id sweep-seed-missing names no seeded service lineage"
+        "label": "default"
       }
     ],
-    "get_generation_lifecycle": [
+    "build_evidence_citation_packet": [
       {
-        "label": "default",
         "arguments": {
-          "limit": 5
-        }
-      }
-    ],
-    "get_freshness_causality": [
-      {
-        "label": "default",
-        "arguments": {}
-      }
-    ],
-    "list_dead_letter_work_items": [
-      {
-        "label": "default",
-        "arguments": {
-          "limit": 5,
-          "timeout_ms": 5000
-        }
-      }
-    ],
-    "list_changed_since_poisoned_links": [
-      {
-        "label": "default",
-        "arguments": {
-          "limit": 5,
-          "timeout_ms": 5000
-        }
-      }
-    ],
-    "list_reducer_input_invalid_facts": [
-      {
-        "label": "default",
-        "arguments": {
-          "scope_id": "sweep-seed-missing",
-          "generation_id": "sweep-seed-missing",
-          "limit": 5,
-          "timeout_ms": 5000
-        }
-      }
-    ],
-    "get_hosted_governance_status": [
-      {
-        "label": "default",
-        "arguments": {}
-      }
-    ],
-    "get_hosted_readiness": [
-      {
-        "label": "default",
-        "arguments": {}
-      }
-    ],
-    "get_operator_control_plane": [
-      {
-        "label": "default",
-        "arguments": {}
-      }
-    ],
-    "get_ingester_status": [
-      {
-        "label": "default",
-        "arguments": {}
-      }
-    ],
-    "list_ingesters": [
-      {
-        "label": "default",
-        "arguments": {}
-      }
-    ],
-    "list_collectors": [
-      {
-        "label": "default",
-        "arguments": {}
-      }
-    ],
-    "get_collector_readiness": [
-      {
-        "label": "default",
-        "arguments": {}
-      }
-    ],
-    "get_collector_extraction_readiness": [
-      {
-        "label": "default",
-        "arguments": {
-          "family": "pagerduty"
-        }
-      }
-    ],
-    "list_collector_extraction_readiness": [
-      {
-        "label": "default",
-        "arguments": {
-          "limit": 5
-        }
-      }
-    ],
-    "get_component_extension_diagnostics": [
-      {
-        "label": "default",
-        "arguments": {
-          "component_id": "dev.eshu.collector.aws"
-        },
-        "accept": [
-          "ok",
-          "component_registry_unavailable"
-        ],
-        "acceptReason": "component_id dev.eshu.collector.aws: the sweep stack does not set ESHU_COMPONENT_HOME, so the component registry is unavailable"
-      }
-    ],
-    "list_component_extensions": [
-      {
-        "label": "default",
-        "arguments": {
-          "limit": 5
-        },
-        "accept": [
-          "ok",
-          "component_registry_unavailable"
-        ],
-        "acceptReason": "list_component_extensions: the sweep stack does not set ESHU_COMPONENT_HOME, so the component registry is unavailable"
-      }
-    ],
-    "get_fact_schema_version": [
-      {
-        "label": "default",
-        "arguments": {
-          "fact_kind": "terraform_state_resource"
-        }
-      }
-    ],
-    "list_fact_schema_versions": [
-      {
-        "label": "default",
-        "arguments": {
-          "limit": 5
-        }
-      }
-    ],
-    "get_capability_catalog": [
-      {
-        "label": "default",
-        "arguments": {
-          "view": "compact",
-          "limit": 5
-        }
-      }
-    ],
-    "get_surface_inventory": [
-      {
-        "label": "default",
-        "arguments": {
-          "limit": 5
-        }
-      }
-    ],
-    "list_query_playbooks": [
-      {
-        "label": "default",
-        "arguments": {
-          "view": "compact",
-          "limit": 5
-        }
-      }
-    ],
-    "resolve_query_playbook": [
-      {
-        "label": "default",
-        "arguments": {
-          "playbook_id": "sweep-seed-missing",
-          "inputs": {}
-        },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "playbook_id sweep-seed-missing is not a registered playbook"
-      }
-    ],
-    "list_investigation_workflows": [
-      {
-        "label": "default",
-        "arguments": {
-          "view": "compact",
-          "limit": 5
-        }
-      }
-    ],
-    "resolve_investigation_workflow": [
-      {
-        "label": "default",
-        "arguments": {
-          "workflow_id": "sweep-seed-missing",
-          "inputs": {}
-        },
-        "accept": [
-          "ok",
-          "not_found",
-          "scope_not_found",
-          "service_not_found"
-        ],
-        "acceptReason": "workflow_id sweep-seed-missing is not a registered workflow"
-      }
-    ],
-    "derive_visualization_packet": [
-      {
-        "label": "default",
-        "arguments": {
-          "view": "service_story",
-          "source_response": {}
-        }
-      }
-    ],
-    "search_dockerfile_installs": [
-      {
-        "label": "default",
-        "arguments": {
-          "package": "curl",
-          "repo_ids": [
-            "$REPO"
+          "handles": [
+            {
+              "kind": "file",
+              "relative_path": "README.md",
+              "repo_id": "$REPO"
+            }
           ],
           "limit": 5
-        }
-      }
-    ],
-    "search_php_configuration": [
-      {
-        "label": "default",
-        "arguments": {
-          "mode": "mod_php",
-          "limit": 5
-        }
-      }
-    ],
-    "list_ssm_host_inventory": [
-      {
-        "label": "default",
-        "arguments": {
-          "limit": 5
-        }
-      }
-    ],
-    "list_service_api_endpoints": [
-      {
-        "label": "default",
-        "arguments": {
-          "workload_id": "sweep-seed-missing"
         },
+        "label": "default"
+      }
+    ],
+    "calculate_cyclomatic_complexity": [
+      {
         "accept": [
           "ok",
           "not_found",
           "scope_not_found",
           "service_not_found"
         ],
-        "acceptReason": "workload_id sweep-seed-missing is not a seeded workload"
+        "acceptReason": "function_name sweepFn is not seeded: the fixture indexes no code entities",
+        "arguments": {
+          "function_name": "sweepFn",
+          "repo_id": "$REPO"
+        },
+        "label": "default"
       }
     ],
-    "list_service_downstream_consumers": [
+    "check_documentation_evidence_packet_freshness": [
       {
-        "label": "default",
-        "arguments": {
-          "workload_id": "sweep-seed-missing"
-        },
         "accept": [
           "ok",
           "not_found",
           "scope_not_found",
           "service_not_found"
         ],
-        "acceptReason": "workload_id sweep-seed-missing is not a seeded workload"
+        "acceptReason": "packet_id sweep-seed-missing is not a seeded evidence packet",
+        "arguments": {
+          "packet_id": "sweep-seed-missing"
+        },
+        "label": "default"
       }
     ],
-    "list_cloud_resources": [
+    "compare_code_paths": [
       {
-        "label": "default",
+        "accept": [
+          "ok",
+          "unsupported_capability",
+          "not_found"
+        ],
+        "acceptReason": "start sweepStart and end sweepEnd name no seeded code entities, so the route answers the typed not_found; stacks without path-comparison support answer unsupported_capability instead, which needs authoritative graph mode",
         "arguments": {
-          "provider": "aws",
-          "limit": 5
-        }
-      }
-    ],
-    "count_cloud_resources": [
-      {
-        "label": "default",
-        "arguments": {
-          "group_by": "resource_type",
-          "provider": "aws",
-          "limit": 5
-        }
-      }
-    ],
-    "list_iac_resources": [
-      {
-        "label": "default",
-        "arguments": {
-          "kind": "resource",
-          "limit": 5
-        }
-      }
-    ],
-    "list_dns_records": [
-      {
-        "label": "default",
-        "arguments": {
-          "limit": 5
-        }
-      },
-      {
-        "label": "cloudflare",
-        "arguments": {
-          "provider": "cloudflare",
-          "limit": 5
-        }
-      }
-    ],
-    "list_terraform_providers": [
-      {
-        "label": "default",
-        "arguments": {
-          "provider_source": "hashicorp/aws",
-          "limit": 5
-        }
-      }
-    ],
-    "list_terraform_modules": [
-      {
-        "label": "default",
-        "arguments": {
-          "source_kind": "registry",
-          "limit": 5
-        }
-      }
-    ],
-    "trace_repo_to_infrastructure": [
-      {
-        "label": "default",
-        "arguments": {
+          "end": "sweepEnd",
+          "max_depth": 3,
+          "max_paths": 3,
           "repo_id": "$REPO",
-          "limit": 10
-        }
+          "start": "sweepStart"
+        },
+        "label": "default"
       }
     ],
-    "list_deployment_config_inventory": [
+    "compare_environments": [
       {
-        "label": "default",
         "arguments": {
-          "limit": 5
-        }
+          "left": "prod",
+          "limit": 5,
+          "right": "stage",
+          "workload_id": "sweep-seed-missing"
+        },
+        "label": "default"
       }
     ],
-    "list_toxic_exposure_combinations": [
+    "compose_replatforming_plan": [
       {
-        "label": "default",
         "arguments": {
-          "limit": 5
-        }
-      }
-    ],
-    "investigate_host_blast_radius": [
-      {
-        "label": "default",
-        "arguments": {
-          "instance_id": "$RESOURCE",
-          "limit": 5
-        }
-      }
-    ],
-    "list_security_findings": [
-      {
-        "label": "default",
-        "arguments": {
-          "limit": 5
-        }
-      }
-    ],
-    "list_kubernetes_resources": [
-      {
-        "label": "default",
-        "arguments": {
-          "limit": 5
-        }
-      }
-    ],
-    "count_kubernetes_resources": [
-      {
-        "label": "default",
-        "arguments": {
-          "group_by": "kind",
-          "limit": 5
-        }
-      }
-    ],
-    "get_kubernetes_topology": [
-      {
-        "label": "default",
-        "arguments": {
-          "object_id": "sweep-missing-object"
-        }
-      }
-    ],
-    "count_security_findings": [
-      {
-        "label": "default",
-        "arguments": {
-          "group_by": "severity"
-        }
+          "limit": 5,
+          "scope_id": "$SCOPE",
+          "scope_kind": "account"
+        },
+        "label": "default"
       }
     ],
     "correlate_cve_end_to_end": [
       {
-        "label": "default",
         "arguments": {
           "cve_id": "CVE-2024-3094"
-        }
+        },
+        "label": "default"
+      }
+    ],
+    "count_ci_cd_run_correlations": [
+      {
+        "arguments": {},
+        "label": "default"
+      }
+    ],
+    "count_cloud_resources": [
+      {
+        "arguments": {
+          "group_by": "resource_type",
+          "limit": 5,
+          "provider": "aws"
+        },
+        "label": "default"
+      }
+    ],
+    "count_container_image_identities": [
+      {
+        "arguments": {},
+        "label": "default"
+      }
+    ],
+    "count_documentation_findings": [
+      {
+        "arguments": {},
+        "label": "default"
+      }
+    ],
+    "count_infra_resources": [
+      {
+        "arguments": {},
+        "label": "default"
+      }
+    ],
+    "count_kubernetes_resources": [
+      {
+        "arguments": {
+          "group_by": "kind",
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "count_package_registry_packages": [
+      {
+        "arguments": {},
+        "label": "default"
+      }
+    ],
+    "count_repositories_by_language": [
+      {
+        "arguments": {
+          "language": "go"
+        },
+        "label": "default"
+      }
+    ],
+    "count_sbom_attestation_attachments": [
+      {
+        "arguments": {},
+        "label": "default"
+      }
+    ],
+    "count_secrets_iam_posture": [
+      {
+        "arguments": {
+          "scope_id": "$SCOPE"
+        },
+        "label": "default"
+      }
+    ],
+    "count_security_alert_reconciliations": [
+      {
+        "arguments": {},
+        "label": "default"
+      }
+    ],
+    "count_security_findings": [
+      {
+        "arguments": {
+          "group_by": "severity"
+        },
+        "label": "default"
+      }
+    ],
+    "count_supply_chain_impact_findings": [
+      {
+        "arguments": {},
+        "label": "default"
+      }
+    ],
+    "derive_visualization_packet": [
+      {
+        "arguments": {
+          "source_response": {},
+          "view": "service_story"
+        },
+        "label": "default"
+      }
+    ],
+    "dispatch_cfg_summary": [
+      {
+        "arguments": {
+          "file_path": "main.go",
+          "repo_id": "$REPO",
+          "symbol": "main"
+        },
+        "label": "default"
+      }
+    ],
+    "dispatch_pdg_summary": [
+      {
+        "arguments": {
+          "file_path": "main.go",
+          "repo_id": "$REPO",
+          "symbol": "main"
+        },
+        "label": "default"
+      }
+    ],
+    "dispatch_reaching_def": [
+      {
+        "arguments": {
+          "file_path": "main.go",
+          "repo_id": "$REPO",
+          "symbol": "main"
+        },
+        "label": "default"
+      }
+    ],
+    "dispatch_taint_path": [
+      {
+        "arguments": {
+          "file_path": "main.go",
+          "repo_id": "$REPO",
+          "symbol": "main"
+        },
+        "label": "default"
+      }
+    ],
+    "execute_cypher_query": [
+      {
+        "arguments": {
+          "cypher_query": "MATCH (n:Repository) RETURN n.id LIMIT 1",
+          "limit": 1
+        },
+        "label": "default"
+      }
+    ],
+    "execute_language_query": [
+      {
+        "arguments": {
+          "entity_type": "repository",
+          "language": "go",
+          "limit": 5,
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "explain_dependency_path": [
+      {
+        "accept": [
+          "ok",
+          "not_found"
+        ],
+        "acceptReason": "source and target sweep-seed-missing name no seeded graph node, so the route answers its typed 404 for an unknown or ungranted endpoint",
+        "arguments": {
+          "source": "sweep-seed-missing",
+          "target": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "explain_iac_management_status": [
+      {
+        "arguments": {
+          "resource_id": "sweep-seed-missing",
+          "scope_id": "$SCOPE"
+        },
+        "label": "default"
+      }
+    ],
+    "explain_supply_chain_impact": [
+      {
+        "arguments": {
+          "finding_id": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "export_cloud_runtime_drift_packet": [
+      {
+        "arguments": {
+          "max_source_facts": 5,
+          "provider": "aws",
+          "scope_id": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "export_deployable_unit_packet": [
+      {
+        "arguments": {
+          "generation_id": "sweep-seed-missing",
+          "max_source_facts": 5,
+          "scope_id": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "export_supply_chain_impact_packet": [
+      {
+        "arguments": {
+          "finding_id": "sweep-seed-missing",
+          "max_source_facts": 5
+        },
+        "label": "default"
+      }
+    ],
+    "find_blast_radius": [
+      {
+        "arguments": {
+          "limit": 5,
+          "target": "$REPO",
+          "target_type": "repository"
+        },
+        "label": "default"
+      }
+    ],
+    "find_change_surface": [
+      {
+        "arguments": {
+          "limit": 5,
+          "target": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "find_code": [
+      {
+        "arguments": {
+          "limit": 5,
+          "query": "sweep",
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "find_code_divergence": [
+      {
+        "accept": [
+          "ok",
+          "unsupported_capability"
+        ],
+        "acceptReason": "code divergence findings need a query profile with divergence support; profiles without it answer unsupported_capability",
+        "arguments": {
+          "limit": 5,
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "find_cross_repo_dead_code": [
+      {
+        "arguments": {
+          "limit": 5,
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "find_dead_code": [
+      {
+        "arguments": {
+          "limit": 5,
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "find_dead_iac": [
+      {
+        "arguments": {
+          "limit": 5,
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "find_function_call_chain": [
+      {
+        "arguments": {
+          "end": "sweepEnd",
+          "max_depth": 3,
+          "repo_id": "$REPO",
+          "start": "sweepStart"
+        },
+        "label": "default"
+      }
+    ],
+    "find_infra_resources": [
+      {
+        "arguments": {
+          "limit": 5,
+          "query": "sweep"
+        },
+        "label": "default"
+      }
+    ],
+    "find_most_complex_functions": [
+      {
+        "arguments": {
+          "limit": 5,
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "find_symbol": [
+      {
+        "arguments": {
+          "limit": 5,
+          "repo_id": "$REPO",
+          "symbol": "sweepFn"
+        },
+        "label": "default"
+      }
+    ],
+    "find_unmanaged_resource_owners": [
+      {
+        "arguments": {
+          "limit": 5,
+          "scope_id": "$SCOPE"
+        },
+        "label": "default"
+      }
+    ],
+    "find_unmanaged_resources": [
+      {
+        "arguments": {
+          "limit": 5,
+          "scope_id": "$SCOPE"
+        },
+        "label": "default"
+      }
+    ],
+    "get_answer_narration_status": [
+      {
+        "arguments": {},
+        "label": "default"
+      }
+    ],
+    "get_capability_catalog": [
+      {
+        "arguments": {
+          "limit": 5,
+          "view": "compact"
+        },
+        "label": "default"
+      }
+    ],
+    "get_changed_since": [
+      {
+        "arguments": {
+          "repository": "$REPO",
+          "sample_limit": 5,
+          "since_observed_at": "2020-01-01T00:00:00Z"
+        },
+        "label": "default"
+      }
+    ],
+    "get_ci_cd_run_correlation_inventory": [
+      {
+        "arguments": {
+          "group_by": "outcome",
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "get_code_relationship_story": [
+      {
+        "arguments": {
+          "limit": 5,
+          "repo_id": "$REPO",
+          "target": "sweepTarget"
+        },
+        "label": "default"
+      }
+    ],
+    "get_collector_extraction_readiness": [
+      {
+        "arguments": {
+          "family": "pagerduty"
+        },
+        "label": "default"
+      }
+    ],
+    "get_collector_readiness": [
+      {
+        "arguments": {},
+        "label": "default"
+      }
+    ],
+    "get_component_extension_diagnostics": [
+      {
+        "accept": [
+          "ok",
+          "component_registry_unavailable"
+        ],
+        "acceptReason": "component_id dev.eshu.collector.aws: the sweep stack does not set ESHU_COMPONENT_HOME, so the component registry is unavailable",
+        "arguments": {
+          "component_id": "dev.eshu.collector.aws"
+        },
+        "label": "default"
+      }
+    ],
+    "get_container_image_identity_inventory": [
+      {
+        "arguments": {
+          "group_by": "outcome",
+          "limit": 5
+        },
+        "label": "default"
       }
     ],
     "get_devsecops_posture": [
       {
-        "label": "default",
-        "arguments": {}
+        "arguments": {},
+        "label": "default"
+      }
+    ],
+    "get_documentation_evidence_packet": [
+      {
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "finding_id sweep-seed-missing is not a seeded documentation finding",
+        "arguments": {
+          "finding_id": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "get_documentation_finding_inventory": [
+      {
+        "arguments": {
+          "group_by": "status",
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "get_ecosystem_overview": [
+      {
+        "arguments": {},
+        "label": "default"
+      }
+    ],
+    "get_entity_content": [
+      {
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "entity_id sweep-seed-missing names no seeded entity",
+        "arguments": {
+          "entity_id": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "get_entity_context": [
+      {
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "entity_id sweep-seed-missing names no seeded entity",
+        "arguments": {
+          "entity_id": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "get_fact_schema_version": [
+      {
+        "arguments": {
+          "fact_kind": "terraform_state_resource"
+        },
+        "label": "default"
+      }
+    ],
+    "get_file_content": [
+      {
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "relative_path README.md is not seeded: the fixture indexes no repository content",
+        "arguments": {
+          "relative_path": "README.md",
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "get_file_lines": [
+      {
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "relative_path README.md is not seeded: the fixture indexes no repository content",
+        "arguments": {
+          "end_line": 5,
+          "relative_path": "README.md",
+          "repo_id": "$REPO",
+          "start_line": 1
+        },
+        "label": "default"
+      }
+    ],
+    "get_freshness_causality": [
+      {
+        "arguments": {},
+        "label": "default"
+      }
+    ],
+    "get_generation_lifecycle": [
+      {
+        "arguments": {
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "get_graph_summary_packet": [
+      {
+        "arguments": {
+          "limit": 5,
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "get_hosted_governance_status": [
+      {
+        "arguments": {},
+        "label": "default"
+      }
+    ],
+    "get_hosted_readiness": [
+      {
+        "arguments": {},
+        "label": "default"
+      }
+    ],
+    "get_iac_management_status": [
+      {
+        "arguments": {
+          "resource_id": "sweep-seed-missing",
+          "scope_id": "$SCOPE"
+        },
+        "label": "default"
+      }
+    ],
+    "get_incident_context": [
+      {
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "provider_incident_id sweep-seed-missing is not a seeded incident",
+        "arguments": {
+          "limit": 5,
+          "provider_incident_id": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "get_index_status": [
+      {
+        "arguments": {},
+        "label": "default"
+      }
+    ],
+    "get_infra_resource_inventory": [
+      {
+        "arguments": {
+          "group_by": "provider",
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "get_ingester_status": [
+      {
+        "arguments": {},
+        "label": "default"
+      }
+    ],
+    "get_kubernetes_topology": [
+      {
+        "arguments": {
+          "object_id": "sweep-missing-object"
+        },
+        "label": "default"
+      }
+    ],
+    "get_operator_control_plane": [
+      {
+        "arguments": {},
+        "label": "default"
+      }
+    ],
+    "get_package_registry_package_inventory": [
+      {
+        "arguments": {
+          "group_by": "ecosystem",
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "get_relationship_evidence": [
+      {
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "resolved_id sweep-seed-missing is not a seeded resolved relationship",
+        "arguments": {
+          "resolved_id": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "get_replatforming_rollups": [
+      {
+        "arguments": {
+          "limit": 5,
+          "scope_id": "$SCOPE"
+        },
+        "label": "default"
+      }
+    ],
+    "get_repo_context": [
+      {
+        "arguments": {
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "get_repo_story": [
+      {
+        "arguments": {
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "get_repo_summary": [
+      {
+        "arguments": {
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "get_repository_coverage": [
+      {
+        "arguments": {
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "get_repository_freshness": [
+      {
+        "arguments": {
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "get_repository_language_inventory": [
+      {
+        "arguments": {
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "get_repository_stats": [
+      {
+        "arguments": {
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "get_sbom_attestation_attachment_inventory": [
+      {
+        "arguments": {
+          "group_by": "attachment_status",
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "get_security_alert_reconciliation_inventory": [
+      {
+        "arguments": {
+          "group_by": "provider",
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "get_semantic_capability_status": [
+      {
+        "arguments": {},
+        "label": "default"
+      }
+    ],
+    "get_service_changed_since": [
+      {
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "service_id sweep-seed-missing names no seeded service lineage",
+        "arguments": {
+          "sample_limit": 5,
+          "service_id": "sweep-seed-missing",
+          "since_generation_id": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "get_service_context": [
+      {
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "workload_id sweep-seed-missing is not a seeded workload",
+        "arguments": {
+          "workload_id": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "get_service_intelligence_report": [
+      {
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "workload_id sweep-seed-missing is not a seeded workload",
+        "arguments": {
+          "workload_id": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "get_service_story": [
+      {
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "workload_id sweep-seed-missing is not a seeded workload",
+        "arguments": {
+          "workload_id": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "get_supply_chain_impact_inventory": [
+      {
+        "arguments": {
+          "group_by": "impact_status",
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "get_surface_inventory": [
+      {
+        "arguments": {
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "get_vulnerability_scanner_read_contract": [
+      {
+        "arguments": {
+          "route": "impact_findings"
+        },
+        "label": "default"
+      }
+    ],
+    "get_workload_context": [
+      {
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "workload_id sweep-seed-missing is not a seeded workload",
+        "arguments": {
+          "workload_id": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "get_workload_story": [
+      {
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "workload_id sweep-seed-missing is not a seeded workload",
+        "arguments": {
+          "workload_id": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "inspect_call_graph_metrics": [
+      {
+        "arguments": {
+          "limit": 5,
+          "metric_type": "hub_functions",
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "inspect_code_inventory": [
+      {
+        "arguments": {
+          "inventory_kind": "entity",
+          "limit": 5,
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "inspect_code_quality": [
+      {
+        "arguments": {
+          "check": "complexity",
+          "limit": 5,
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "investigate_change_surface": [
+      {
+        "arguments": {
+          "limit": 5,
+          "repo_id": "$REPO",
+          "target": "$REPO",
+          "target_type": "repository"
+        },
+        "label": "default"
+      }
+    ],
+    "investigate_code_divergence": [
+      {
+        "accept": [
+          "ok",
+          "unsupported_capability",
+          "not_found"
+        ],
+        "acceptReason": "fingerprint sweep-fingerprint names no seeded divergence finding, so the route answers the typed not_found; stacks without divergence support answer unsupported_capability instead",
+        "arguments": {
+          "fingerprint": "sweep-fingerprint",
+          "kind": "exact",
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "investigate_code_topic": [
+      {
+        "arguments": {
+          "limit": 5,
+          "repo_id": "$REPO",
+          "topic": "sweep"
+        },
+        "label": "default"
+      }
+    ],
+    "investigate_contract_impact": [
+      {
+        "arguments": {
+          "limit": 5,
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "investigate_dead_code": [
+      {
+        "arguments": {
+          "limit": 5,
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "investigate_deployment_config": [
+      {
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "service_name sweep-seed-missing is not a seeded service",
+        "arguments": {
+          "limit": 5,
+          "service_name": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "investigate_hardcoded_secrets": [
+      {
+        "arguments": {
+          "limit": 5,
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "investigate_host_blast_radius": [
+      {
+        "arguments": {
+          "instance_id": "$RESOURCE",
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "investigate_import_dependencies": [
+      {
+        "arguments": {
+          "limit": 5,
+          "query_type": "importers",
+          "repo_id": "$REPO",
+          "source_module": "sweep"
+        },
+        "label": "default"
+      }
+    ],
+    "investigate_resource": [
+      {
+        "arguments": {
+          "limit": 5,
+          "query": "sweep"
+        },
+        "label": "default"
+      }
+    ],
+    "investigate_service": [
+      {
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "service_name sweep-seed-missing is not a seeded service",
+        "arguments": {
+          "service_name": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "list_admission_decisions": [
+      {
+        "arguments": {
+          "domain": "sweep",
+          "generation_id": "sweep-seed-missing",
+          "limit": 5,
+          "scope_id": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "list_advisory_evidence": [
+      {
+        "arguments": {
+          "limit": 5,
+          "repository_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "list_aws_runtime_drift_findings": [
+      {
+        "arguments": {
+          "limit": 5,
+          "scope_id": "$SCOPE"
+        },
+        "label": "default"
+      }
+    ],
+    "list_changed_since_poisoned_links": [
+      {
+        "arguments": {
+          "limit": 5,
+          "timeout_ms": 5000
+        },
+        "label": "default"
+      }
+    ],
+    "list_ci_cd_run_correlations": [
+      {
+        "arguments": {
+          "limit": 5,
+          "scope_id": "$SCOPE"
+        },
+        "label": "default"
+      }
+    ],
+    "list_cloud_resource_inventory": [
+      {
+        "arguments": {
+          "limit": 5,
+          "provider": "aws"
+        },
+        "label": "default"
+      },
+      {
+        "arguments": {
+          "account_id": "cf-acct-1",
+          "limit": 5,
+          "provider": "cloudflare"
+        },
+        "label": "cloudflare_account"
+      }
+    ],
+    "list_cloud_resources": [
+      {
+        "arguments": {
+          "limit": 5,
+          "provider": "aws"
+        },
+        "label": "default"
+      }
+    ],
+    "list_cloud_runtime_drift_findings": [
+      {
+        "arguments": {
+          "limit": 5,
+          "provider": "aws",
+          "scope_id": "$SCOPE"
+        },
+        "label": "default"
+      }
+    ],
+    "list_codeowners_ownership": [
+      {
+        "arguments": {
+          "limit": 5,
+          "repository_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "list_collector_extraction_readiness": [
+      {
+        "arguments": {
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "list_collectors": [
+      {
+        "arguments": {},
+        "label": "default"
+      }
+    ],
+    "list_component_extensions": [
+      {
+        "accept": [
+          "ok",
+          "component_registry_unavailable"
+        ],
+        "acceptReason": "list_component_extensions: the sweep stack does not set ESHU_COMPONENT_HOME, so the component registry is unavailable",
+        "arguments": {
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "list_container_image_identities": [
+      {
+        "arguments": {
+          "limit": 5,
+          "repository_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "list_container_image_tag_history": [
+      {
+        "arguments": {
+          "limit": 5,
+          "repository_id": "oci-registry://sweep.example/sweep",
+          "tag": "latest"
+        },
+        "label": "default"
+      }
+    ],
+    "list_dead_letter_work_items": [
+      {
+        "arguments": {
+          "limit": 5,
+          "timeout_ms": 5000
+        },
+        "label": "default"
+      }
+    ],
+    "list_deployment_config_inventory": [
+      {
+        "arguments": {
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "list_dns_records": [
+      {
+        "arguments": {
+          "limit": 5
+        },
+        "label": "default"
+      },
+      {
+        "arguments": {
+          "limit": 5,
+          "provider": "cloudflare"
+        },
+        "label": "cloudflare"
+      }
+    ],
+    "list_documentation_facts": [
+      {
+        "arguments": {
+          "limit": 5,
+          "scope_id": "$SCOPE"
+        },
+        "label": "default"
+      }
+    ],
+    "list_documentation_findings": [
+      {
+        "arguments": {
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "list_fact_schema_versions": [
+      {
+        "arguments": {
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "list_iac_resources": [
+      {
+        "arguments": {
+          "kind": "resource",
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "list_indexed_repositories": [
+      {
+        "arguments": {
+          "limit": 50,
+          "offset": 0
+        },
+        "label": "default"
+      }
+    ],
+    "list_ingesters": [
+      {
+        "arguments": {},
+        "label": "default"
+      }
+    ],
+    "list_investigation_workflows": [
+      {
+        "arguments": {
+          "limit": 5,
+          "view": "compact"
+        },
+        "label": "default"
+      }
+    ],
+    "list_kubernetes_correlations": [
+      {
+        "arguments": {
+          "limit": 5,
+          "scope_id": "$SCOPE"
+        },
+        "label": "default"
+      }
+    ],
+    "list_kubernetes_resources": [
+      {
+        "arguments": {
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "list_observability_coverage_correlations": [
+      {
+        "arguments": {
+          "limit": 5,
+          "scope_id": "$SCOPE"
+        },
+        "label": "default"
+      }
+    ],
+    "list_package_registry_correlations": [
+      {
+        "arguments": {
+          "limit": 5,
+          "repository_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "list_package_registry_dependencies": [
+      {
+        "arguments": {
+          "limit": 5,
+          "package_id": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "list_package_registry_packages": [
+      {
+        "arguments": {
+          "ecosystem": "npm",
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "list_package_registry_versions": [
+      {
+        "arguments": {
+          "limit": 5,
+          "package_id": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "list_query_playbooks": [
+      {
+        "arguments": {
+          "limit": 5,
+          "view": "compact"
+        },
+        "label": "default"
+      }
+    ],
+    "list_reducer_input_invalid_facts": [
+      {
+        "arguments": {
+          "generation_id": "sweep-seed-missing",
+          "limit": 5,
+          "scope_id": "sweep-seed-missing",
+          "timeout_ms": 5000
+        },
+        "label": "default"
+      }
+    ],
+    "list_relationship_edges": [
+      {
+        "arguments": {
+          "limit": 5,
+          "verb": "DEPENDS_ON"
+        },
+        "label": "default"
+      }
+    ],
+    "list_repositories_by_language": [
+      {
+        "arguments": {
+          "language": "go",
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "list_repository_files": [
+      {
+        "arguments": {
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "list_runtime_version_declarations": [
+      {
+        "arguments": {
+          "limit": 5,
+          "major_below": 20,
+          "runtime": "node"
+        },
+        "label": "default"
+      }
+    ],
+    "list_sbom_attestation_attachments": [
+      {
+        "arguments": {
+          "limit": 5,
+          "repository_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "list_secrets_iam_identity_trust_chains": [
+      {
+        "arguments": {
+          "limit": 5,
+          "scope_id": "$SCOPE"
+        },
+        "label": "default"
+      }
+    ],
+    "list_secrets_iam_posture_gaps": [
+      {
+        "arguments": {
+          "limit": 5,
+          "scope_id": "$SCOPE"
+        },
+        "label": "default"
+      }
+    ],
+    "list_secrets_iam_privilege_posture_observations": [
+      {
+        "arguments": {
+          "limit": 5,
+          "scope_id": "$SCOPE"
+        },
+        "label": "default"
+      }
+    ],
+    "list_secrets_iam_secret_access_paths": [
+      {
+        "arguments": {
+          "limit": 5,
+          "scope_id": "$SCOPE"
+        },
+        "label": "default"
+      }
+    ],
+    "list_security_alert_reconciliations": [
+      {
+        "arguments": {
+          "limit": 5,
+          "repository_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "list_security_findings": [
+      {
+        "arguments": {
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "list_semantic_code_hints": [
+      {
+        "arguments": {
+          "limit": 5,
+          "scope_id": "$SCOPE"
+        },
+        "label": "default"
+      }
+    ],
+    "list_semantic_documentation_observations": [
+      {
+        "arguments": {
+          "limit": 5,
+          "scope_id": "$SCOPE"
+        },
+        "label": "default"
+      }
+    ],
+    "list_service_api_endpoints": [
+      {
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "workload_id sweep-seed-missing is not a seeded workload",
+        "arguments": {
+          "workload_id": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "list_service_catalog_correlations": [
+      {
+        "arguments": {
+          "limit": 5,
+          "scope_id": "$SCOPE"
+        },
+        "label": "default"
+      }
+    ],
+    "list_service_downstream_consumers": [
+      {
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "workload_id sweep-seed-missing is not a seeded workload",
+        "arguments": {
+          "workload_id": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "list_ssm_host_inventory": [
+      {
+        "arguments": {
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "list_supply_chain_impact_findings": [
+      {
+        "arguments": {
+          "limit": 5,
+          "repository_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "list_terraform_config_state_drift_findings": [
+      {
+        "arguments": {
+          "limit": 5,
+          "scope_id": "$STATE_SCOPE"
+        },
+        "label": "default"
+      }
+    ],
+    "list_terraform_modules": [
+      {
+        "arguments": {
+          "limit": 5,
+          "source_kind": "registry"
+        },
+        "label": "default"
+      }
+    ],
+    "list_terraform_providers": [
+      {
+        "arguments": {
+          "limit": 5,
+          "provider_source": "hashicorp/aws"
+        },
+        "label": "default"
+      }
+    ],
+    "list_toxic_exposure_combinations": [
+      {
+        "arguments": {
+          "limit": 5
+        },
+        "label": "default"
+      }
+    ],
+    "list_work_item_evidence": [
+      {
+        "arguments": {
+          "limit": 5,
+          "scope_id": "$SCOPE"
+        },
+        "label": "default"
+      }
+    ],
+    "plan_developer_change": [
+      {
+        "arguments": {
+          "developer_intent": "sweep",
+          "limit": 5,
+          "repo_id": "$REPO",
+          "target": "$REPO",
+          "target_type": "repository"
+        },
+        "label": "default"
+      }
+    ],
+    "propose_terraform_import_plan": [
+      {
+        "arguments": {
+          "limit": 5,
+          "scope_id": "$SCOPE"
+        },
+        "label": "default"
       }
     ],
     "rank_remediation_actions": [
       {
-        "label": "default",
         "arguments": {
           "limit": 5
-        }
+        },
+        "label": "default"
+      }
+    ],
+    "report_code_divergence": [
+      {
+        "accept": [
+          "ok",
+          "unsupported_capability"
+        ],
+        "acceptReason": "the code divergence report needs a query profile with divergence support; profiles without it answer unsupported_capability",
+        "arguments": {
+          "repo_id": "$REPO",
+          "top_per_kind": 3
+        },
+        "label": "default"
+      }
+    ],
+    "resolve_entity": [
+      {
+        "arguments": {
+          "limit": 5,
+          "query": "sweep",
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "resolve_investigation_workflow": [
+      {
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "workflow_id sweep-seed-missing is not a registered workflow",
+        "arguments": {
+          "inputs": {},
+          "workflow_id": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "resolve_query_playbook": [
+      {
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "playbook_id sweep-seed-missing is not a registered playbook",
+        "arguments": {
+          "inputs": {},
+          "playbook_id": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "search_dockerfile_installs": [
+      {
+        "arguments": {
+          "limit": 5,
+          "package": "curl",
+          "repo_ids": [
+            "$REPO"
+          ]
+        },
+        "label": "default"
+      }
+    ],
+    "search_entity_content": [
+      {
+        "arguments": {
+          "limit": 5,
+          "pattern": "sweep",
+          "repo_ids": [
+            "$REPO"
+          ]
+        },
+        "label": "default"
+      }
+    ],
+    "search_file_content": [
+      {
+        "arguments": {
+          "limit": 5,
+          "pattern": "sweep",
+          "repo_ids": [
+            "$REPO"
+          ]
+        },
+        "label": "default"
+      }
+    ],
+    "search_php_configuration": [
+      {
+        "arguments": {
+          "limit": 5,
+          "mode": "mod_php"
+        },
+        "label": "default"
+      }
+    ],
+    "search_registry_bundles": [
+      {
+        "arguments": {
+          "limit": 5,
+          "query": "sweep"
+        },
+        "label": "default"
+      }
+    ],
+    "search_semantic_context": [
+      {
+        "arguments": {
+          "limit": 5,
+          "mode": "keyword",
+          "query": "sweep",
+          "repo_id": "$REPO",
+          "timeout_ms": 5000
+        },
+        "label": "default"
+      }
+    ],
+    "trace_deployment_chain": [
+      {
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "service_name sweep-seed-missing is not a seeded service",
+        "arguments": {
+          "max_depth": 3,
+          "service_name": "sweep-seed-missing"
+        },
+        "label": "default"
+      }
+    ],
+    "trace_exposure_path": [
+      {
+        "arguments": {
+          "max_depth": 3,
+          "repo_id": "$REPO",
+          "source": "sweep-source"
+        },
+        "label": "default"
+      }
+    ],
+    "trace_repo_to_infrastructure": [
+      {
+        "arguments": {
+          "limit": 10,
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "trace_resource_to_code": [
+      {
+        "arguments": {
+          "limit": 5,
+          "start": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "trace_route_callers": [
+      {
+        "accept": [
+          "ok",
+          "not_found",
+          "scope_not_found",
+          "service_not_found"
+        ],
+        "acceptReason": "path /sweep names no seeded HTTP route",
+        "arguments": {
+          "limit": 5,
+          "path": "/sweep",
+          "repo_id": "$REPO"
+        },
+        "label": "default"
+      }
+    ],
+    "visualize_graph_query": [
+      {
+        "arguments": {
+          "cypher_query": "MATCH (n:Repository) RETURN n LIMIT 1",
+          "limit": 1
+        },
+        "label": "default"
       }
     ]
   }

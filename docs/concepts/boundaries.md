@@ -8,9 +8,9 @@ translation. The picture is in [Diagrams](../diagrams/README.md).
 
 ## We own
 
-- The tool registry: 191 tools, names and order pinned in
+- The tool registry: 198 tools, names and order pinned in
   [tools.json](../../contracts/tool-registry/v1/tools.json) (contract
-  `v1`, `registry.tool_count: 191`), embedded at build time. If that
+  `v1`, `registry.tool_count: 198`), embedded at build time. If that
   file fails to load, the server refuses to start rather than
   cheerfully serving health with zero tools.
 - The protocol handling: Streamable HTTP `2025-06-18` (`POST/DELETE/GET /mcp`,

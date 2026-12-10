@@ -64,6 +64,20 @@ func summarizeToolText(toolName string, envelope *ResponseEnvelope) string {
 		body = summarizeDevSecOpsPosture(data)
 	case "rank_remediation_actions":
 		body = summarizeRemediationActions(data)
+	case "list_observability_dashboards":
+		body = summarizeFleetList(data, "dashboards", "observability dashboard(s)", "title")
+	case "list_observability_rules":
+		body = summarizeFleetList(data, "rules", "observability rule(s)", "title")
+	case "list_observability_signals":
+		body = summarizeFleetList(data, "signals", "observability signal(s)", "title")
+	case "list_incidents":
+		body = summarizeFleetList(data, "incidents", "incident(s)", "title")
+	case "list_pagerduty_services":
+		body = summarizeFleetList(data, "services", "PagerDuty service(s)", "name")
+	case "list_escalation_policies":
+		body = summarizeFleetList(data, "escalation_policies", "escalation policy(s)", "name")
+	case "get_oncall_schedule":
+		body = summarizeOnCallScheduleList(data)
 	default:
 		body = ""
 	}

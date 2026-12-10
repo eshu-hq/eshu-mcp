@@ -111,6 +111,9 @@ func repositoryRoute(toolName string, args map[string]any) (*routecontract.Reque
 	if route, ok := observabilityCoverageRoute(toolName, args); ok {
 		return route, true, nil
 	}
+	if route, ok := observabilityAssetsRoute(toolName, args); ok {
+		return route, true, nil
+	}
 	if route, ok := containerImageRoute(toolName, args); ok {
 		return route, true, nil
 	}

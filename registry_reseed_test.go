@@ -199,32 +199,31 @@ func TestRegistryReseedCloudSecurityFindings(t *testing.T) {
 	}
 }
 
-// TestRegistryReseedDevSecOps106 pins the eshu-mcp#106 reseed (Wave 2-B of
-// eshu-hq/eshu#12415 on top of #12426, #12405, #12306, #12308, Wave 4 #12222,
-// Wave 3 #12224/#12225, and eshu#12223 base commit 21101490ed): the contract
-// carries all 191 tools in registration order, updates ownership_map_sha256 for
-// the four DevSecOps security routes, preserves all prior tail segments through
-// positions 184..186 (live Kubernetes), and appends count_security_findings,
-// correlate_cve_end_to_end, get_devsecops_posture, and rank_remediation_actions
-// at 187..190.
-func TestRegistryReseedDevSecOps106(t *testing.T) {
+// TestRegistryReseedObservabilityIncident12237 pins the eshu#12237 reseed on
+// top of #106, #12426, #12405, #12306, #12308, Wave 4 #12222, Wave 3
+// #12224/#12225, and eshu#12223 base commit 21101490ed: the contract carries
+// all 198 tools in registration order, updates ownership_map_sha256 for the
+// seven observability & PagerDuty fleet routes, preserves all prior tail
+// segments through positions 187..190 (DevSecOps #106), and appends the seven
+// #12237 tools at 191..197.
+func TestRegistryReseedObservabilityIncident12237(t *testing.T) {
 	t.Parallel()
 
 	decoded, repoRoot := loadToolsContract(t)
 	if decoded.Source.Commit != "21101490edc904cc23f932a26ce32d2215a62ccd" {
 		t.Errorf("source.commit = %q, want eshu#12223 base commit 21101490ed", decoded.Source.Commit)
 	}
-	if decoded.Source.CensusCountConstant != 191 {
-		t.Errorf("source.census_count_constant = %d, want 191", decoded.Source.CensusCountConstant)
+	if decoded.Source.CensusCountConstant != 198 {
+		t.Errorf("source.census_count_constant = %d, want 198", decoded.Source.CensusCountConstant)
 	}
 	if decoded.Source.OwnershipMap != "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md" {
 		t.Errorf("source.ownership_map = %q, want go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMap)
 	}
-	if decoded.Registry.ToolCount != 191 {
-		t.Errorf("registry.tool_count = %d, want 191", decoded.Registry.ToolCount)
+	if decoded.Registry.ToolCount != 198 {
+		t.Errorf("registry.tool_count = %d, want 198", decoded.Registry.ToolCount)
 	}
-	if len(decoded.Registry.ToolOrder) != 191 {
-		t.Fatalf("len(tool_order) = %d, want 191", len(decoded.Registry.ToolOrder))
+	if len(decoded.Registry.ToolOrder) != 198 {
+		t.Fatalf("len(tool_order) = %d, want 198", len(decoded.Registry.ToolOrder))
 	}
 	if pair := decoded.Registry.ToolOrder[117:119]; len(pair) != 2 || pair[0] != "list_service_api_endpoints" || pair[1] != "list_service_downstream_consumers" {
 		t.Errorf("tool_order[117:119] = %q, want the in-census #10477/#10535 pair", pair)
@@ -253,11 +252,29 @@ func TestRegistryReseedDevSecOps106(t *testing.T) {
 	if k8sTail := decoded.Registry.ToolOrder[184:187]; len(k8sTail) != 3 || k8sTail[0] != "list_kubernetes_resources" || k8sTail[1] != "count_kubernetes_resources" || k8sTail[2] != "get_kubernetes_topology" {
 		t.Errorf("tool_order[184:187] = %q, want [list_kubernetes_resources count_kubernetes_resources get_kubernetes_topology]", k8sTail)
 	}
-	if tail := decoded.Registry.ToolOrder[187:]; len(tail) != 4 || tail[0] != "count_security_findings" || tail[1] != "correlate_cve_end_to_end" || tail[2] != "get_devsecops_posture" || tail[3] != "rank_remediation_actions" {
-		t.Errorf("tool_order[187:] = %q, want [count_security_findings correlate_cve_end_to_end get_devsecops_posture rank_remediation_actions]", tail)
+	if devsecTail := decoded.Registry.ToolOrder[187:191]; len(devsecTail) != 4 || devsecTail[0] != "count_security_findings" || devsecTail[1] != "correlate_cve_end_to_end" || devsecTail[2] != "get_devsecops_posture" || devsecTail[3] != "rank_remediation_actions" {
+		t.Errorf("tool_order[187:191] = %q, want [count_security_findings correlate_cve_end_to_end get_devsecops_posture rank_remediation_actions]", devsecTail)
 	}
-	if decoded.Source.OwnershipMapSHA256 != "01aa2f1e6e7beb5fc2bc48f8b1ec6fba7c3d8c7c25d3900675a7f09e1044ac5c" {
-		t.Errorf("ownership_map_sha256 = %q, want the #106 map; resync docs/source/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMapSHA256)
+	want12237 := []string{
+		"list_observability_dashboards",
+		"list_observability_rules",
+		"list_observability_signals",
+		"list_incidents",
+		"list_pagerduty_services",
+		"list_escalation_policies",
+		"get_oncall_schedule",
+	}
+	if tail := decoded.Registry.ToolOrder[191:]; len(tail) != len(want12237) {
+		t.Fatalf("tool_order[191:] len = %d, want %d (%v)", len(tail), len(want12237), want12237)
+	} else {
+		for i, w := range want12237 {
+			if tail[i] != w {
+				t.Errorf("tool_order[%d] = %q, want %q", 191+i, tail[i], w)
+			}
+		}
+	}
+	if decoded.Source.OwnershipMapSHA256 != "b5aea3c879be0fa52d2688e35f2c346e5eb3e9b8dbeb7e3e1932389929e7dc33" {
+		t.Errorf("ownership_map_sha256 = %q, want the #12237 map; resync docs/source/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMapSHA256)
 	}
 	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "source", "CUTOVER_OWNERSHIP.md"))
 	if err != nil {
@@ -271,6 +288,13 @@ func TestRegistryReseedDevSecOps106(t *testing.T) {
 		"`GET /api/v0/security/cve/{cve_id}/correlation`",
 		"`GET /api/v0/security/posture`",
 		"`GET /api/v0/security/remediation/top-actions`",
+		"`GET /api/v0/observability/dashboards`",
+		"`GET /api/v0/observability/rules`",
+		"`GET /api/v0/observability/signals`",
+		"`GET /api/v0/incidents`",
+		"`GET /api/v0/incidents/services`",
+		"`GET /api/v0/incidents/escalation-policies`",
+		"`GET /api/v0/incidents/oncall`",
 	} {
 		if !strings.Contains(string(ownershipRaw), route) {
 			t.Errorf("CUTOVER_OWNERSHIP.md missing route %s", route)

@@ -21,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
 import parity_overlays_106 as overlay  # noqa: E402
 from test_render_110 import strip_110_overlay  # noqa: E402
+from test_render_12237 import strip_12237_overlay  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 PRE_106_FIXTURE_PATH = (
@@ -39,7 +40,8 @@ def strip_106_overlay(defs_doc, sweep_doc, fixture=None):
     if fixture is None:
         fixture = json.loads(PRE_106_FIXTURE_PATH.read_text(encoding="utf-8"))
     pre_existing = fixture["affected_existing_tools"]
-    defs = strip_110_overlay(defs_doc)
+    defs, sweep_doc = strip_12237_overlay(defs_doc, sweep_doc)
+    defs = strip_110_overlay(defs)
     defs["source"].pop("note", None)
     rebuilt_tools = []
     for tool in defs["registry_tools"]:
@@ -96,7 +98,7 @@ class Render106Test(unittest.TestCase):
         self.assertEqual(fixture["tools_json"]["registry"]["tool_count"], 187)
         self.assertEqual(fixture["tools_json"]["registry"]["tool_order"][-1], "get_kubernetes_topology")
         self.assertEqual(tools_doc["registry"]["tool_order"][:187], fixture["tools_json"]["registry"]["tool_order"])
-        self.assertEqual(tools_doc["registry"]["tool_order"][187:], list(NEW_TOOLS))
+        self.assertEqual(tools_doc["registry"]["tool_order"][187:191], list(NEW_TOOLS))
 
         pre_defs, pre_sweep = strip_106_overlay(defs_doc, sweep_doc, fixture)
         self.assertEqual(_canonical_json_sha256(pre_defs), fixture["untouched_187_definitions_sha256"])
