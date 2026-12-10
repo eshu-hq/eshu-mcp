@@ -121,6 +121,7 @@ func parseCanonicalEnvelope(body []byte) (*ResponseEnvelope, bool) {
 // overBudgetResult builds the bounded canonical envelope returned in place
 // of an over-budget tool response.
 func overBudgetResult(toolName string, size, budget int) *Result {
+	guidance, recoveryHint := overBudgetRecovery(toolName)
 	envelope := &ResponseEnvelope{
 		Data: nil,
 		Error: &ErrorEnvelope{
@@ -132,7 +133,8 @@ func overBudgetResult(toolName string, size, budget int) *Result {
 				"response_bytes":   size,
 				"budget_bytes":     budget,
 				"estimated_tokens": estimateResponseTokens(size),
-				"guidance":         responseBudgetGuidance(),
+				"guidance":         guidance,
+				"recovery_hint":    recoveryHint,
 			},
 		},
 	}
