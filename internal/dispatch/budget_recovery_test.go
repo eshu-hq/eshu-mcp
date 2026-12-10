@@ -97,7 +97,10 @@ func TestOverBudgetRecoveryHintForDossierTools(t *testing.T) {
 				t.Fatalf("overBudgetResult(%q) missing error envelope", tc.tool)
 			}
 			details := res.Envelope.Error.Details
-			guidance, _ := details["guidance"].(string)
+			guidance, ok := details["guidance"].(string)
+			if !ok {
+				t.Fatalf("details.guidance = %#v, want string", details["guidance"])
+			}
 			for _, want := range tc.wantInGuidance {
 				if !strings.Contains(guidance, want) {
 					t.Errorf("guidance = %q, want substring %q", guidance, want)
@@ -116,13 +119,19 @@ func TestOverBudgetRecoveryHintForDossierTools(t *testing.T) {
 			if hint["tool"] != tc.tool {
 				t.Errorf("recovery_hint.tool = %v, want %q", hint["tool"], tc.tool)
 			}
-			suggested, _ := hint["suggested_tools"].([]string)
+			suggested, ok := hint["suggested_tools"].([]string)
+			if !ok {
+				t.Fatalf("recovery_hint.suggested_tools = %#v, want []string", hint["suggested_tools"])
+			}
 			for _, wantTool := range tc.wantSuggested {
 				if !slices.Contains(suggested, wantTool) {
 					t.Errorf("recovery_hint.suggested_tools = %v, want %q", suggested, wantTool)
 				}
 			}
-			actions, _ := hint["actions"].([]string)
+			actions, ok := hint["actions"].([]string)
+			if !ok {
+				t.Fatalf("recovery_hint.actions = %#v, want []string", hint["actions"])
+			}
 			for _, wantAction := range tc.wantActions {
 				if !slices.Contains(actions, wantAction) {
 					t.Errorf("recovery_hint.actions = %v, want %q", actions, wantAction)
@@ -164,7 +173,10 @@ func TestOverBudgetRecoveryHintForListAndRawReadCap(t *testing.T) {
 		if !ok || hint == nil {
 			t.Fatalf("shape %s: missing details.recovery_hint", mode)
 		}
-		suggested, _ := hint["suggested_tools"].([]string)
+		suggested, ok := hint["suggested_tools"].([]string)
+		if !ok {
+			t.Fatalf("shape %s: suggested_tools = %#v, want []string", mode, hint["suggested_tools"])
+		}
 		if !slices.Contains(suggested, "get_repo_summary") {
 			t.Errorf("shape %s: suggested_tools = %v, want get_repo_summary", mode, suggested)
 		}
@@ -178,32 +190,44 @@ func TestOverBudgetRecoveryHintForListAndRawReadCap(t *testing.T) {
 
 	// List tool with curated rollup keeps lower limit AND recommends rollup.
 	listRes := overBudgetResult("list_supply_chain_impact_findings", defaultToolResponseByteBudget+1, defaultToolResponseByteBudget)
-	listGuidance, _ := listRes.Envelope.Error.Details["guidance"].(string)
+	listGuidance, ok := listRes.Envelope.Error.Details["guidance"].(string)
+	if !ok {
+		t.Fatalf("list guidance = %#v, want string", listRes.Envelope.Error.Details["guidance"])
+	}
 	if !strings.Contains(listGuidance, "lower limit") {
 		t.Errorf("list guidance = %q, want 'lower limit'", listGuidance)
 	}
 	if !strings.Contains(listGuidance, "count_supply_chain_impact_findings") {
 		t.Errorf("list guidance = %q, want rollup tool count_supply_chain_impact_findings", listGuidance)
 	}
-	listHint, _ := listRes.Envelope.Error.Details["recovery_hint"].(map[string]any)
-	listSuggested, _ := listHint["suggested_tools"].([]string)
+	listHint, ok := listRes.Envelope.Error.Details["recovery_hint"].(map[string]any)
+	if !ok {
+		t.Fatalf("list recovery_hint = %#v, want map[string]any", listRes.Envelope.Error.Details["recovery_hint"])
+	}
+	listSuggested, ok := listHint["suggested_tools"].([]string)
+	if !ok {
+		t.Fatalf("list suggested_tools = %#v, want []string", listHint["suggested_tools"])
+	}
 	if !slices.Contains(listSuggested, "count_supply_chain_impact_findings") {
 		t.Errorf("list suggested_tools = %v, want count_supply_chain_impact_findings", listSuggested)
 	}
 
 	// Unregistered / empty tool names keep generic fallback without panicking or emitting empty tool key.
 	emptyRes := overBudgetResult("", defaultToolResponseByteBudget+1, defaultToolResponseByteBudget)
-	emptyHint, _ := emptyRes.Envelope.Error.Details["recovery_hint"].(map[string]any)
+	emptyHint, ok := emptyRes.Envelope.Error.Details["recovery_hint"].(map[string]any)
+	if !ok {
+		t.Fatalf("empty recovery_hint = %#v, want map[string]any", emptyRes.Envelope.Error.Details["recovery_hint"])
+	}
 	if _, hasTool := emptyHint["tool"]; hasTool {
 		t.Errorf("empty tool recovery_hint must omit tool key, got %#v", emptyHint)
 	}
-	if g, _ := emptyRes.Envelope.Error.Details["guidance"].(string); !strings.Contains(g, "lower limit") {
+	if g, ok := emptyRes.Envelope.Error.Details["guidance"].(string); !ok || !strings.Contains(g, "lower limit") {
 		t.Errorf("empty tool guidance = %q, want generic fallback", g)
 	}
 
 	// Tools with source_cache_clipped rows keep the get_entity_content drilldown note.
 	clippedRes := overBudgetResult("search_entity_content", defaultToolResponseByteBudget+1, defaultToolResponseByteBudget)
-	if g, _ := clippedRes.Envelope.Error.Details["guidance"].(string); !strings.Contains(g, "get_entity_content") {
+	if g, ok := clippedRes.Envelope.Error.Details["guidance"].(string); !ok || !strings.Contains(g, "get_entity_content") {
 		t.Errorf("search_entity_content guidance = %q, want get_entity_content note", g)
 	}
 }

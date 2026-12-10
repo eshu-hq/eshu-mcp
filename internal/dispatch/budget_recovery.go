@@ -240,7 +240,10 @@ func schemaProperties(raw any) map[string]any {
 	if !ok || schema == nil {
 		return nil
 	}
-	props, _ := schema["properties"].(map[string]any)
+	props, ok := schema["properties"].(map[string]any)
+	if !ok {
+		return nil
+	}
 	return props
 }
 
