@@ -177,6 +177,7 @@
     "get_infra_resource_inventory": {},
     "get_ingester_status": {},
     "get_kubernetes_topology": {},
+    "get_oncall_schedule": {},
     "get_operator_control_plane": {},
     "get_package_registry_package_inventory": {},
     "get_relationship_evidence": {
@@ -283,14 +284,19 @@
     "list_dns_records": {},
     "list_documentation_facts": {},
     "list_documentation_findings": {},
+    "list_escalation_policies": {},
     "list_fact_schema_versions": {},
     "list_iac_resources": {},
+    "list_incidents": {},
     "list_indexed_repositories": {},
     "list_ingesters": {},
     "list_investigation_workflows": {},
     "list_kubernetes_correlations": {},
     "list_kubernetes_resources": {},
     "list_observability_coverage_correlations": {},
+    "list_observability_dashboards": {},
+    "list_observability_rules": {},
+    "list_observability_signals": {},
     "list_package_registry_correlations": {},
     "list_package_registry_dependencies": {},
     "list_package_registry_packages": {
@@ -300,6 +306,7 @@
       "limit": 50,
       "package_id": "<package_id>"
     },
+    "list_pagerduty_services": {},
     "list_query_playbooks": {},
     "list_reducer_input_invalid_facts": {
       "generation_id": "<generation_id>",
@@ -9034,6 +9041,411 @@
       },
       "name": "rank_remediation_actions",
       "title": "Rank Remediation Actions"
+    },
+    {
+      "description": "List fleet observability dashboards from observability_assets_current, filtered by title/name substring, provider, state, severity, namespace, service, scope, workload, repository, or PagerDuty service. Pages with an opaque keyset cursor.",
+      "inputSchema": {
+        "properties": {
+          "asset_kind": {
+            "description": "Optional asset kind narrowing; only dashboard is valid on this tool.",
+            "enum": [
+              "dashboard"
+            ],
+            "type": "string"
+          },
+          "cursor": {
+            "description": "Opaque next_cursor from a truncated page; only valid with the same filters.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum observability assets to return.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "namespace": {
+            "description": "Kubernetes or service namespace associated with the asset.",
+            "type": "string"
+          },
+          "pagerduty_service_id": {
+            "description": "PagerDuty service ID to bind through PAGES_SERVICE edges.",
+            "type": "string"
+          },
+          "provider": {
+            "description": "Observability provider such as grafana, prometheus, mimir, loki, or tempo.",
+            "type": "string"
+          },
+          "q": {
+            "description": "Case-insensitive substring of the asset title or name; at least 3 characters.",
+            "type": "string"
+          },
+          "repo_id": {
+            "description": "Repository ID to bind through runbook DOCUMENTED_IN, OWNED_BY_REPO, and repository workload edges.",
+            "type": "string"
+          },
+          "scope_id": {
+            "description": "Ingestion scope ID owning the asset.",
+            "type": "string"
+          },
+          "service_name": {
+            "description": "Service name associated with the asset.",
+            "type": "string"
+          },
+          "severity": {
+            "description": "Rule or alert severity such as critical, warning, or info.",
+            "type": "string"
+          },
+          "state": {
+            "description": "Observed asset state such as firing, pending, inactive, up, or down.",
+            "type": "string"
+          },
+          "workload_id": {
+            "description": "Workload or KubernetesWorkload ID to bind through #12236 observability topology edges.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_observability_dashboards",
+      "title": "List Observability Dashboards"
+    },
+    {
+      "description": "List fleet observability alert rules, recording rules, and active alerts from observability_assets_current, filtered by title/name substring, provider, state, severity, namespace, service, scope, asset kind, workload, repository, or PagerDuty service. Pages with an opaque keyset cursor.",
+      "inputSchema": {
+        "properties": {
+          "asset_kind": {
+            "description": "Optional rule kind narrowing.",
+            "enum": [
+              "alert_rule",
+              "recording_rule",
+              "active_alert"
+            ],
+            "type": "string"
+          },
+          "cursor": {
+            "description": "Opaque next_cursor from a truncated page; only valid with the same filters.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum observability assets to return.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "namespace": {
+            "description": "Kubernetes or service namespace associated with the asset.",
+            "type": "string"
+          },
+          "pagerduty_service_id": {
+            "description": "PagerDuty service ID to bind through PAGES_SERVICE edges.",
+            "type": "string"
+          },
+          "provider": {
+            "description": "Observability provider such as grafana, prometheus, mimir, loki, or tempo.",
+            "type": "string"
+          },
+          "q": {
+            "description": "Case-insensitive substring of the asset title or name; at least 3 characters.",
+            "type": "string"
+          },
+          "repo_id": {
+            "description": "Repository ID to bind through runbook DOCUMENTED_IN, OWNED_BY_REPO, and repository workload edges.",
+            "type": "string"
+          },
+          "scope_id": {
+            "description": "Ingestion scope ID owning the asset.",
+            "type": "string"
+          },
+          "service_name": {
+            "description": "Service name associated with the asset.",
+            "type": "string"
+          },
+          "severity": {
+            "description": "Rule or alert severity such as critical, warning, or info.",
+            "type": "string"
+          },
+          "state": {
+            "description": "Observed asset state such as firing, pending, inactive, up, or down.",
+            "type": "string"
+          },
+          "workload_id": {
+            "description": "Workload or KubernetesWorkload ID to bind through #12236 observability topology edges.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_observability_rules",
+      "title": "List Observability Rules"
+    },
+    {
+      "description": "List fleet observability log streams, traced services, service graph edges, and scrape targets from observability_assets_current, filtered by title/name substring, provider, state, severity, namespace, service, scope, asset kind, workload, repository, or PagerDuty service. Pages with an opaque keyset cursor.",
+      "inputSchema": {
+        "properties": {
+          "asset_kind": {
+            "description": "Optional signal kind narrowing.",
+            "enum": [
+              "log_stream",
+              "traced_service",
+              "service_graph_edge",
+              "scrape_target"
+            ],
+            "type": "string"
+          },
+          "cursor": {
+            "description": "Opaque next_cursor from a truncated page; only valid with the same filters.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum observability assets to return.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "namespace": {
+            "description": "Kubernetes or service namespace associated with the asset.",
+            "type": "string"
+          },
+          "pagerduty_service_id": {
+            "description": "PagerDuty service ID to bind through PAGES_SERVICE edges.",
+            "type": "string"
+          },
+          "provider": {
+            "description": "Observability provider such as grafana, prometheus, mimir, loki, or tempo.",
+            "type": "string"
+          },
+          "q": {
+            "description": "Case-insensitive substring of the asset title or name; at least 3 characters.",
+            "type": "string"
+          },
+          "repo_id": {
+            "description": "Repository ID to bind through runbook DOCUMENTED_IN, OWNED_BY_REPO, and repository workload edges.",
+            "type": "string"
+          },
+          "scope_id": {
+            "description": "Ingestion scope ID owning the asset.",
+            "type": "string"
+          },
+          "service_name": {
+            "description": "Service name associated with the asset.",
+            "type": "string"
+          },
+          "severity": {
+            "description": "Rule or alert severity such as critical, warning, or info.",
+            "type": "string"
+          },
+          "state": {
+            "description": "Observed asset state such as firing, pending, inactive, up, or down.",
+            "type": "string"
+          },
+          "workload_id": {
+            "description": "Workload or KubernetesWorkload ID to bind through #12236 observability topology edges.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_observability_signals",
+      "title": "List Observability Signals"
+    },
+    {
+      "description": "List incidents from the indexed incidents_current read model, filtered by title substring, provider, status, severity, urgency, service, escalation policy, team, scope, or creation time window. Pages deterministically with an opaque filter-bound cursor.",
+      "inputSchema": {
+        "properties": {
+          "cursor": {
+            "description": "next_cursor from a truncated page; only valid with the same filters.",
+            "type": "string"
+          },
+          "escalation_policy_id": {
+            "description": "PagerDuty escalation policy identifier.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum incident rows to return.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "provider": {
+            "description": "Incident provider (for example pagerduty).",
+            "type": "string"
+          },
+          "q": {
+            "description": "Case-insensitive substring of the incident title; at least 3 characters.",
+            "type": "string"
+          },
+          "scope_id": {
+            "description": "Ingestion scope identifier.",
+            "type": "string"
+          },
+          "service_id": {
+            "description": "Provider service identifier.",
+            "type": "string"
+          },
+          "service_name": {
+            "description": "Exact provider service name.",
+            "type": "string"
+          },
+          "severity": {
+            "description": "Incident severity or priority label.",
+            "type": "string"
+          },
+          "since": {
+            "description": "Optional RFC3339 lower bound on incident created_at.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Incident status (for example triggered, acknowledged, resolved).",
+            "type": "string"
+          },
+          "team_id": {
+            "description": "PagerDuty team identifier.",
+            "type": "string"
+          },
+          "until": {
+            "description": "Optional RFC3339 upper bound on incident created_at.",
+            "type": "string"
+          },
+          "urgency": {
+            "description": "Incident urgency (for example high, low).",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_incidents",
+      "title": "List Incidents"
+    },
+    {
+      "description": "List PagerDuty technical and business services from the indexed pagerduty_entities_current read model, filtered by name substring, service ID, escalation policy, team, service type, or scope. Pages with an opaque cursor.",
+      "inputSchema": {
+        "properties": {
+          "cursor": {
+            "description": "next_cursor from a truncated page; only valid with the same filters.",
+            "type": "string"
+          },
+          "escalation_policy_id": {
+            "description": "PagerDuty escalation policy identifier.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum PagerDuty services to return.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "q": {
+            "description": "Case-insensitive substring of the service name; at least 3 characters.",
+            "type": "string"
+          },
+          "scope_id": {
+            "description": "Ingestion scope identifier.",
+            "type": "string"
+          },
+          "service_id": {
+            "description": "PagerDuty service identifier.",
+            "type": "string"
+          },
+          "service_type": {
+            "description": "PagerDuty service type (for example service or business_service).",
+            "type": "string"
+          },
+          "team_id": {
+            "description": "PagerDuty team identifier.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_pagerduty_services",
+      "title": "List PagerDuty Services"
+    },
+    {
+      "description": "List PagerDuty escalation policies from the indexed pagerduty_entities_current read model, filtered by name substring, service ID, team, or scope. Pages with an opaque cursor.",
+      "inputSchema": {
+        "properties": {
+          "cursor": {
+            "description": "next_cursor from a truncated page; only valid with the same filters.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum escalation policies to return.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "q": {
+            "description": "Case-insensitive substring of the escalation policy name; at least 3 characters.",
+            "type": "string"
+          },
+          "scope_id": {
+            "description": "Ingestion scope identifier.",
+            "type": "string"
+          },
+          "service_id": {
+            "description": "PagerDuty service identifier linked to the escalation policy.",
+            "type": "string"
+          },
+          "team_id": {
+            "description": "PagerDuty team identifier.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_escalation_policies",
+      "title": "List Escalation Policies"
+    },
+    {
+      "description": "Get PagerDuty on-call schedules and active responder rosters (display names and user IDs only; phone numbers, SMS endpoints, and private emails are never returned) from pagerduty_entities_current. Filter by schedule ID, escalation policy, service ID, team, name substring, or scope.",
+      "inputSchema": {
+        "properties": {
+          "cursor": {
+            "description": "next_cursor from a truncated page; only valid with the same filters.",
+            "type": "string"
+          },
+          "escalation_policy_id": {
+            "description": "PagerDuty escalation policy identifier.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum on-call schedules to return.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "q": {
+            "description": "Case-insensitive substring of the schedule name; at least 3 characters.",
+            "type": "string"
+          },
+          "schedule_id": {
+            "description": "PagerDuty schedule identifier.",
+            "type": "string"
+          },
+          "scope_id": {
+            "description": "Ingestion scope identifier.",
+            "type": "string"
+          },
+          "service_id": {
+            "description": "PagerDuty service identifier whose escalation policy routes to the schedule.",
+            "type": "string"
+          },
+          "team_id": {
+            "description": "PagerDuty team identifier.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "get_oncall_schedule",
+      "title": "Get On-Call Schedule"
     }
   ],
   "router_catalog": {
@@ -9853,6 +10265,16 @@
         "service ingress and secrets for a workload"
       ]
     },
+    "get_oncall_schedule": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "get on call schedule",
+        "who is currently on call",
+        "active on call responders for service",
+        "pagerduty schedule rotation roster"
+      ]
+    },
     "get_operator_control_plane": {
       "canonical": true,
       "cost": "moderate",
@@ -10436,6 +10858,16 @@
         "doc drift list"
       ]
     },
+    "list_escalation_policies": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "list pagerduty escalation policies",
+        "escalation policy for service",
+        "who does this service escalate to",
+        "pagerduty escalation chains"
+      ]
+    },
     "list_fact_schema_versions": {
       "canonical": true,
       "cost": "low",
@@ -10454,6 +10886,16 @@
         "browse iac modules source and version",
         "list terraform state resources and backends",
         "iac resources by type provider module"
+      ]
+    },
+    "list_incidents": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "list recent incidents",
+        "triggered and acknowledged pagerduty incidents",
+        "incidents for service or escalation policy",
+        "search incidents by title or status"
       ]
     },
     "list_indexed_repositories": {
@@ -10517,6 +10959,36 @@
         "log and trace coverage gaps"
       ]
     },
+    "list_observability_dashboards": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "list observability dashboards",
+        "grafana dashboards for service",
+        "dashboards monitoring workload or repo",
+        "search dashboards by title"
+      ]
+    },
+    "list_observability_rules": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "list observability alert rules",
+        "firing alerts for service",
+        "prometheus and mimir recording rules",
+        "alert rules paging pagerduty service"
+      ]
+    },
+    "list_observability_signals": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "list observability log streams",
+        "traced services and service graph edges",
+        "prometheus scrape targets",
+        "loki tempo telemetry signals"
+      ]
+    },
     "list_package_registry_correlations": {
       "canonical": false,
       "cost": "moderate",
@@ -10557,6 +11029,16 @@
         "list versions of package",
         "release history of package",
         "version identities for package"
+      ]
+    },
+    "list_pagerduty_services": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "list pagerduty services",
+        "pagerduty business and technical services",
+        "services on escalation policy",
+        "search pagerduty service inventory"
       ]
     },
     "list_query_playbooks": {
@@ -11159,7 +11641,7 @@
     },
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
     "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
-    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110 overlays; tools/list serves registry_tools in order.",
+    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237 overlays; tools/list serves registry_tools in order.",
     "repo": "github.com/eshu-hq/eshu",
     "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go"
   }

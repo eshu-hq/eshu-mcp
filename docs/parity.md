@@ -677,13 +677,54 @@ Overlay, validation, and summary details:
 - `internal/router/testdata/catalog_seeding_goldens.json` adjusts slot 5 of
   `plan developer change` from `investigate_service` to `find_change_surface`
   under the 187 -> 191 BM25 corpus update; all other 13 goldens stay unchanged.
-- Pinned by `TestRegistryReseedDevSecOps106`,
+- Pinned by `TestRegistryReseedObservabilityIncident12237`,
   `TestDevSecOps106NewToolsCoverRouteReadKeys`,
   `TestDevSecOps106ExistingToolFilterParity`,
   `internal/dispatch.TestSchemaVsHandlerContractParity`,
   `internal/dispatch.TestDevSecOps106DispatchAndSummaries`,
   `internal/router_test.TestSeverityCaseInsensitiveCanonicalizationAcrossSecurityAndSupplyChain`,
   and `internal/mcpserver.TestDevSecOps106WireSeverityCanonicalizationAndSelectorRefusals`.
+
+## Fleet Observability & PagerDuty APIs (`eshu-hq/eshu#12237`, Wave 3 of `eshu-hq/eshu#12238`)
+
+Appendix overlay appending seven read-only fleet tools at 0-based positions
+191-197 (`191 -> 198` tools) after `rank_remediation_actions`:
+
+- **`list_observability_dashboards`** -> `GET /api/v0/observability/dashboards`
+- **`list_observability_rules`** -> `GET /api/v0/observability/rules`
+- **`list_observability_signals`** -> `GET /api/v0/observability/signals`
+- **`list_incidents`** -> `GET /api/v0/incidents`
+- **`list_pagerduty_services`** -> `GET /api/v0/incidents/services`
+- **`list_escalation_policies`** -> `GET /api/v0/incidents/escalation-policies`
+- **`get_oncall_schedule`** -> `GET /api/v0/incidents/oncall`
+
+Overlay, validation, and golden details:
+- `docs/source/CUTOVER_OWNERSHIP.md` synced verbatim with the seven routes
+  (SHA-256 `b5aea3c879be0fa52d2688e35f2c346e5eb3e9b8dbeb7e3e1932389929e7dc33`).
+- `scripts/seed/parity_overlays_12237.py` + `scripts/seed/render.py` reproduce
+  `tools.json`, `tool_definitions.json`, and `sweep_resolutions.json`
+  byte-for-byte from pre-`#12237` (191-tool) seed facts
+  (`scripts/seed/test_render_12237.py`).
+- Dedicated dispatch routes live in
+  `internal/dispatch/observability/assets/routes.go` and
+  `internal/dispatch/routes_incident_fleet.go`, with bounded summaries in
+  `internal/dispatch/summaries_observability_incident.go` and full 198-tool
+  bijection sweep coverage in `internal/dispatch/testdata/sweep_args.json` +
+  `internal/dispatch/resolve_test.go`.
+- `scripts/seed/parity_overlays_110.py` adds `"pagerduty": "PagerDuty"` and
+  `"oncall": "On-Call"` to `TITLE_ACRONYMS` so titles render as
+  `List PagerDuty Services` and `Get On-Call Schedule`.
+- `internal/router/testdata/catalog_seeding_goldens.json` reflects the
+  `191 -> 198` BM25 corpus update: `"which team is responsible for a service"`
+  ranks the new PagerDuty service/escalation/incident/on-call ownership tools
+  alongside `get_service_story` / `investigate_service` (accepted as expected
+  for on-call and service-ownership triage), while `"search file content"` and
+  `"search semantic context"` adjust slots 2-5 slightly under updated IDF
+  weights; the remaining 11 goldens stay unchanged.
+- Pinned by `TestRegistryReseedObservabilityIncident12237`,
+  `internal/dispatch/observability/assets.TestRouteSelectsExpectedPathsAndQueryFilters`,
+  `internal/dispatch.TestIncidentFleetRouteAndSummaries`, and
+  `internal/dispatch.TestResolveSweepMatchesSeed`.
 
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
 
@@ -921,11 +962,11 @@ pair (`find_tool`, `call_tool`), `trace_repo_to_infrastructure`,
 `investigate_host_blast_radius`, `list_security_findings`,
 `count_security_findings`, `correlate_cve_end_to_end`, `get_devsecops_posture`,
 and `rank_remediation_actions` (9 of the
-191 target tools) declare `additionalProperties: false`, so undeclared argument
+198 target tools) declare `additionalProperties: false`, so undeclared argument
 keys on those tools fail edge schema validation before reaching dispatch or
 core. Following the declare-or-remove follow-ups (#76, #78, #79, #80) landed in
 the reseed above, the 3 whole-map pass-through tools declare
-`additionalProperties: true`, while the remaining 179 target tools keep
+`additionalProperties: true`, while the remaining 186 target tools keep
 open-world tolerance (`additionalProperties` omitted) until a follow-up adds
 `additionalProperties: false`, so a misspelled target selector such as
 `service` for `service_name` still reaches the route refusal for now. The

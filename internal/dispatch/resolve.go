@@ -273,6 +273,9 @@ func selectRoute(toolName string, args map[string]any) (*routecontract.Request, 
 		}}, nil
 
 	default:
+		if r, ok := incidentFleetRoute(toolName, args); ok {
+			return r, nil
+		}
 		if r, ok := securityRoute(toolName, args); ok {
 			return r, nil
 		}

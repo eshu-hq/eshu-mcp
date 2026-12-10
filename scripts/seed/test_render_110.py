@@ -110,7 +110,7 @@ class Render110Test(unittest.TestCase):
                 str(tmp_path),
             ]
             run = subprocess.run(cmd, check=True, capture_output=True, text=True)
-            self.assertIn("contract parity (#110) applications: 195", run.stdout)
+            self.assertIn("contract parity (#110) applications: 202", run.stdout)
             self.assertEqual(
                 (contract_dir / "tool_definitions.json").read_bytes(),
                 defs_src.read_bytes(),
