@@ -19,9 +19,13 @@ import (
 func TestOverBudgetSuggestedToolsExistInRegistry(t *testing.T) {
 	t.Parallel()
 
+	hidden := registry.ProductionHidden()
 	for toolName, suggestions := range overBudgetSuggestedTools {
 		if _, ok := registry.Definition(toolName); !ok {
 			t.Errorf("overBudgetSuggestedTools key %q is not registered", toolName)
+		}
+		if hidden[toolName] {
+			t.Errorf("overBudgetSuggestedTools key %q is production_hidden", toolName)
 		}
 		if len(suggestions) == 0 {
 			t.Errorf("overBudgetSuggestedTools[%q] is empty", toolName)
@@ -32,6 +36,9 @@ func TestOverBudgetSuggestedToolsExistInRegistry(t *testing.T) {
 			}
 			if _, ok := registry.Definition(suggested); !ok {
 				t.Errorf("overBudgetSuggestedTools[%q] suggests unregistered tool %q", toolName, suggested)
+			}
+			if hidden[suggested] {
+				t.Errorf("overBudgetSuggestedTools[%q] suggests production_hidden tool %q", toolName, suggested)
 			}
 		}
 	}
@@ -182,5 +189,21 @@ func TestOverBudgetRecoveryHintForListAndRawReadCap(t *testing.T) {
 	listSuggested, _ := listHint["suggested_tools"].([]string)
 	if !slices.Contains(listSuggested, "count_supply_chain_impact_findings") {
 		t.Errorf("list suggested_tools = %v, want count_supply_chain_impact_findings", listSuggested)
+	}
+
+	// Unregistered / empty tool names keep generic fallback without panicking or emitting empty tool key.
+	emptyRes := overBudgetResult("", defaultToolResponseByteBudget+1, defaultToolResponseByteBudget)
+	emptyHint, _ := emptyRes.Envelope.Error.Details["recovery_hint"].(map[string]any)
+	if _, hasTool := emptyHint["tool"]; hasTool {
+		t.Errorf("empty tool recovery_hint must omit tool key, got %#v", emptyHint)
+	}
+	if g, _ := emptyRes.Envelope.Error.Details["guidance"].(string); !strings.Contains(g, "lower limit") {
+		t.Errorf("empty tool guidance = %q, want generic fallback", g)
+	}
+
+	// Tools with source_cache_clipped rows keep the get_entity_content drilldown note.
+	clippedRes := overBudgetResult("search_entity_content", defaultToolResponseByteBudget+1, defaultToolResponseByteBudget)
+	if g, _ := clippedRes.Envelope.Error.Details["guidance"].(string); !strings.Contains(g, "get_entity_content") {
+		t.Errorf("search_entity_content guidance = %q, want get_entity_content note", g)
 	}
 }

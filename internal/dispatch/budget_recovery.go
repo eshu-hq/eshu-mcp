@@ -26,8 +26,8 @@ var overBudgetSuggestedTools = map[string][]string{
 	"get_repo_context": {
 		"get_repo_summary",
 		"get_repository_stats",
-		"get_repo_story",
 		"trace_repo_to_infrastructure",
+		"find_infra_resources",
 	},
 	"get_service_story": {
 		"get_service_context",
@@ -219,7 +219,8 @@ func overBudgetRecovery(toolName string) (string, map[string]any) {
 	}
 
 	guidance := "response exceeded the MCP response budget; " + strings.Join(clauses, "; ")
-	if toolName == "search_file_content" || toolName == "search_entity_content" {
+	switch toolName {
+	case "search_entity_content", "find_symbol", "inspect_code_inventory":
 		guidance += "; a row with source_cache_clipped=true has a clipped body, so call get_entity_content for its full text"
 	}
 
