@@ -136,7 +136,27 @@ func summarizeEnvelopeError(errEnv *ErrorEnvelope) string {
 	if list := summarizeAmbiguousCandidates(errEnv.Details, maxSummaryLength-len(base)); list != "" {
 		return base + list
 	}
+	if errEnv.Code == errorCodeResponseOverBudget {
+		if hint := summarizeOverBudgetRecovery(errEnv.Details); hint != "" {
+			return base + "; " + hint
+		}
+	}
 	return base
+}
+
+func summarizeOverBudgetRecovery(details map[string]any) string {
+	if details == nil {
+		return ""
+	}
+	if hint, ok := details["recovery_hint"].(map[string]any); ok {
+		if summary, ok := hint["summary"].(string); ok && strings.TrimSpace(summary) != "" {
+			return strings.TrimSpace(summary)
+		}
+	}
+	if guidance, ok := details["guidance"].(string); ok && strings.TrimSpace(guidance) != "" {
+		return strings.TrimSpace(guidance)
+	}
+	return ""
 }
 
 // ambiguousCandidatePrefix introduces the candidate list in an ambiguity

@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025-2026 eshu-hq
+
+package dispatch
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	registry "github.com/eshu-hq/eshu-mcp"
+	"github.com/eshu-hq/eshu-mcp/internal/readcontract"
+	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
+)
+
+// TestOverBudgetSuggestedToolsExistInRegistry pins every curated key and
+// follow-up suggestion in overBudgetSuggestedTools against the embedded
+// registry so a renamed or removed tool cannot silently emit a dead hint.
+func TestOverBudgetSuggestedToolsExistInRegistry(t *testing.T) {
+	t.Parallel()
+
+	for toolName, suggestions := range overBudgetSuggestedTools {
+		if _, ok := registry.Definition(toolName); !ok {
+			t.Errorf("overBudgetSuggestedTools key %q is not registered", toolName)
+		}
+		if len(suggestions) == 0 {
+			t.Errorf("overBudgetSuggestedTools[%q] is empty", toolName)
+		}
+		for _, suggested := range suggestions {
+			if suggested == toolName {
+				t.Errorf("overBudgetSuggestedTools[%q] recommends itself", toolName)
+			}
+			if _, ok := registry.Definition(suggested); !ok {
+				t.Errorf("overBudgetSuggestedTools[%q] suggests unregistered tool %q", toolName, suggested)
+			}
+		}
+	}
+}
+
+// TestOverBudgetRecoveryHintForDossierTools proves non-list composite tools
+// never recommend nonexistent parameters (limit, detail=summary) and instead
+// attach structured recovery_hint objects naming real narrower tools and actual
+// schema knobs.
+func TestOverBudgetRecoveryHintForDossierTools(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		tool           string
+		wantSuggested  []string
+		wantInGuidance []string
+		forbidGuidance []string
+		wantActions    []string
+	}{
+		{
+			tool:           "get_repo_story",
+			wantSuggested:  []string{"get_repo_summary", "get_repository_stats", "trace_repo_to_infrastructure", "find_infra_resources"},
+			wantInGuidance: []string{"evidence_detail=handles", "get_repo_summary", "get_repository_stats"},
+			forbidGuidance: []string{"lower limit", "detail=summary", "token_budget"},
+			wantActions:    []string{"use_evidence_detail_handles", "use_narrower_tools"},
+		},
+		{
+			tool:           "get_service_story",
+			wantSuggested:  []string{"get_service_context", "find_infra_resources", "list_kubernetes_resources"},
+			wantInGuidance: []string{"downstream_read_limit", "evidence_detail=handles", "get_service_context"},
+			forbidGuidance: []string{"lower limit", "detail=summary"},
+			wantActions:    []string{"lower_downstream_read_limit", "use_evidence_detail_handles", "use_narrower_tools"},
+		},
+		{
+			tool:           "correlate_cve_end_to_end",
+			wantSuggested:  []string{"count_supply_chain_impact_findings", "get_supply_chain_impact_inventory"},
+			wantInGuidance: []string{"count_supply_chain_impact_findings", "get_supply_chain_impact_inventory"},
+			forbidGuidance: []string{"lower limit", "detail=handles", "token_budget"},
+			wantActions:    []string{"use_narrower_tools"},
+		},
+		{
+			tool:           "get_kubernetes_topology",
+			wantSuggested:  []string{"count_kubernetes_resources", "list_kubernetes_resources"},
+			wantInGuidance: []string{"count_kubernetes_resources", "list_kubernetes_resources"},
+			forbidGuidance: []string{"lower limit", "detail=handles"},
+			wantActions:    []string{"use_narrower_tools"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.tool, func(t *testing.T) {
+			t.Parallel()
+
+			res := overBudgetResult(tc.tool, defaultToolResponseByteBudget+1, defaultToolResponseByteBudget)
+			if res.Envelope == nil || res.Envelope.Error == nil {
+				t.Fatalf("overBudgetResult(%q) missing error envelope", tc.tool)
+			}
+			details := res.Envelope.Error.Details
+			guidance, _ := details["guidance"].(string)
+			for _, want := range tc.wantInGuidance {
+				if !strings.Contains(guidance, want) {
+					t.Errorf("guidance = %q, want substring %q", guidance, want)
+				}
+			}
+			for _, forbid := range tc.forbidGuidance {
+				if strings.Contains(guidance, forbid) {
+					t.Errorf("guidance = %q, must not mention unsupported knob %q", guidance, forbid)
+				}
+			}
+
+			hint, ok := details["recovery_hint"].(map[string]any)
+			if !ok || hint == nil {
+				t.Fatalf("details.recovery_hint = %#v, want map[string]any", details["recovery_hint"])
+			}
+			if hint["tool"] != tc.tool {
+				t.Errorf("recovery_hint.tool = %v, want %q", hint["tool"], tc.tool)
+			}
+			suggested, _ := hint["suggested_tools"].([]string)
+			for _, wantTool := range tc.wantSuggested {
+				if !slices.Contains(suggested, wantTool) {
+					t.Errorf("recovery_hint.suggested_tools = %v, want %q", suggested, wantTool)
+				}
+			}
+			actions, _ := hint["actions"].([]string)
+			for _, wantAction := range tc.wantActions {
+				if !slices.Contains(actions, wantAction) {
+					t.Errorf("recovery_hint.actions = %v, want %q", actions, wantAction)
+				}
+			}
+
+			// Text summary must surface the concrete recovery hint for text-only clients.
+			rendered := RenderToolResult(tc.tool, res)
+			if len(rendered.Content) == 0 {
+				t.Fatalf("RenderToolResult(%q) returned empty content", tc.tool)
+			}
+			summary := rendered.Content[0].Text
+			if !strings.Contains(summary, tc.wantSuggested[0]) {
+				t.Errorf("text summary = %q, want narrower tool suggestion %q", summary, tc.wantSuggested[0])
+			}
+		})
+	}
+}
+
+// TestOverBudgetRecoveryHintForListAndRawReadCap proves list tools retain
+// lower-limit guidance, include rollup suggestions when curated, and propagate
+// recovery_hint through raw ErrOverBudget rendering in both Dual and Structured
+// shapes.
+func TestOverBudgetRecoveryHintForListAndRawReadCap(t *testing.T) {
+	t.Parallel()
+
+	err := &readcontract.OverBudgetError{
+		Method: "GET",
+		Path:   "/api/v0/repositories/repo-1/story",
+		Budget: readcontract.DefaultResponseByteBudget,
+	}
+	for _, mode := range []resultshape.Mode{resultshape.Dual, resultshape.Structured} {
+		rendered := ToolErrorResultForCall(mode, "get_repo_story", err, nil, DefaultOptions().ResponseByteBudget)
+		env, ok := rendered.StructuredContent.(*ResponseEnvelope)
+		if !ok || env == nil || env.Error == nil {
+			t.Fatalf("shape %s: missing error envelope", mode)
+		}
+		hint, ok := env.Error.Details["recovery_hint"].(map[string]any)
+		if !ok || hint == nil {
+			t.Fatalf("shape %s: missing details.recovery_hint", mode)
+		}
+		suggested, _ := hint["suggested_tools"].([]string)
+		if !slices.Contains(suggested, "get_repo_summary") {
+			t.Errorf("shape %s: suggested_tools = %v, want get_repo_summary", mode, suggested)
+		}
+		if strings.Contains(rendered.Content[0].Text, "lower limit") {
+			t.Errorf("shape %s: summary = %q, must not suggest nonexistent limit arg", mode, rendered.Content[0].Text)
+		}
+		if !strings.Contains(rendered.Content[0].Text, "get_repo_summary") {
+			t.Errorf("shape %s: summary = %q, want get_repo_summary", mode, rendered.Content[0].Text)
+		}
+	}
+
+	// List tool with curated rollup keeps lower limit AND recommends rollup.
+	listRes := overBudgetResult("list_supply_chain_impact_findings", defaultToolResponseByteBudget+1, defaultToolResponseByteBudget)
+	listGuidance, _ := listRes.Envelope.Error.Details["guidance"].(string)
+	if !strings.Contains(listGuidance, "lower limit") {
+		t.Errorf("list guidance = %q, want 'lower limit'", listGuidance)
+	}
+	if !strings.Contains(listGuidance, "count_supply_chain_impact_findings") {
+		t.Errorf("list guidance = %q, want rollup tool count_supply_chain_impact_findings", listGuidance)
+	}
+	listHint, _ := listRes.Envelope.Error.Details["recovery_hint"].(map[string]any)
+	listSuggested, _ := listHint["suggested_tools"].([]string)
+	if !slices.Contains(listSuggested, "count_supply_chain_impact_findings") {
+		t.Errorf("list suggested_tools = %v, want count_supply_chain_impact_findings", listSuggested)
+	}
+}

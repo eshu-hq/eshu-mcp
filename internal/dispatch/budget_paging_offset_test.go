@@ -407,8 +407,11 @@ func TestBudgetPagingSingleRowOverBudgetFallback(t *testing.T) {
 		t.Fatalf("oversized first row = %+v, want mcp_response_over_budget", replaced.Envelope)
 	}
 	guidance, ok := replaced.Envelope.Error.Details["guidance"].(string)
-	if !ok || !strings.Contains(guidance, "detail=handles") {
-		t.Errorf("guidance = %q, want detail=handles guidance", guidance)
+	if !ok || !strings.Contains(guidance, "lower limit") || !strings.Contains(guidance, "count_security_findings") {
+		t.Errorf("guidance = %q, want lower limit and count_security_findings guidance", guidance)
+	}
+	if _, ok := replaced.Envelope.Error.Details["recovery_hint"].(map[string]any); !ok {
+		t.Errorf("details.recovery_hint = %#v, want structured recovery_hint map", replaced.Envelope.Error.Details["recovery_hint"])
 	}
 }
 
