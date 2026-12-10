@@ -96,6 +96,9 @@ func repositoryRoute(toolName string, args map[string]any) (*routecontract.Reque
 	if route, ok := codeownersRoute(toolName, args); ok {
 		return route, true, nil
 	}
+	if route, ok := ownershipRoute(toolName, args); ok {
+		return route, true, nil
+	}
 	if route, ok := runtimeDeclarationRoute(toolName, args); ok {
 		return route, true, nil
 	}

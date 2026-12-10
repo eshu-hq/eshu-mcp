@@ -61,6 +61,10 @@ from parity_overlays_12237 import (
     apply_contract_parity_12237,
     apply_sweep_parity_12237,
 )
+from parity_overlays_12459 import (
+    apply_contract_parity_12459,
+    apply_sweep_parity_12459,
+)
 from parity_overlays_110 import (
     apply_contract_parity_110,
 )
@@ -501,7 +505,7 @@ def main():
             "commit": args.commit,
             "census_test": "go/internal/mcp/tool_registry_census_test.go",
             "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go",
-            "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237 overlays; tools/list serves registry_tools in order.",
+            "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459 overlays; tools/list serves registry_tools in order.",
             "bounds": {
                 "content_search_max_offset": consts["content_search_max_offset"],
                 "envelope_mime": consts["envelope_mime"],
@@ -525,6 +529,7 @@ def main():
     parity_12426_applied = apply_contract_parity_12426(definitions)
     parity_106_applied = apply_contract_parity_106(definitions)
     parity_12237_applied = apply_contract_parity_12237(definitions)
+    parity_12459_applied = apply_contract_parity_12459(definitions)
     applied = apply_edge_contract(definitions)
     selector_applied = apply_selector_contract(definitions)
     router_applied = apply_router_closed_world(definitions)
@@ -570,6 +575,7 @@ def main():
     sweep_parity_12426_applied = apply_sweep_parity_12426(resolutions)
     sweep_parity_106_applied = apply_sweep_parity_106(resolutions)
     sweep_parity_12237_applied = apply_sweep_parity_12237(resolutions)
+    sweep_parity_12459_applied = apply_sweep_parity_12459(resolutions)
     dump(
         f"{args.root}/internal/dispatch/testdata/sweep_resolutions.json",
         sort_deep(resolutions),
@@ -589,6 +595,7 @@ def main():
     print(f"contract parity (#12426) applications: {len(parity_12426_applied)}")
     print(f"contract parity (#106) applications: {len(parity_106_applied)}")
     print(f"contract parity (#12237) applications: {len(parity_12237_applied)}")
+    print(f"contract parity (#12459) applications: {len(parity_12459_applied)}")
     print(f"sweep parity (#12319) applications: {len(sweep_parity_applied)}")
     print(f"sweep parity (#12303) applications: {len(sweep_parity_12303_applied)}")
     print(f"sweep parity (#12308) applications: {len(sweep_parity_12308_applied)}")
@@ -597,6 +604,7 @@ def main():
     print(f"sweep parity (#12426) applications: {len(sweep_parity_12426_applied)}")
     print(f"sweep parity (#106) applications: {len(sweep_parity_106_applied)}")
     print(f"sweep parity (#12237) applications: {len(sweep_parity_12237_applied)}")
+    print(f"sweep parity (#12459) applications: {len(sweep_parity_12459_applied)}")
     print(f"edge contract applications: {len(applied)}")
     print(f"selector contract applications: {len(selector_applied)}")
     print(f"router closed-world applications: {len(router_applied)}")

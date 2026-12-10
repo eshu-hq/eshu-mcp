@@ -1,5 +1,5 @@
 {
-  "_comment": "Fix-07 catalog-seeding goldens: catalog_free_top5 pins catalog-free ranking for these 14 golden intents over the full 198-tool registry; seeded_top5 pins the part-C seeded ranking (router_catalog from 21101490ed + Wave 3 eshu-hq/eshu#12224 and #12225 + Wave 4 eshu-hq/eshu#12222 + #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#12237 description/schema parity). Unpinned intents may still shift with BM25 corpus size; a change here means the ranker or the seeded catalog moved one of these 14 pinned goldens.",
+  "_comment": "Fix-07 catalog-seeding goldens: catalog_free_top5 pins catalog-free ranking for these 14 golden intents over the full 199-tool registry; seeded_top5 pins the part-C seeded ranking (router_catalog from 21101490ed + Wave 3 eshu-hq/eshu#12224 and #12225 + Wave 4 eshu-hq/eshu#12222 + #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#12237/#12459 description/schema parity). Unpinned intents may still shift with BM25 corpus size; a change here means the ranker or the seeded catalog moved one of these 14 pinned goldens.",
   "contract_version": "v1",
   "queries": [
     {
@@ -33,9 +33,9 @@
       "seeded_top5": [
         "trace_resource_to_code",
         "list_codeowners_ownership",
+        "resolve_resource_owners",
         "find_unmanaged_resource_owners",
-        "list_package_registry_correlations",
-        "explain_dependency_path"
+        "list_package_registry_correlations"
       ]
     },
     {
@@ -53,7 +53,7 @@
         "find_unmanaged_resources",
         "explain_iac_management_status",
         "propose_terraform_import_plan",
-        "trace_resource_to_code"
+        "resolve_resource_owners"
       ]
     },
     {

@@ -78,6 +78,8 @@ func summarizeToolText(toolName string, envelope *ResponseEnvelope) string {
 		body = summarizeFleetList(data, "escalation_policies", "escalation policy(s)", "name")
 	case "get_oncall_schedule":
 		body = summarizeOnCallScheduleList(data)
+	case "resolve_resource_owners":
+		body = summarizeOwnershipResolve(data)
 	default:
 		body = ""
 	}

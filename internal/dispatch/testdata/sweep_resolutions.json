@@ -2254,8 +2254,11 @@
         "after_order_index": "",
         "after_pattern": "",
         "after_ref": "",
+        "after_repository_id": "",
         "limit": "5",
-        "repository_id": "$REPO"
+        "owner_ref": "",
+        "repository_id": "$REPO",
+        "repository_ids": ""
       }
     }
   ],
@@ -3308,6 +3311,23 @@
       "label": "default",
       "method": "POST",
       "path": "/api/v0/query-playbooks/resolve"
+    }
+  ],
+  "resolve_resource_owners": [
+    {
+      "arguments": {
+        "resources": [
+          "arn:aws:ecr:us-east-1:123456789012:repository/orders-api"
+        ]
+      },
+      "body": {
+        "resources": [
+          "arn:aws:ecr:us-east-1:123456789012:repository/orders-api"
+        ]
+      },
+      "label": "default",
+      "method": "POST",
+      "path": "/api/v0/ownership/resolve"
     }
   ],
   "search_dockerfile_installs": [

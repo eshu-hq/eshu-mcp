@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FAILURES = []
 
 SOURCE_COMMIT = "21101490edc904cc23f932a26ce32d2215a62ccd"
-OWNERSHIP_SHA256 = "b5aea3c879be0fa52d2688e35f2c346e5eb3e9b8dbeb7e3e1932389929e7dc33"
+OWNERSHIP_SHA256 = "2d5cb17e824d5e00b24064f2f8a377d6d915a45c40f59a522507dd121c1f1f0f"
 COST_SET = {"low", "moderate", "high"}
 
 
@@ -102,8 +102,8 @@ def main():
     doc = json.loads(tools_path.read_text())
     order = doc["registry"]["tool_order"]
     check(doc["contract_version"] == "v1", "contract version is v1")
-    check(doc["registry"]["tool_count"] == 198, "registry count is 198")
-    check(len(order) == 198, "tool_order has 198 entries")
+    check(doc["registry"]["tool_count"] == 199, "registry count is 199")
+    check(len(order) == 199, "tool_order has 199 entries")
     check(len(set(order)) == len(order), "tool names are unique")
     check(order[0] == "find_code", "first tool is find_code")
     check(
@@ -143,7 +143,7 @@ def main():
         "#106 DevSecOps tools stay at positions 187-190",
     )
     check(
-        order[-7:] == [
+        order[191:198] == [
             "list_observability_dashboards",
             "list_observability_rules",
             "list_observability_signals",
@@ -152,15 +152,19 @@ def main():
             "list_escalation_policies",
             "get_oncall_schedule",
         ],
-        "tail tools are the #12237 observability & PagerDuty fleet tools",
+        "#12237 observability & PagerDuty fleet tools stay at positions 191-197",
+    )
+    check(
+        order[-1:] == ["resolve_resource_owners"],
+        "tail tool is the #12459/#12463 resolve_resource_owners batch tool",
     )
     check(
         order[117:119] == ["list_service_api_endpoints", "list_service_downstream_consumers"],
         "list_service_api_endpoints and list_service_downstream_consumers sit at positions 117-118 per the source census",
     )
     check(
-        doc["source"]["census_count_constant"] == 198,
-        "census count constant is 198",
+        doc["source"]["census_count_constant"] == 199,
+        "census count constant is 199",
     )
     check(
         doc["source"]["commit"] == SOURCE_COMMIT,
@@ -196,7 +200,7 @@ def main():
     )
     check(
         digest == OWNERSHIP_SHA256,
-        "verbatim ownership map matches #12237 reseed hash",
+        "verbatim ownership map matches #12459 reseed hash",
     )
 
     defs_path = ROOT / "contracts" / "tool-registry" / "v1" / "tool_definitions.json"

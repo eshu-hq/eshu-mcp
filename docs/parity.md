@@ -677,7 +677,7 @@ Overlay, validation, and summary details:
 - `internal/router/testdata/catalog_seeding_goldens.json` adjusts slot 5 of
   `plan developer change` from `investigate_service` to `find_change_surface`
   under the 187 -> 191 BM25 corpus update; all other 13 goldens stay unchanged.
-- Pinned by `TestRegistryReseedObservabilityIncident12237`,
+- Pinned by `TestRegistryReseedOwnership12459`,
   `TestDevSecOps106NewToolsCoverRouteReadKeys`,
   `TestDevSecOps106ExistingToolFilterParity`,
   `internal/dispatch.TestSchemaVsHandlerContractParity`,
@@ -721,9 +721,54 @@ Overlay, validation, and golden details:
   for on-call and service-ownership triage), while `"search file content"` and
   `"search semantic context"` adjust slots 2-5 slightly under updated IDF
   weights; the remaining 11 goldens stay unchanged.
-- Pinned by `TestRegistryReseedObservabilityIncident12237`,
+- Pinned by `TestRegistryReseedOwnership12459`,
   `internal/dispatch/observability/assets.TestRouteSelectsExpectedPathsAndQueryFilters`,
   `internal/dispatch.TestIncidentFleetRouteAndSummaries`, and
+  `internal/dispatch.TestResolveSweepMatchesSeed`.
+
+## Resource Ownership & CODEOWNERS Bulk Parity (`eshu-hq/eshu#12459`: `#12460` + `#12463`)
+
+Appendix overlay updating `list_codeowners_ownership` (`#12460`) and appending
+`resolve_resource_owners` (`#12463`) at 0-based position 198 (`198 -> 199`
+tools) after `get_oncall_schedule`:
+
+- **`list_codeowners_ownership`** -> `GET /api/v0/codeowners/ownership`:
+  makes `repository_id` optional for bounded cursor-paginated bulk reads, adds
+  `repository_ids` (`maxItems: 100`, no `minItems`, empty-list `","` sentinel),
+  `owner_ref`, and `after_repository_id` query parameters alongside the existing
+  single-repository keyset cursor keys, and updates the description for catch-all
+  `*`/`/*` co-owner precedence and `default_owners`.
+- **`resolve_resource_owners`** -> `POST /api/v0/ownership/resolve`:
+  resolves 1..100 cloud resources or repository selectors (`resources: string[]`,
+  `maxItems: 100`, no `minItems`, `required: ["resources"]`) to owning Git
+  repositories and CODEOWNERS defaults/overrides in one bounded batch call.
+- **`trace_resource_to_code`** (`#12461`): verified upstream `643c5c8c4c`
+  changed backend anchor resolution only, with zero MCP schema or route changes.
+
+Overlay, validation, and golden details:
+- `docs/source/CUTOVER_OWNERSHIP.md` synced verbatim with
+  `POST /api/v0/ownership/resolve`
+  (SHA-256 `2d5cb17e824d5e00b24064f2f8a377d6d915a45c40f59a522507dd121c1f1f0f`).
+- `scripts/seed/parity_overlays_12459.py` + `scripts/seed/render.py` reproduce
+  `tools.json`, `tool_definitions.json`, and `sweep_resolutions.json`
+  byte-for-byte from pre-`#12459` (198-tool) seed facts
+  (`scripts/seed/test_render_12459.py`).
+- Dedicated dispatch routes live in `internal/dispatch/ownership/routes.go` and
+  `internal/dispatch/code/owners/routes.go`, with bounded summary formatting in
+  `internal/dispatch/summaries_ownership.go` and full 199-tool bijection sweep
+  coverage in `internal/dispatch/testdata/sweep_args.json` +
+  `internal/dispatch/resolve_test.go`.
+- `internal/router/testdata/catalog_seeding_goldens.json` reflects the
+  `198 -> 199` BM25 corpus update: `"who owns this repository"` ranks
+  `resolve_resource_owners` at slot 3 alongside `trace_resource_to_code` and
+  `list_codeowners_ownership`, and `"find owners of unmanaged resources"` ranks
+  `resolve_resource_owners` at slot 5; all other 12 seeded goldens and all 14
+  catalog-free goldens stay unchanged.
+- Pinned by `TestRegistryReseedOwnership12459`,
+  `internal/dispatch/ownership.TestRouteMapsResolveResourceOwners`,
+  `internal/dispatch/code/owners.TestRouteMapsBulkFiltersAndEmptySelectorSentinel`,
+  `internal/dispatch.TestOwnership12459RoutesAndSummaries`,
+  `internal/router.TestOwnership12459SchemaBoundsAndExamples`, and
   `internal/dispatch.TestResolveSweepMatchesSeed`.
 
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
@@ -962,11 +1007,11 @@ pair (`find_tool`, `call_tool`), `trace_repo_to_infrastructure`,
 `investigate_host_blast_radius`, `list_security_findings`,
 `count_security_findings`, `correlate_cve_end_to_end`, `get_devsecops_posture`,
 and `rank_remediation_actions` (9 of the
-198 target tools) declare `additionalProperties: false`, so undeclared argument
+199 target tools) declare `additionalProperties: false`, so undeclared argument
 keys on those tools fail edge schema validation before reaching dispatch or
 core. Following the declare-or-remove follow-ups (#76, #78, #79, #80) landed in
 the reseed above, the 3 whole-map pass-through tools declare
-`additionalProperties: true`, while the remaining 186 target tools keep
+`additionalProperties: true`, while the remaining 187 target tools keep
 open-world tolerance (`additionalProperties` omitted) until a follow-up adds
 `additionalProperties: false`, so a misspelled target selector such as
 `service` for `service_name` still reaches the route refusal for now. The
