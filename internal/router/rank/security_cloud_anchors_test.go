@@ -159,7 +159,7 @@ func TestRankRealRegistrySecurityCloudAnchorsRankMatchingFirst(t *testing.T) {
 	}{
 		{
 			name:      "cve_id",
-			intent:    "check vulnerability",
+			intent:    "investigate vulnerability",
 			anchors:   router.Anchors{CVEID: "CVE-2024-3094"},
 			wantProps: []string{"cve_id", "advisory_id"},
 		},

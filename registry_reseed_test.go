@@ -199,30 +199,31 @@ func TestRegistryReseedCloudSecurityFindings(t *testing.T) {
 	}
 }
 
-// TestRegistryReseedOwnership12459 pins the eshu#12459 reseed (#12460 + #12463)
-// on top of #12237, #106, #12426, #12405, #12306, #12308, Wave 4 #12222, Wave 3
-// #12224/#12225, and eshu#12223 base commit 21101490ed: the contract carries
-// all 199 tools in registration order, updates ownership_map_sha256 for
-// POST /api/v0/ownership/resolve, preserves all prior tail segments through
-// positions 191..197 (#12237), and appends resolve_resource_owners at 198.
-func TestRegistryReseedOwnership12459(t *testing.T) {
+// TestRegistryReseedSecurityPosture12458 pins the eshu#12458 Wave 3 reseed
+// on top of #12459, #12237, #106, #12426, #12405, #12306, #12308, Wave 4 #12222,
+// Wave 3 #12224/#12225, and eshu#12223 base commit 21101490ed: the contract
+// carries all 206 tools in registration order, updates ownership_map_sha256 for
+// the Wave 3 compute-posture, remediation-progress, Trusted Advisor, and SSM
+// summary routes, preserves all prior tail segments through position 198
+// (#12459), and appends the 7 Wave 3 tools at positions 199..205.
+func TestRegistryReseedSecurityPosture12458(t *testing.T) {
 	t.Parallel()
 
 	decoded, repoRoot := loadToolsContract(t)
 	if decoded.Source.Commit != "21101490edc904cc23f932a26ce32d2215a62ccd" {
 		t.Errorf("source.commit = %q, want eshu#12223 base commit 21101490ed", decoded.Source.Commit)
 	}
-	if decoded.Source.CensusCountConstant != 199 {
-		t.Errorf("source.census_count_constant = %d, want 199", decoded.Source.CensusCountConstant)
+	if decoded.Source.CensusCountConstant != 206 {
+		t.Errorf("source.census_count_constant = %d, want 206", decoded.Source.CensusCountConstant)
 	}
 	if decoded.Source.OwnershipMap != "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md" {
 		t.Errorf("source.ownership_map = %q, want go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMap)
 	}
-	if decoded.Registry.ToolCount != 199 {
-		t.Errorf("registry.tool_count = %d, want 199", decoded.Registry.ToolCount)
+	if decoded.Registry.ToolCount != 206 {
+		t.Errorf("registry.tool_count = %d, want 206", decoded.Registry.ToolCount)
 	}
-	if len(decoded.Registry.ToolOrder) != 199 {
-		t.Fatalf("len(tool_order) = %d, want 199", len(decoded.Registry.ToolOrder))
+	if len(decoded.Registry.ToolOrder) != 206 {
+		t.Fatalf("len(tool_order) = %d, want 206", len(decoded.Registry.ToolOrder))
 	}
 	if pair := decoded.Registry.ToolOrder[117:119]; len(pair) != 2 || pair[0] != "list_service_api_endpoints" || pair[1] != "list_service_downstream_consumers" {
 		t.Errorf("tool_order[117:119] = %q, want the in-census #10477/#10535 pair", pair)
@@ -275,8 +276,26 @@ func TestRegistryReseedOwnership12459(t *testing.T) {
 	if decoded.Registry.ToolOrder[198] != "resolve_resource_owners" {
 		t.Errorf("tool_order[198] = %q, want resolve_resource_owners", decoded.Registry.ToolOrder[198])
 	}
-	if decoded.Source.OwnershipMapSHA256 != "2d5cb17e824d5e00b24064f2f8a377d6d915a45c40f59a522507dd121c1f1f0f" {
-		t.Errorf("ownership_map_sha256 = %q, want the #12459 map; resync docs/source/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMapSHA256)
+	want12458 := []string{
+		"count_compute_posture",
+		"list_compute_posture",
+		"get_security_remediation_progress",
+		"count_trusted_advisor_checks",
+		"list_trusted_advisor_checks",
+		"list_trusted_advisor_resources",
+		"count_ssm_host_inventory",
+	}
+	if wave3SecurityTail := decoded.Registry.ToolOrder[199:]; len(wave3SecurityTail) != len(want12458) {
+		t.Fatalf("tool_order[199:] len = %d, want %d (%v)", len(wave3SecurityTail), len(want12458), want12458)
+	} else {
+		for i, w := range want12458 {
+			if wave3SecurityTail[i] != w {
+				t.Errorf("tool_order[%d] = %q, want %q", 199+i, wave3SecurityTail[i], w)
+			}
+		}
+	}
+	if decoded.Source.OwnershipMapSHA256 != "4dd83bd64e939728c639d9cd75f6669d14fcbff81f548028ad9efd3050674122" {
+		t.Errorf("ownership_map_sha256 = %q, want the #12458 map; resync docs/source/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMapSHA256)
 	}
 	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "source", "CUTOVER_OWNERSHIP.md"))
 	if err != nil {
@@ -298,6 +317,13 @@ func TestRegistryReseedOwnership12459(t *testing.T) {
 		"`GET /api/v0/incidents/escalation-policies`",
 		"`GET /api/v0/incidents/oncall`",
 		"`POST /api/v0/ownership/resolve`",
+		"`GET /api/v0/security/compute-posture/summary`",
+		"`GET /api/v0/security/compute-posture`",
+		"`GET /api/v0/security/remediation/progress`",
+		"`GET /api/v0/security/trusted-advisor/checks/summary`",
+		"`GET /api/v0/security/trusted-advisor/checks`",
+		"`GET /api/v0/security/trusted-advisor/resources`",
+		"`GET /api/v0/cloud/ssm-host-inventory/summary`",
 	} {
 		if !strings.Contains(string(ownershipRaw), route) {
 			t.Errorf("CUTOVER_OWNERSHIP.md missing route %s", route)

@@ -677,7 +677,7 @@ Overlay, validation, and summary details:
 - `internal/router/testdata/catalog_seeding_goldens.json` adjusts slot 5 of
   `plan developer change` from `investigate_service` to `find_change_surface`
   under the 187 -> 191 BM25 corpus update; all other 13 goldens stay unchanged.
-- Pinned by `TestRegistryReseedOwnership12459`,
+- Pinned by `TestRegistryReseedSecurityPosture12458`,
   `TestDevSecOps106NewToolsCoverRouteReadKeys`,
   `TestDevSecOps106ExistingToolFilterParity`,
   `internal/dispatch.TestSchemaVsHandlerContractParity`,
@@ -721,7 +721,7 @@ Overlay, validation, and golden details:
   for on-call and service-ownership triage), while `"search file content"` and
   `"search semantic context"` adjust slots 2-5 slightly under updated IDF
   weights; the remaining 11 goldens stay unchanged.
-- Pinned by `TestRegistryReseedOwnership12459`,
+- Pinned by `TestRegistryReseedSecurityPosture12458`,
   `internal/dispatch/observability/assets.TestRouteSelectsExpectedPathsAndQueryFilters`,
   `internal/dispatch.TestIncidentFleetRouteAndSummaries`, and
   `internal/dispatch.TestResolveSweepMatchesSeed`.
@@ -764,11 +764,72 @@ Overlay, validation, and golden details:
   `list_codeowners_ownership`, and `"find owners of unmanaged resources"` ranks
   `resolve_resource_owners` at slot 5; all other 12 seeded goldens and all 14
   catalog-free goldens stay unchanged.
-- Pinned by `TestRegistryReseedOwnership12459`,
+- Pinned by `TestRegistryReseedSecurityPosture12458`,
   `internal/dispatch/ownership.TestRouteMapsResolveResourceOwners`,
   `internal/dispatch/code/owners.TestRouteMapsBulkFiltersAndEmptySelectorSentinel`,
   `internal/dispatch.TestOwnership12459RoutesAndSummaries`,
   `internal/router.TestOwnership12459SchemaBoundsAndExamples`, and
+  `internal/dispatch.TestResolveSweepMatchesSeed`.
+
+## Wave 3 Fleet Compute Posture, Remediation Progress, Trusted Advisor & SSM EOL Parity (`eshu-hq/eshu#12453` / `#12458`)
+
+Appendix overlay upgrading `list_ssm_host_inventory` with `platform_name`,
+`platform_version`, and `eol_only` filters and appending seven Wave 3 security
+posture, remediation progress, Trusted Advisor, and SSM EOL tools at 0-based
+positions 199..205 (`199 -> 206` tools) after `resolve_resource_owners`:
+
+- **`count_compute_posture`** -> `GET /api/v0/security/compute-posture/summary`:
+  fleet compute vulnerability posture, OS EOL counts, and patchability rollups
+  (`group_by`: `platform|account_id|env|resource_type|exposure_tier|eol_status`,
+  `additionalProperties: false`).
+- **`list_compute_posture`** -> `GET /api/v0/security/compute-posture`:
+  bounded per-resource fleet compute vulnerability posture rows with offset
+  pagination (`limit` 1..100 default 25, `offset` >= 0, `additionalProperties: false`).
+- **`get_security_remediation_progress`** -> `GET /api/v0/security/remediation/progress`:
+  scan-lapse-safe longitudinal vulnerability remediation diffs across four
+  mutually exclusive buckets plus automated Jira ticket verification verdicts
+  and unticketed exposures (`additionalProperties: false`).
+- **`count_trusted_advisor_checks`** -> `GET /api/v0/security/trusted-advisor/checks/summary`:
+  AWS Trusted Advisor check totals and grouped rollups (`group_by`:
+  `status|source|account_id|aws_service|category`, `additionalProperties: false`).
+- **`list_trusted_advisor_checks`** -> `GET /api/v0/security/trusted-advisor/checks`:
+  bounded AWS Trusted Advisor checks in deterministic order (`limit` 1..100
+  default 25, `offset` >= 0, `additionalProperties: false`).
+- **`list_trusted_advisor_resources`** -> `GET /api/v0/security/trusted-advisor/resources`:
+  bounded AWS Trusted Advisor flagged resources with `include_excluded` filter
+  (`limit` 1..100 default 25, `offset` >= 0, `additionalProperties: false`).
+- **`count_ssm_host_inventory`** -> `GET /api/v0/cloud/ssm-host-inventory/summary`:
+  bounded SSM managed host OS/EOL rollup counts (`group_by`:
+  `platform_name|platform_version|account_id|region|status|eol_status`, open-world
+  upstream).
+- **`list_ssm_host_inventory`** -> `GET /api/v0/cloud/ssm-host-inventory`:
+  adds optional `platform_name`, `platform_version`, and `eol_only` query filters
+  and OS EOL classification text verbatim from upstream.
+
+Overlay, validation, and golden details:
+- `docs/source/CUTOVER_OWNERSHIP.md` synced verbatim from upstream
+  `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` (adding the seven Wave 3 routes
+  alongside the already-merged `#12505` Wave 2 HTTP routes; SHA-256
+  `4dd83bd64e939728c639d9cd75f6669d14fcbff81f548028ad9efd3050674122`).
+- `scripts/seed/parity_overlays_12458.py` + `scripts/seed/render.py` reproduce
+  `tools.json`, `tool_definitions.json`, and `sweep_resolutions.json`
+  byte-for-byte from pre-`#12458` (199-tool) seed facts
+  (`scripts/seed/test_render_12458.py`).
+- Security dispatch routes live in `internal/dispatch/security/{names.go,routes.go}`
+  and SSM inventory/summary routes in `internal/dispatch/routes_cloud_inventory.go`,
+  with bounded summary formatters in `internal/dispatch/summaries_security_posture.go`,
+  offset budget paging specs in `internal/dispatch/budget_paging_specs.go`,
+  over-budget recovery hints in `internal/dispatch/budget_recovery.go`,
+  collector readiness entries in `internal/router/readiness_map.go`, and full
+  206-tool bijection sweep coverage in `internal/dispatch/testdata/sweep_args.json`
+  + `internal/dispatch/resolve_test.go`.
+- `internal/router/testdata/catalog_seeding_goldens.json`: all 14 seeded and 14
+  catalog-free goldens remain unchanged under the `199 -> 206` BM25 corpus update.
+- Pinned by `TestRegistryReseedSecurityPosture12458`,
+  `internal/dispatch/security.TestRouteWave3SecurityPostureAndTrustedAdvisor`,
+  `internal/dispatch.TestSecurityPosture12458DispatchAndSummaries`,
+  `internal/dispatch.TestSchemaVsHandlerContractParity`,
+  `internal/router.TestSecurityPosture12458SchemasTitlesAndReadiness`, and
   `internal/dispatch.TestResolveSweepMatchesSeed`.
 
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
@@ -1006,12 +1067,14 @@ pair (`find_tool`, `call_tool`), `trace_repo_to_infrastructure`,
 `list_deployment_config_inventory`, `list_toxic_exposure_combinations`,
 `investigate_host_blast_radius`, `list_security_findings`,
 `count_security_findings`, `correlate_cve_end_to_end`, `get_devsecops_posture`,
-and `rank_remediation_actions` (9 of the
-199 target tools) declare `additionalProperties: false`, so undeclared argument
+`rank_remediation_actions`, `count_compute_posture`, `list_compute_posture`,
+`get_security_remediation_progress`, `count_trusted_advisor_checks`,
+`list_trusted_advisor_checks`, and `list_trusted_advisor_resources` (15 of the
+206 target tools) declare `additionalProperties: false`, so undeclared argument
 keys on those tools fail edge schema validation before reaching dispatch or
 core. Following the declare-or-remove follow-ups (#76, #78, #79, #80) landed in
 the reseed above, the 3 whole-map pass-through tools declare
-`additionalProperties: true`, while the remaining 187 target tools keep
+`additionalProperties: true`, while the remaining 188 target tools keep
 open-world tolerance (`additionalProperties` omitted) until a follow-up adds
 `additionalProperties: false`, so a misspelled target selector such as
 `service` for `service_name` still reaches the route refusal for now. The

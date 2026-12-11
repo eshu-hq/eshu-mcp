@@ -78,7 +78,7 @@ class Render12237Test(unittest.TestCase):
         defs_doc = json.loads(defs_src.read_text(encoding="utf-8"))
         sweep_doc = json.loads(sweep_src.read_text(encoding="utf-8"))
 
-        self.assertEqual(tools_doc["registry"]["tool_count"], 199)
+        self.assertEqual(tools_doc["registry"]["tool_count"], 206)
         self.assertEqual(tools_doc["registry"]["tool_order"][191:198], list(NEW_TOOLS))
 
         pre_defs, pre_sweep = strip_12237_overlay(defs_doc, sweep_doc)

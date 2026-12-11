@@ -98,38 +98,84 @@ func cloudResourcesSummaryQuery(args map[string]any) map[string]string {
 	return query
 }
 
-// ssmHostInventoryRoute maps the SSM host inventory readback tool to its
-// internal GET route. It forwards only the bounded, non-sensitive filter
-// parameters; the handler validates status against the closed set and gates
-// the capability by runtime profile.
+// ssmHostInventoryRoute maps the SSM host inventory list and summary tools to
+// their internal GET routes. It forwards only the bounded, non-sensitive
+// filter parameters; the handler validates status/group_by against closed sets
+// and gates the capabilities by runtime profile.
 func ssmHostInventoryRoute(toolName string, args map[string]any) (*routecontract.Request, bool) {
-	if toolName != "list_ssm_host_inventory" {
+	switch toolName {
+	case "list_ssm_host_inventory":
+		return &routecontract.Request{
+			Method: "GET",
+			Path:   "/api/v0/cloud/ssm-host-inventory",
+			Query:  ssmHostInventoryQuery(args, false),
+		}, true
+	case "count_ssm_host_inventory":
+		return &routecontract.Request{
+			Method: "GET",
+			Path:   "/api/v0/cloud/ssm-host-inventory/summary",
+			Query:  ssmHostInventoryQuery(args, true),
+		}, true
+	default:
 		return nil, false
 	}
-	return &routecontract.Request{
-		Method: "GET",
-		Path:   "/api/v0/cloud/ssm-host-inventory",
-		Query:  ssmHostInventoryQuery(args),
-	}, true
 }
 
-func ssmHostInventoryQuery(args map[string]any) map[string]string {
+func ssmHostInventoryQuery(args map[string]any, isSummary bool) map[string]string {
 	query := map[string]string{}
-	for _, key := range []string{
+	keys := []string{
 		"instance_id",
 		"account_id",
 		"region",
 		"status",
-		"cursor",
-	} {
+		"platform_name",
+		"platform_version",
+	}
+	if isSummary {
+		keys = append(keys, "group_by")
+	} else {
+		keys = append(keys, "cursor")
+	}
+	for _, key := range keys {
 		if value := str(args, key); value != "" {
 			query[key] = value
 		}
 	}
-	if limit := intOr(args, "limit", 10); limit > 0 {
-		query["limit"] = strconv.Itoa(limit)
+	if raw, ok := args["eol_only"]; ok && raw != nil {
+		query["eol_only"] = formatRawSSMQueryParam(raw)
+	}
+	if raw, ok := args["limit"]; ok && raw != nil {
+		query["limit"] = formatRawSSMQueryParam(raw)
+	} else {
+		defaultLimit := 10
+		if isSummary {
+			defaultLimit = 50
+		}
+		query["limit"] = strconv.Itoa(defaultLimit)
 	}
 	return query
+}
+
+func formatRawSSMQueryParam(raw any) string {
+	switch v := raw.(type) {
+	case string:
+		return v
+	case bool:
+		return strconv.FormatBool(v)
+	case int:
+		return strconv.Itoa(v)
+	case int64:
+		return strconv.FormatInt(v, 10)
+	case float64:
+		if !math.IsNaN(v) && !math.IsInf(v, 0) && v == math.Trunc(v) {
+			return strconv.FormatInt(int64(v), 10)
+		}
+		return strconv.FormatFloat(v, 'f', -1, 64)
+	case float32:
+		return strconv.FormatFloat(float64(v), 'f', -1, 32)
+	default:
+		return fmt.Sprint(raw)
+	}
 }
 
 func cloudInventoryQuery(args map[string]any) map[string]string {

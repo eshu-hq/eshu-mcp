@@ -105,12 +105,19 @@ var toolCollectorKinds = map[string][]string{
 	"list_deployment_config_inventory":  kindsGit,
 
 	// AWS-specific security, host, and runtime drift tools.
-	"list_aws_runtime_drift_findings":  kindsAWS,
-	"list_ssm_host_inventory":          kindsAWS,
-	"list_toxic_exposure_combinations": kindsAWS,
-	"investigate_host_blast_radius":    kindsAWS,
-	"list_security_findings":           kindsAWS,
-	"count_security_findings":          kindsAWS,
+	"list_aws_runtime_drift_findings":   kindsAWS,
+	"list_ssm_host_inventory":           kindsAWS,
+	"count_ssm_host_inventory":          kindsAWS,
+	"list_toxic_exposure_combinations":  kindsAWS,
+	"investigate_host_blast_radius":     kindsAWS,
+	"list_security_findings":            kindsAWS,
+	"count_security_findings":           kindsAWS,
+	"count_compute_posture":             kindsAWS,
+	"list_compute_posture":              kindsAWS,
+	"get_security_remediation_progress": {"aws", "jira"},
+	"count_trusted_advisor_checks":      kindsAWS,
+	"list_trusted_advisor_checks":       kindsAWS,
+	"list_trusted_advisor_resources":    kindsAWS,
 
 	// Multi-cloud inventory, DNS, drift, and runtime tracing tools.
 	"list_cloud_resources":              kindsCloud,

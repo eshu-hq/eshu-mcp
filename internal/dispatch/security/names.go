@@ -29,6 +29,24 @@ const PostureToolName = "get_devsecops_posture"
 // RemediationToolName is the read-only MCP tool for ranked top DevSecOps remediation actions.
 const RemediationToolName = "rank_remediation_actions"
 
+// ComputePostureSummaryToolName is the fleet compute vulnerability posture rollup MCP tool.
+const ComputePostureSummaryToolName = "count_compute_posture"
+
+// ComputePostureListToolName is the per-resource fleet compute vulnerability posture MCP tool.
+const ComputePostureListToolName = "list_compute_posture"
+
+// RemediationProgressToolName is the longitudinal remediation progress and Jira ticket verification MCP tool.
+const RemediationProgressToolName = "get_security_remediation_progress"
+
+// TrustedAdvisorChecksSummaryToolName summarizes AWS Trusted Advisor checks.
+const TrustedAdvisorChecksSummaryToolName = "count_trusted_advisor_checks"
+
+// TrustedAdvisorChecksListToolName lists bounded AWS Trusted Advisor checks.
+const TrustedAdvisorChecksListToolName = "list_trusted_advisor_checks"
+
+// TrustedAdvisorResourcesListToolName lists bounded flagged AWS Trusted Advisor resources.
+const TrustedAdvisorResourcesListToolName = "list_trusted_advisor_resources"
+
 // FilterKeys lists the exact query parameter keys declared for
 // list_toxic_exposure_combinations.
 var FilterKeys = []string{
@@ -85,4 +103,94 @@ var RemediationFilterKeys = []string{
 	"limit",
 	"account_id",
 	"environment",
+}
+
+// ComputePostureSummaryFilterKeys lists the exact query parameter keys declared
+// for count_compute_posture.
+var ComputePostureSummaryFilterKeys = []string{
+	"account_id",
+	"env",
+	"region",
+	"resource_type",
+	"platform",
+	"eol_only",
+	"exposure_tier",
+	"has_public_exploit",
+	"fix_available",
+	"image_digest",
+	"scan_status",
+	"group_by",
+	"limit",
+}
+
+// ComputePostureListFilterKeys lists the exact query parameter keys declared
+// for list_compute_posture.
+var ComputePostureListFilterKeys = []string{
+	"account_id",
+	"env",
+	"region",
+	"resource_type",
+	"platform",
+	"eol_only",
+	"exposure_tier",
+	"has_public_exploit",
+	"fix_available",
+	"image_digest",
+	"scan_status",
+	"limit",
+	"offset",
+}
+
+// RemediationProgressFilterKeys lists the exact query parameter keys declared
+// for get_security_remediation_progress.
+var RemediationProgressFilterKeys = []string{
+	"account_id",
+	"region",
+	"resource_type",
+	"cve_id",
+	"project_key",
+	"baseline_date",
+	"baseline_window_days",
+	"current_date",
+	"max_deltas",
+	"max_tickets",
+}
+
+// TrustedAdvisorChecksSummaryFilterKeys lists the exact query parameter keys
+// declared for count_trusted_advisor_checks.
+var TrustedAdvisorChecksSummaryFilterKeys = []string{
+	"account_id",
+	"check_id",
+	"status",
+	"source",
+	"aws_service",
+	"category",
+	"group_by",
+	"limit",
+}
+
+// TrustedAdvisorChecksListFilterKeys lists the exact query parameter keys
+// declared for list_trusted_advisor_checks.
+var TrustedAdvisorChecksListFilterKeys = []string{
+	"account_id",
+	"check_id",
+	"status",
+	"source",
+	"aws_service",
+	"category",
+	"limit",
+	"offset",
+}
+
+// TrustedAdvisorResourcesListFilterKeys lists the exact query parameter keys
+// declared for list_trusted_advisor_resources.
+var TrustedAdvisorResourcesListFilterKeys = []string{
+	"account_id",
+	"check_id",
+	"status",
+	"target_resource_id",
+	"resource_arn",
+	"include_excluded",
+	"limit",
+	"offset",
 }
