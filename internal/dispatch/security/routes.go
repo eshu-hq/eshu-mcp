@@ -14,12 +14,18 @@ import (
 )
 
 // Route maps the security family tools to their versioned core HTTP routes:
-//   - list_toxic_exposure_combinations -> GET /api/v0/security/toxic-combinations
-//   - list_security_findings           -> GET /api/v0/security/findings
-//   - count_security_findings          -> GET /api/v0/security/findings/summary
-//   - correlate_cve_end_to_end         -> GET /api/v0/security/cve/{cve_id}/correlation
-//   - get_devsecops_posture            -> GET /api/v0/security/posture
-//   - rank_remediation_actions         -> GET /api/v0/security/remediation/top-actions
+//   - list_toxic_exposure_combinations  -> GET /api/v0/security/toxic-combinations
+//   - list_security_findings            -> GET /api/v0/security/findings
+//   - count_security_findings           -> GET /api/v0/security/findings/summary
+//   - correlate_cve_end_to_end          -> GET /api/v0/security/cve/{cve_id}/correlation
+//   - get_devsecops_posture             -> GET /api/v0/security/posture
+//   - rank_remediation_actions          -> GET /api/v0/security/remediation/top-actions
+//   - count_compute_posture             -> GET /api/v0/security/compute-posture/summary
+//   - list_compute_posture              -> GET /api/v0/security/compute-posture
+//   - get_security_remediation_progress -> GET /api/v0/security/remediation/progress
+//   - count_trusted_advisor_checks      -> GET /api/v0/security/trusted-advisor/checks/summary
+//   - list_trusted_advisor_checks       -> GET /api/v0/security/trusted-advisor/checks
+//   - list_trusted_advisor_resources    -> GET /api/v0/security/trusted-advisor/resources
 //
 // Present non-nil filter arguments are forwarded verbatim so invalid types or
 // bounds fail loudly at HTTP, while absent/nil arguments are omitted so core
@@ -60,6 +66,42 @@ func Route(toolName string, args routecontract.Arguments) (routecontract.Request
 			Method: "GET",
 			Path:   "/api/v0/security/remediation/top-actions",
 			Query:  buildFilterQuery(args, RemediationFilterKeys),
+		}, true
+	case ComputePostureSummaryToolName:
+		return routecontract.Request{
+			Method: "GET",
+			Path:   "/api/v0/security/compute-posture/summary",
+			Query:  buildFilterQuery(args, ComputePostureSummaryFilterKeys),
+		}, true
+	case ComputePostureListToolName:
+		return routecontract.Request{
+			Method: "GET",
+			Path:   "/api/v0/security/compute-posture",
+			Query:  buildFilterQuery(args, ComputePostureListFilterKeys),
+		}, true
+	case RemediationProgressToolName:
+		return routecontract.Request{
+			Method: "GET",
+			Path:   "/api/v0/security/remediation/progress",
+			Query:  buildFilterQuery(args, RemediationProgressFilterKeys),
+		}, true
+	case TrustedAdvisorChecksSummaryToolName:
+		return routecontract.Request{
+			Method: "GET",
+			Path:   "/api/v0/security/trusted-advisor/checks/summary",
+			Query:  buildFilterQuery(args, TrustedAdvisorChecksSummaryFilterKeys),
+		}, true
+	case TrustedAdvisorChecksListToolName:
+		return routecontract.Request{
+			Method: "GET",
+			Path:   "/api/v0/security/trusted-advisor/checks",
+			Query:  buildFilterQuery(args, TrustedAdvisorChecksListFilterKeys),
+		}, true
+	case TrustedAdvisorResourcesListToolName:
+		return routecontract.Request{
+			Method: "GET",
+			Path:   "/api/v0/security/trusted-advisor/resources",
+			Query:  buildFilterQuery(args, TrustedAdvisorResourcesListFilterKeys),
 		}, true
 	default:
 		return routecontract.Request{}, false

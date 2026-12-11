@@ -276,6 +276,22 @@
       }
     }
   ],
+  "count_compute_posture": [
+    {
+      "arguments": {
+        "group_by": "platform",
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/security/compute-posture/summary",
+      "query": {
+        "group_by": "platform",
+        "limit": "5"
+      }
+    }
+  ],
   "count_container_image_identities": [
     {
       "arguments": {},
@@ -441,6 +457,22 @@
       }
     }
   ],
+  "count_ssm_host_inventory": [
+    {
+      "arguments": {
+        "group_by": "platform_name",
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/cloud/ssm-host-inventory/summary",
+      "query": {
+        "group_by": "platform_name",
+        "limit": "5"
+      }
+    }
+  ],
   "count_supply_chain_impact_findings": [
     {
       "arguments": {},
@@ -467,6 +499,22 @@
         "subject_digest": "",
         "suppression_state": "",
         "workload_id": ""
+      }
+    }
+  ],
+  "count_trusted_advisor_checks": [
+    {
+      "arguments": {
+        "group_by": "status",
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/security/trusted-advisor/checks/summary",
+      "query": {
+        "group_by": "status",
+        "limit": "5"
       }
     }
   ],
@@ -1616,6 +1664,22 @@
       }
     }
   ],
+  "get_security_remediation_progress": [
+    {
+      "arguments": {
+        "max_deltas": 5,
+        "max_tickets": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/security/remediation/progress",
+      "query": {
+        "max_deltas": "5",
+        "max_tickets": "5"
+      }
+    }
+  ],
   "get_semantic_capability_status": [
     {
       "arguments": {},
@@ -2294,6 +2358,20 @@
       "label": "default",
       "method": "GET",
       "path": "/api/v0/component-extensions",
+      "query": {
+        "limit": "5"
+      }
+    }
+  ],
+  "list_compute_posture": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/security/compute-posture",
       "query": {
         "limit": "5"
       }
@@ -3153,6 +3231,34 @@
       "label": "default",
       "method": "GET",
       "path": "/api/v0/security/toxic-combinations",
+      "query": {
+        "limit": "5"
+      }
+    }
+  ],
+  "list_trusted_advisor_checks": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/security/trusted-advisor/checks",
+      "query": {
+        "limit": "5"
+      }
+    }
+  ],
+  "list_trusted_advisor_resources": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/security/trusted-advisor/resources",
       "query": {
         "limit": "5"
       }

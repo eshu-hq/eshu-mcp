@@ -80,6 +80,20 @@ func summarizeToolText(toolName string, envelope *ResponseEnvelope) string {
 		body = summarizeOnCallScheduleList(data)
 	case "resolve_resource_owners":
 		body = summarizeOwnershipResolve(data)
+	case "count_compute_posture":
+		body = summarizeComputePostureSummary(data)
+	case "list_compute_posture":
+		body = summarizeComputePostureList(data)
+	case "get_security_remediation_progress":
+		body = summarizeSecurityRemediationProgress(data)
+	case "count_trusted_advisor_checks":
+		body = summarizeTrustedAdvisorChecksSummary(data)
+	case "list_trusted_advisor_checks":
+		body = summarizeTrustedAdvisorChecksList(data)
+	case "list_trusted_advisor_resources":
+		body = summarizeTrustedAdvisorResourcesList(data)
+	case "count_ssm_host_inventory":
+		body = summarizeSSMHostInventorySummary(data)
 	default:
 		body = ""
 	}

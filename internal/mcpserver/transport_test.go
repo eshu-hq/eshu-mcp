@@ -200,7 +200,7 @@ func TestTransportEnvelope401(t *testing.T) {
 }
 
 // TestToolsListServesRegistry proves an authenticated tools/list serves the
-// full 199-tool registry in contract order with descriptions and schemas.
+// full 206-tool registry in contract order with descriptions and schemas.
 func TestToolsListServesRegistry(t *testing.T) {
 	t.Parallel()
 
@@ -211,8 +211,8 @@ func TestToolsListServesRegistry(t *testing.T) {
 	_, decoded := postMessage(t, mcp.Handler(nil), `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, "Bearer caller-key")
 	result := mustMap(t, decoded["result"])
 	tools := mustSlice(t, result["tools"])
-	if len(tools) != 199 {
-		t.Fatalf("tools/list serves %d tools, want the 199-tool registry", len(tools))
+	if len(tools) != 206 {
+		t.Fatalf("tools/list serves %d tools, want the 206-tool registry", len(tools))
 	}
 	first := mustMap(t, tools[0])
 	last := mustMap(t, tools[183])

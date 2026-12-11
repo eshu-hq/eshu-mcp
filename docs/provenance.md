@@ -31,11 +31,16 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   `list_observability_signals`, `list_incidents`, `list_pagerduty_services`,
   `list_escalation_policies`, and `get_oncall_schedule`), plus the `#12459`
   ownership appendix (`#12460` bulk `list_codeowners_ownership` + `#12463`
-  `resolve_resource_owners`), bringing the served registry from 198 to 199
-  tools. Landed ahead of a full core reseed so parity stays isolated to
-  `eshu-hq/eshu#12459`; re-pin to the `eshu` `main` merge commit on the next
-  full reseed.
-  Prior seeds served 198 tools (`#12237`), 191 tools (`#106`), 187 tools (`#12426`), 184 tools (`#12405`), 183 tools
+  `resolve_resource_owners`), plus the `#12458` Wave 3 security posture,
+  remediation progress, Trusted Advisor, and SSM EOL appendix (upgrading
+  `list_ssm_host_inventory` and adding `count_compute_posture`,
+  `list_compute_posture`, `get_security_remediation_progress`,
+  `count_trusted_advisor_checks`, `list_trusted_advisor_checks`,
+  `list_trusted_advisor_resources`, and `count_ssm_host_inventory`), bringing
+  the served registry from 199 to 206 tools. Landed ahead of a full core reseed
+  so parity stays isolated to `eshu-hq/eshu#12458`; re-pin to the `eshu` `main`
+  merge commit on the next full reseed.
+  Prior seeds served 199 tools (`#12459`), 198 tools (`#12237`), 191 tools (`#106`), 187 tools (`#12426`), 184 tools (`#12405`), 183 tools
   (`#12306`), 181 tools (`#12308`), 180 tools (Wave 4 `#12222`), and 179 tools
   (Wave 3 `#12224`/`#12225`).
 - Ownership map: `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` (relocated from
@@ -46,7 +51,7 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   `docs/internal/evidence/8873-eshu-mcp-destination-plan.md` in the source
   tree.
 
-Note: the served contract pins 199 tools (`census_count_constant = 199`,
+Note: the served contract pins 206 tools (`census_count_constant = 206`,
 combining the 176 tools at `21101490ed`, the three Wave 3 tools from
 `eshu#12224` and `eshu#12225`, the Wave 4 tool `trace_repo_to_infrastructure`
 from `eshu#12222`, `list_deployment_config_inventory` from `eshu#12308`,
@@ -54,7 +59,9 @@ from `eshu#12222`, `list_deployment_config_inventory` from `eshu#12308`,
 `eshu#12306`, `list_security_findings` from `eshu#12406`, the three live
 Kubernetes tools from `eshu#12232`, the four DevSecOps tools from
 `eshu-mcp#106`, the seven observability & PagerDuty fleet tools from
-`eshu#12237`, and `resolve_resource_owners` from `eshu#12463` / `#12459`).
+`eshu#12237`, `resolve_resource_owners` from `eshu#12463` / `#12459`, and the
+seven Wave 3 security posture, remediation progress, Trusted Advisor, and SSM
+EOL tools from `eshu#12458` / `#12453`).
 The former appendix tools (`search_php_configuration`,
 `list_ssm_host_inventory` from `#9670`; `list_service_api_endpoints`
 from `#10477`; `list_service_downstream_consumers` from `#10535`) are
@@ -229,6 +236,27 @@ and `CUTOVER_OWNERSHIP.md` adds `POST /api/v0/ownership/resolve`. Byte-for-byte
 re-render from pre-`#12459` (198-tool) seed facts is pinned in
 `scripts/seed/test_render_12459.py`, imported by `scripts/seed/test_render.py`.
 
+Appendix (#12458): Wave 3 of `eshu-hq/eshu#12453` (`eshu-hq/eshu#12458`)
+upgrades `list_ssm_host_inventory` (`GET /api/v0/cloud/ssm-host-inventory`)
+with `platform_name`, `platform_version`, and `eol_only` filters and adds the
+seven endpoints `GET /api/v0/security/compute-posture/summary`,
+`GET /api/v0/security/compute-posture`,
+`GET /api/v0/security/remediation/progress`,
+`GET /api/v0/security/trusted-advisor/checks/summary`,
+`GET /api/v0/security/trusted-advisor/checks`,
+`GET /api/v0/security/trusted-advisor/resources`, and
+`GET /api/v0/cloud/ssm-host-inventory/summary`. `eshu-mcp` applies both via
+`apply_contract_parity_12458` and `apply_sweep_parity_12458` in
+`scripts/seed/parity_overlays_12458.py`, appending `count_compute_posture`,
+`list_compute_posture`, `get_security_remediation_progress`,
+`count_trusted_advisor_checks`, `list_trusted_advisor_checks`,
+`list_trusted_advisor_resources`, and `count_ssm_host_inventory` as entries
+200-206 (0-based indexes 199-205, after `resolve_resource_owners`). `tools.json`
+and `tool_definitions.json` serve 206 tools and `CUTOVER_OWNERSHIP.md` is synced
+verbatim from upstream. Byte-for-byte re-render from pre-`#12458` (199-tool)
+seed facts is pinned in `scripts/seed/test_render_12458.py`, imported by
+`scripts/seed/test_render.py`.
+
 ## File mapping
 
 | This file | Source | Class |
@@ -240,8 +268,9 @@ re-render from pre-`#12459` (198-tool) seed facts is pinned in
 ## Hashes (source commit)
 
 - `CUTOVER_OWNERSHIP.md`:
-  `2d5cb17e824d5e00b24064f2f8a377d6d915a45c40f59a522507dd121c1f1f0f`
-  (prior seeds: `b5aea3c879be0fa52d2688e35f2c346e5eb3e9b8dbeb7e3e1932389929e7dc33`
+  `4dd83bd64e939728c639d9cd75f6669d14fcbff81f548028ad9efd3050674122`
+  (prior seeds: `2d5cb17e824d5e00b24064f2f8a377d6d915a45c40f59a522507dd121c1f1f0f`
+  for `#12459`, `b5aea3c879be0fa52d2688e35f2c346e5eb3e9b8dbeb7e3e1932389929e7dc33`
   for `#12237`, `01aa2f1e6e7beb5fc2bc48f8b1ec6fba7c3d8c7c25d3900675a7f09e1044ac5c`
   for `#106`, `7f3068c15ba91a87bb03817b59d661e9295b87c5ca7c4be407bb6cbb890801eb`
   for `#12426`, `5df6a854ef6bd5da6e22a13f001bc4e6a4fe40e4f4769c3dcefe63b26ea89933`

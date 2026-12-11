@@ -71,6 +71,10 @@ var overBudgetSuggestedTools = map[string][]string{
 		"count_supply_chain_impact_findings",
 		"count_cloud_resources",
 	},
+	"get_security_remediation_progress": {
+		"count_compute_posture",
+		"count_security_findings",
+	},
 	"get_kubernetes_topology": {
 		"count_kubernetes_resources",
 		"list_kubernetes_resources",
@@ -95,6 +99,18 @@ var overBudgetSuggestedTools = map[string][]string{
 	},
 	"list_security_findings": {
 		"count_security_findings",
+	},
+	"list_compute_posture": {
+		"count_compute_posture",
+	},
+	"list_trusted_advisor_checks": {
+		"count_trusted_advisor_checks",
+	},
+	"list_trusted_advisor_resources": {
+		"count_trusted_advisor_checks",
+	},
+	"list_ssm_host_inventory": {
+		"count_ssm_host_inventory",
 	},
 	"list_supply_chain_impact_findings": {
 		"count_supply_chain_impact_findings",

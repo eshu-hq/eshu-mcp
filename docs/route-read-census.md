@@ -21,18 +21,21 @@ whole argument map verbatim (a pass-through).
 
 `#86` honors `additionalProperties: false` in the validator and declares it on
 the router pair, so this claim is the compatibility proof that closing those
-schemas cannot refuse a key the route needs. Among the 199 target tools,
+schemas cannot refuse a key the route needs. Among the 206 target tools,
 `trace_repo_to_infrastructure` (`eshu-hq/eshu#12222`),
 `list_deployment_config_inventory` (`eshu-hq/eshu#12308`),
 `list_toxic_exposure_combinations` (`eshu-hq/eshu#12306`),
-`investigate_host_blast_radius` (`eshu-hq/eshu#12306`), and
-`list_security_findings` (`eshu-hq/eshu#12406` / `eshu-hq/eshu-mcp#103`) also
+`investigate_host_blast_radius` (`eshu-hq/eshu#12306`),
+`list_security_findings` (`eshu-hq/eshu#12406` / `eshu-hq/eshu-mcp#103`),
+the four `eshu-hq/eshu-mcp#106` DevSecOps tools, and the six `eshu-hq/eshu#12458`
+security posture, remediation progress, and Trusted Advisor tools also
 declare `additionalProperties: false` (so undeclared argument keys fail edge
 schema validation before reaching core), the 3 pass-through tools (`#80`) carry
-explicit `additionalProperties: true`, and the remaining 187 target tools
+explicit `additionalProperties: true`, and the remaining 188 target tools
 (including the three `eshu-hq/eshu#12232` live Kubernetes tools, the seven
-`eshu-hq/eshu#12237` observability & PagerDuty fleet tools, and
-`resolve_resource_owners` from `eshu-hq/eshu#12463`, open-world
+`eshu-hq/eshu#12237` observability & PagerDuty fleet tools,
+`resolve_resource_owners` from `eshu-hq/eshu#12463`, and
+`count_ssm_host_inventory` from `eshu-hq/eshu#12458`, open-world
 upstream) do not yet declare `additionalProperties: false` (they keep
 open-world tolerance ahead of the follow-up closure); all route-read gaps (`#76`–`#80`) are now
 resolved in the table below.
@@ -48,6 +51,12 @@ resolved in the table below.
 | `list_toxic_exposure_combinations` | `account`, `environment`, `min_factors`, `severity`, `limit`, `offset` | yes |
 | `investigate_host_blast_radius` | `uid`, `arn`, `instance_id`, `hostname`, `limit` | yes |
 | `list_security_findings` | `account_id`, `region`, `source_service`, `category`, `severity`, `status`, `resource`, `limit`, `offset` | yes |
+| `count_compute_posture` | `account_id`, `env`, `region`, `resource_type`, `platform`, `eol_only`, `exposure_tier`, `has_public_exploit`, `fix_available`, `image_digest`, `scan_status`, `group_by`, `limit` | yes |
+| `list_compute_posture` | `account_id`, `env`, `region`, `resource_type`, `platform`, `eol_only`, `exposure_tier`, `has_public_exploit`, `fix_available`, `image_digest`, `scan_status`, `limit`, `offset` | yes |
+| `get_security_remediation_progress` | `account_id`, `region`, `resource_type`, `cve_id`, `project_key`, `baseline_date`, `baseline_window_days`, `current_date`, `max_deltas`, `max_tickets` | yes |
+| `count_trusted_advisor_checks` | `account_id`, `check_id`, `status`, `source`, `aws_service`, `category`, `group_by`, `limit` | yes |
+| `list_trusted_advisor_checks` | `account_id`, `check_id`, `status`, `source`, `aws_service`, `category`, `limit`, `offset` | yes |
+| `list_trusted_advisor_resources` | `account_id`, `check_id`, `status`, `target_resource_id`, `resource_arn`, `include_excluded`, `limit`, `offset` | yes |
 
 Pinned by `TestRouterPairCoversRouteReadKeys` in `closed_world_schema_test.go`,
 `TestTraceRepoToInfrastructureCoversRouteReadKeys` in
@@ -63,9 +72,9 @@ Pinned by `TestRouterPairCoversRouteReadKeys` in `closed_world_schema_test.go`,
 `internal/dispatch.TestToxicAndHostBlastRouteForwardedKeysDeclaredInSchema`, and
 `internal/dispatch.TestSecurityFindingsRouteForwardedKeysDeclaredInSchema`.
 
-## Route-read audit (199/199, from eshu-hq/eshu-mcp#73 + eshu-hq/eshu#12223 + #12224 + #12225 + #12222 + #12308 + #12306 + #12406 + #12232 + eshu-hq/eshu-mcp#106 + eshu-hq/eshu#12237 + eshu-hq/eshu#12459)
+## Route-read audit (206/206, from eshu-hq/eshu-mcp#73 + eshu-hq/eshu#12223 + #12224 + #12225 + #12222 + #12308 + #12306 + #12406 + #12232 + eshu-hq/eshu-mcp#106 + eshu-hq/eshu#12237 + eshu-hq/eshu#12459 + eshu-hq/eshu#12458)
 
-Every one of the 199 registered tools was read against its route (the 173
+Every one of the 206 registered tools was read against its route (the 173
 from the `#73` audit, the three cloud/IaC resource tools added in
 `eshu-hq/eshu#12223` at `21101490ed`, the three DNS/Terraform catalog
 tools added in `eshu-hq/eshu#12224` and `eshu-hq/eshu#12225`,
@@ -81,9 +90,13 @@ tools added in `eshu-hq/eshu#12224` and `eshu-hq/eshu#12225`,
 `eshu-hq/eshu-mcp#106`, and `list_observability_dashboards` +
 `list_observability_rules` + `list_observability_signals` + `list_incidents` +
 `list_pagerduty_services` + `list_escalation_policies` + `get_oncall_schedule`
-added in `eshu-hq/eshu#12237`, and `resolve_resource_owners` added in
+added in `eshu-hq/eshu#12237`, `resolve_resource_owners` added in
 `eshu-hq/eshu#12463` alongside the `#12460` bulk `list_codeowners_ownership`
-keys, which
+keys, and `count_compute_posture` + `list_compute_posture` +
+`get_security_remediation_progress` + `count_trusted_advisor_checks` +
+`list_trusted_advisor_checks` + `list_trusted_advisor_resources` +
+`count_ssm_host_inventory` added in `eshu-hq/eshu#12458` alongside the
+`list_ssm_host_inventory` platform/EOL filters, which
 introduce zero undeclared route reads — pinned directly against the dispatcher
 filter lists and resolved request maps by
 `internal/dispatch.TestCloudAndIaCResourceRouteForwardedKeysDeclaredInSchema`,
@@ -132,15 +145,17 @@ and `#12314` `group_by`/`order` keys on `search_file_content`, pinned by
 `TestAdvisoryEvidenceDeclaresDetailAndLimit10` and
 `TestSearchFileContentDeclaresGroupByAndOrder`) and the 3 pass-through tools
 explicitly declare
-`additionalProperties: true`. Among the 199 target tools,
+`additionalProperties: true`. Among the 206 target tools,
 `trace_repo_to_infrastructure`, `list_deployment_config_inventory`,
 `list_toxic_exposure_combinations`, `investigate_host_blast_radius`,
 `list_security_findings`, `count_security_findings`,
-`correlate_cve_end_to_end`, `get_devsecops_posture`, and
-`rank_remediation_actions`
+`correlate_cve_end_to_end`, `get_devsecops_posture`,
+`rank_remediation_actions`, `count_compute_posture`, `list_compute_posture`,
+`get_security_remediation_progress`, `count_trusted_advisor_checks`,
+`list_trusted_advisor_checks`, and `list_trusted_advisor_resources`
 already declare `additionalProperties: false`
 (rejecting undeclared keys at edge schema validation before reaching core),
-while the remaining 187 non-pass-through target tools still stay open-world
+while the remaining 188 non-pass-through target tools still stay open-world
 (`additionalProperties` omitted) until the follow-up closure adds
 `additionalProperties: false` to them, so a misspelled selector such as
 `service` for `service_name` still reaches the route refusal until then.
