@@ -20,14 +20,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
 import parity_overlays_12645 as overlay  # noqa: E402
 from test_render_12631 import strip_12631_overlay  # noqa: E402
+from test_render_12675 import strip_12675_overlay  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 NEW_TOOLS = overlay.NEW_TOOL_NAMES
 
 
 def strip_12645_overlay(defs_doc, sweep_doc):
-    """Return copies of served docs with the #12631 and #12645 working-context overlays removed."""
-    defs = strip_12631_overlay(defs_doc)
+    """Return copies of served docs with the #12675, #12631, and #12645 overlays removed."""
+    defs, sweep_doc = strip_12675_overlay(defs_doc, sweep_doc)
+    defs = strip_12631_overlay(defs)
     defs["registry_tools"] = [
         tool for tool in defs.get("registry_tools", []) if tool.get("name") not in NEW_TOOLS
     ]
@@ -85,14 +87,14 @@ class Render12645Test(unittest.TestCase):
         defs_doc = json.loads(defs_src.read_text(encoding="utf-8"))
         sweep_doc = json.loads(sweep_src.read_text(encoding="utf-8"))
 
-        self.assertEqual(tools_doc["registry"]["tool_count"], 207)
-        self.assertEqual(tools_doc["registry"]["tool_order"][206:], list(NEW_TOOLS))
+        self.assertEqual(tools_doc["registry"]["tool_count"], 208)
+        self.assertEqual(tools_doc["registry"]["tool_order"][206:207], list(NEW_TOOLS))
 
         pre_defs, pre_sweep = strip_12645_overlay(defs_doc, sweep_doc)
         self.assertEqual(len(pre_defs["registry_tools"]), 206)
         pre_tools_doc = copy.deepcopy(tools_doc)
         pre_tools_doc["registry"]["tool_order"] = [
-            name for name in tools_doc["registry"]["tool_order"] if name not in NEW_TOOLS
+            tool["name"] for tool in pre_defs["registry_tools"]
         ]
         pre_tools_doc["registry"]["tool_count"] = len(pre_tools_doc["registry"]["tool_order"])
         pre_tools_doc["source"]["census_count_constant"] = pre_tools_doc["registry"]["tool_count"]

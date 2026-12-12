@@ -367,3 +367,64 @@ func summarizeRepoWorkingContext(data map[string]any) string {
 	}
 	return strings.Join(parts, "; ")
 }
+
+// summarizeEcosystemDependencyGraph renders a bounded, deterministic summary
+// for get_ecosystem_dependency_graph (GET /api/v0/ecosystem/dependency-graph).
+func summarizeEcosystemDependencyGraph(data map[string]any) string {
+	if data == nil {
+		return ""
+	}
+	scope := strings.TrimSpace(stringVal(data, "scope"))
+	_, hasTotal := data["total_repos"]
+	_, hasRepos := data["repositories"]
+	if scope == "" && !hasTotal && !hasRepos {
+		return ""
+	}
+
+	org := strings.TrimSpace(stringVal(data, "org"))
+	totalRepos := intVal(data, "total_repos")
+	returnedRepos, edgeCount := countEcosystemGraphReposAndEdges(data["repositories"])
+
+	var header string
+	switch {
+	case org != "" && scope != "":
+		header = fmt.Sprintf("ecosystem dependency graph (%s, scope: %s)", clampField(org), clampField(scope))
+	case org != "":
+		header = fmt.Sprintf("ecosystem dependency graph (%s)", clampField(org))
+	case scope != "":
+		header = fmt.Sprintf("ecosystem dependency graph (scope: %s)", clampField(scope))
+	default:
+		header = "ecosystem dependency graph"
+	}
+
+	parts := []string{
+		header,
+		fmt.Sprintf("%d/%d repo(s)", returnedRepos, totalRepos),
+		fmt.Sprintf("%d edge(s)", edgeCount),
+	}
+	if boolVal(data, "truncated") {
+		parts = append(parts, "truncated")
+	}
+	return strings.Join(parts, "; ")
+}
+
+func countEcosystemGraphReposAndEdges(raw any) (int, int) {
+	switch repos := raw.(type) {
+	case []any:
+		edges := 0
+		for _, item := range repos {
+			if row, ok := item.(map[string]any); ok {
+				edges += mcpSliceLen(row, "edges")
+			}
+		}
+		return len(repos), edges
+	case []map[string]any:
+		edges := 0
+		for _, row := range repos {
+			edges += mcpSliceLen(row, "edges")
+		}
+		return len(repos), edges
+	default:
+		return 0, 0
+	}
+}

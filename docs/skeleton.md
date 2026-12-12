@@ -1,7 +1,7 @@
 # Walking skeleton (Refs `eshu-hq/eshu#9498`, part of `eshu-hq/eshu#6707`)
 
 The destination builds, tests, and ships as its own module. It serves the
-pinned 207-tool registry and reaches core truth only through versioned HTTP
+pinned 208-tool registry and reaches core truth only through versioned HTTP
 read contracts. Tool dispatch, the router, the Streamable HTTP and legacy
 HTTP/SSE transports, and edge
 credential handling are landed: this is the full read path, proven by the
@@ -47,12 +47,17 @@ independent build, test, and image steps.
 ## Proof (local, this increment)
 
 - `go build ./...`, `go test ./... -count=1`, and the race suite pass.
-- `GET /healthz` answers the contract version, 207 tools, and the
+- `GET /healthz` answers the contract version, 208 tools, and the
   core origin from the built binary; unknown paths answer 404.
-- `python3 scripts/check-parity.py` passes: 207 tools, first `find_code`,
-  tail `count_security_findings` + `correlate_cve_end_to_end` +
-  `get_devsecops_posture` + `rank_remediation_actions` (`eshu-hq/eshu-mcp#106`)
-  appended after `list_kubernetes_resources` + `count_kubernetes_resources` +
+- `python3 scripts/check-parity.py` passes: 208 tools, first `find_code`,
+  tail `get_ecosystem_dependency_graph` (`eshu-hq/eshu#12675` / `#12639`)
+  appended after `get_repo_working_context` (`eshu-hq/eshu#12645`),
+  Wave 3 security posture/Trusted Advisor/SSM EOL tools (`eshu-hq/eshu#12458`),
+  `resolve_resource_owners` (`eshu-hq/eshu#12459`), observability & PagerDuty
+  fleet tools (`eshu-hq/eshu#12237`), `count_security_findings` +
+  `correlate_cve_end_to_end` + `get_devsecops_posture` +
+  `rank_remediation_actions` (`eshu-hq/eshu-mcp#106`),
+  `list_kubernetes_resources` + `count_kubernetes_resources` +
   `get_kubernetes_topology` (`eshu-hq/eshu#12232` / `#12426`),
   `list_security_findings` (`eshu-hq/eshu#12406` /
   `eshu-hq/eshu-mcp#103`), `list_toxic_exposure_combinations`

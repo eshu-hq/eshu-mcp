@@ -677,7 +677,7 @@ Overlay, validation, and summary details:
 - `internal/router/testdata/catalog_seeding_goldens.json` adjusts slot 5 of
   `plan developer change` from `investigate_service` to `find_change_surface`
   under the 187 -> 191 BM25 corpus update; all other 13 goldens stay unchanged.
-- Pinned by `TestRegistryReseedSecurityPosture12458`,
+- Pinned by `TestRegistryReseedEcosystemDepGraph12675`,
   `TestDevSecOps106NewToolsCoverRouteReadKeys`,
   `TestDevSecOps106ExistingToolFilterParity`,
   `internal/dispatch.TestSchemaVsHandlerContractParity`,
@@ -721,7 +721,7 @@ Overlay, validation, and golden details:
   for on-call and service-ownership triage), while `"search file content"` and
   `"search semantic context"` adjust slots 2-5 slightly under updated IDF
   weights; the remaining 11 goldens stay unchanged.
-- Pinned by `TestRegistryReseedSecurityPosture12458`,
+- Pinned by `TestRegistryReseedEcosystemDepGraph12675`,
   `internal/dispatch/observability/assets.TestRouteSelectsExpectedPathsAndQueryFilters`,
   `internal/dispatch.TestIncidentFleetRouteAndSummaries`, and
   `internal/dispatch.TestResolveSweepMatchesSeed`.
@@ -764,7 +764,7 @@ Overlay, validation, and golden details:
   `list_codeowners_ownership`, and `"find owners of unmanaged resources"` ranks
   `resolve_resource_owners` at slot 5; all other 12 seeded goldens and all 14
   catalog-free goldens stay unchanged.
-- Pinned by `TestRegistryReseedSecurityPosture12458`,
+- Pinned by `TestRegistryReseedEcosystemDepGraph12675`,
   `internal/dispatch/ownership.TestRouteMapsResolveResourceOwners`,
   `internal/dispatch/code/owners.TestRouteMapsBulkFiltersAndEmptySelectorSentinel`,
   `internal/dispatch.TestOwnership12459RoutesAndSummaries`,
@@ -825,7 +825,7 @@ Overlay, validation, and golden details:
   + `internal/dispatch/resolve_test.go`.
 - `internal/router/testdata/catalog_seeding_goldens.json`: all 14 seeded and 14
   catalog-free goldens remain unchanged under the `199 -> 206` BM25 corpus update.
-- Pinned by `TestRegistryReseedWorkingContext12645`,
+- Pinned by `TestRegistryReseedEcosystemDepGraph12675`,
   `internal/dispatch/security.TestRouteWave3SecurityPostureAndTrustedAdvisor`,
   `internal/dispatch.TestSecurityPosture12458DispatchAndSummaries`,
   `internal/dispatch.TestSchemaVsHandlerContractParity`,
@@ -872,7 +872,7 @@ Overlay, validation, and golden details:
   `"get repo story"` and slot 4 of catalog-free `"get repo story"`, and
   catalog-free `"search semantic context"` swaps slots 4 and 5; all other 13
   seeded and 12 catalog-free goldens remain unchanged.
-- Pinned by `TestRegistryReseedWorkingContext12645`,
+- Pinned by `TestRegistryReseedEcosystemDepGraph12675`,
   `TestRepoWorkingContextCoversRouteReadKeys`,
   `internal/dispatch.TestRepoWorkingContextRouteResolution`,
   `internal/dispatch.TestRepoWorkingContextDispatchAndSummary`,
@@ -887,9 +887,9 @@ Overlay, validation, and golden details:
 Description-only contract parity overlay updating `list_security_findings`
 (`GET /api/v0/security/findings`) and `count_security_findings`
 (`GET /api/v0/security/findings/summary`) to document warning-backed
-active-generation AWS `aws_warning` coverage inspection (tool count stays 207;
-`tools.json`, `CUTOVER_OWNERSHIP.md`, input schemas, routes, `router_catalog`,
-and `sweep_resolutions.json` are unchanged):
+active-generation AWS `aws_warning` coverage inspection (tool count stays 207
+at landing; `tools.json`, `CUTOVER_OWNERSHIP.md`, input schemas, routes,
+`router_catalog`, and `sweep_resolutions.json` are unchanged):
 
 - **`list_security_findings`** and **`count_security_findings`**: document that
   both endpoints perform warning-backed active-generation AWS `aws_warning`
@@ -931,6 +931,53 @@ and `sweep_resolutions.json` are unchanged):
 - Pinned by `TestSecurityFindingsCoversRouteReadKeys`,
   `TestDevSecOps106NewToolsCoverRouteReadKeys/count_security_findings`, and
   `Render12631Test`.
+
+## Wave 2-D Ecosystem Dependency Graph Parity (`eshu-hq/eshu#12639` / `#12675`)
+
+Appendix overlay appending `get_ecosystem_dependency_graph` at 0-based position
+207 (`207 -> 208` tools) after `get_repo_working_context`:
+
+- **`get_ecosystem_dependency_graph`** -> `GET /api/v0/ecosystem/dependency-graph`:
+  bounded, single-call ecosystem dependency graph across indexed repositories
+  (capability `platform_impact.context_overview`). Accepts optional `scope`
+  (`platform` | `connected` | `all`, default `connected`), optional `match`
+  (array of up to 32 glob strings matched against repository name or
+  `repo_slug`, comma-joined into `?match=` when non-empty, fail-closed on
+  non-string or empty elements), and optional `include_summaries` (boolean,
+  default `true`, forwarded as `"true"` / `"false"` when explicitly set;
+  `additionalProperties: false`, `required: []`, no top-level `anyOf`/`oneOf`,
+  no `maxLength`). Returns `org`, `generated_at`, `scope`, `total_repos`,
+  `truncated`, and `repositories` (each carrying `name`, `repo_slug`, optional
+  `file_count`/`entity_count`/`languages`/`entity_types`, sorted `dependencies`,
+  and outgoing verified cross-repo `edges` including Crossplane `SATISFIED_BY`).
+
+Overlay, validation, and golden details:
+- `docs/source/CUTOVER_OWNERSHIP.md` synced verbatim from upstream
+  `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` (SHA-256
+  `422218043d28124697ef3248db517b35273bbf474eb165119c8f678266471233`).
+- `scripts/seed/parity_overlays_12675.py` + `scripts/seed/render.py` reproduce
+  `tools.json`, `tool_definitions.json`, and `sweep_resolutions.json`
+  byte-for-byte from pre-`#12675` (207-tool) seed facts
+  (`scripts/seed/test_render_12675.py`).
+- Route dispatch lives in `internal/dispatch/routes_ecosystem.go`
+  (`ecosystemDependencyGraphRoute`), bounded summary formatter in
+  `internal/dispatch/summaries.go` + `internal/dispatch/summaries_domain.go`
+  (`summarizeEcosystemDependencyGraph`), collector readiness mapping in
+  `internal/router/readiness_map.go` (`kindsGit`), and full 208-tool bijection
+  sweep coverage in `internal/dispatch/testdata/sweep_args.json` +
+  `internal/dispatch/resolve_test.go`.
+- `internal/router/testdata/catalog_seeding_goldens.json`: under the `207 -> 208`
+  BM25 corpus update (rebased onto `#12631`), catalog-free `"get file content"`
+  swaps slots 4 and 5 (`get_file_lines`, `search_file_content`); all 14 seeded
+  goldens and all other 13 catalog-free goldens remain unchanged.
+- Pinned by `TestRegistryReseedEcosystemDepGraph12675`,
+  `TestEcosystemDependencyGraphCoversRouteReadKeys`,
+  `internal/dispatch.TestEcosystemDependencyGraphRouteResolution`,
+  `internal/dispatch.TestEcosystemDependencyGraphDispatchAndSummary`,
+  `internal/dispatch.TestEcosystemDependencyGraphRouteForwardedKeysDeclaredInSchema`,
+  `internal/dispatch.TestSchemaVsHandlerContractParity`,
+  `internal/router_test.TestEcosystemDependencyGraph12675SchemaTitleReadinessAndRanking`,
+  and `internal/dispatch.TestResolveSweepMatchesSeed`.
 
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
 
@@ -1169,16 +1216,16 @@ pair (`find_tool`, `call_tool`), `trace_repo_to_infrastructure`,
 `count_security_findings`, `correlate_cve_end_to_end`, `get_devsecops_posture`,
 `rank_remediation_actions`, `count_compute_posture`, `list_compute_posture`,
 `get_security_remediation_progress`, `count_trusted_advisor_checks`,
-`list_trusted_advisor_checks`, `list_trusted_advisor_resources`, and
-`get_repo_working_context` (16 of the 207 target tools) declare
-`additionalProperties: false`, so undeclared argument keys on those tools fail
-edge schema validation before reaching dispatch or core. Following the
-declare-or-remove follow-ups (#76, #78, #79, #80) landed in the reseed above,
-the 3 whole-map pass-through tools declare `additionalProperties: true`, while
-the remaining 188 target tools keep open-world tolerance (`additionalProperties`
-omitted) until a follow-up adds `additionalProperties: false`, so a misspelled
-target selector such as `service` for `service_name` still reaches the route
-refusal for now. The per-tool route-read audit behind the eventual full close (the `resolve_entity`
+`list_trusted_advisor_checks`, `list_trusted_advisor_resources`,
+`get_repo_working_context`, and `get_ecosystem_dependency_graph` (17 of the
+208 target tools) declare `additionalProperties: false`, so undeclared argument
+keys on those tools fail edge schema validation before reaching dispatch or
+core. Following the declare-or-remove follow-ups (#76, #78, #79, #80) landed in
+the reseed above, the 3 whole-map pass-through tools declare
+`additionalProperties: true`, while the remaining 188 target tools keep
+open-world tolerance (`additionalProperties` omitted) until a follow-up adds
+`additionalProperties: false`, so a misspelled target selector such as
+`service` for `service_name` still reaches the route refusal for now. The per-tool route-read audit behind the eventual full close (the `resolve_entity`
 `name` alias, `incident_id`/`run_id` fallbacks, `dead_code`
 `exclude_decorated_with` filter, `search_*` `query`/`repo_id`/`rank_cursor`
 selectors, and the three whole-map pass-through routes) is recorded in

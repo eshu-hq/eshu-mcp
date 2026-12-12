@@ -36,15 +36,17 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   `list_ssm_host_inventory` and adding `count_compute_posture`,
   `list_compute_posture`, `get_security_remediation_progress`,
   `count_trusted_advisor_checks`, `list_trusted_advisor_checks`,
-  `list_trusted_advisor_resources`, and `count_ssm_host_inventory`), plus the
+  `list_trusted_advisor_resources`, and `count_ssm_host_inventory`), the
   `#12645` repository working-context appendix (Wave 2-B of `eshu-hq/eshu#12639`,
-  adding `get_repo_working_context`), bringing
-  the served registry from 206 to 207 tools, plus the `#12631` description
-  parity overlay documenting `list_security_findings` and
-  `count_security_findings` coverage omissions and freshness downgrades. Landed
-  ahead of a full core reseed so parity stays isolated to the targeted overlays;
-  re-pin to the `eshu` `main` merge commit on the next full reseed.
-  Prior seeds served 206 tools (`#12458`), 199 tools (`#12459`), 198 tools (`#12237`), 191 tools (`#106`), 187 tools (`#12426`), 184 tools (`#12405`), 183 tools
+  adding `get_repo_working_context`), plus the `#12631` description parity
+  overlay documenting `list_security_findings` and `count_security_findings`
+  coverage omissions and freshness downgrades, plus the `#12675` ecosystem
+  dependency graph appendix (Wave 2-D of `eshu-hq/eshu#12639`, adding
+  `get_ecosystem_dependency_graph`), bringing the served registry from 207 to
+  208 tools. Landed ahead of a full core reseed so parity stays isolated to
+  `eshu-hq/eshu#12675`; re-pin to the `eshu` `main` merge commit on the next
+  full reseed.
+  Prior seeds served 207 tools (`#12645`/`#12631`), 206 tools (`#12458`), 199 tools (`#12459`), 198 tools (`#12237`), 191 tools (`#106`), 187 tools (`#12426`), 184 tools (`#12405`), 183 tools
   (`#12306`), 181 tools (`#12308`), 180 tools (Wave 4 `#12222`), and 179 tools
   (Wave 3 `#12224`/`#12225`).
 - Ownership map: `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` (relocated from
@@ -55,7 +57,7 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   `docs/internal/evidence/8873-eshu-mcp-destination-plan.md` in the source
   tree.
 
-Note: the served contract pins 207 tools (`census_count_constant = 207`,
+Note: the served contract pins 208 tools (`census_count_constant = 208`,
 combining the 176 tools at `21101490ed`, the three Wave 3 tools from
 `eshu#12224` and `eshu#12225`, the Wave 4 tool `trace_repo_to_infrastructure`
 from `eshu#12222`, `list_deployment_config_inventory` from `eshu#12308`,
@@ -65,8 +67,9 @@ Kubernetes tools from `eshu#12232`, the four DevSecOps tools from
 `eshu-mcp#106`, the seven observability & PagerDuty fleet tools from
 `eshu#12237`, `resolve_resource_owners` from `eshu#12463` / `#12459`, the
 seven Wave 3 security posture, remediation progress, Trusted Advisor, and SSM
-EOL tools from `eshu#12458` / `#12453`, and `get_repo_working_context` from
-`eshu#12645` / `#12639`).
+EOL tools from `eshu#12458` / `#12453`, `get_repo_working_context` from
+`eshu#12645` / `#12639`, and `get_ecosystem_dependency_graph` from
+`eshu#12675` / `#12639`).
 The former appendix tools (`search_php_configuration`,
 `list_ssm_host_inventory` from `#9670`; `list_service_api_endpoints`
 from `#10477`; `list_service_downstream_consumers` from `#10535`) are
@@ -268,10 +271,21 @@ repository working context, capability `platform_impact.context_overview`).
 `eshu-mcp` applies it via `apply_contract_parity_12645` and
 `apply_sweep_parity_12645` in `scripts/seed/parity_overlays_12645.py`, appending
 `get_repo_working_context` as entry 207 (0-based index 206, after
-`count_ssm_host_inventory`). `tools.json` and `tool_definitions.json` serve 207
+`count_ssm_host_inventory`). Byte-for-byte re-render from pre-`#12645`
+(206-tool) seed facts is pinned in `scripts/seed/test_render_12645.py`, imported
+by `scripts/seed/test_render.py`.
+
+Appendix (#12675): Wave 2-D of `eshu-hq/eshu#12639` (`eshu-hq/eshu#12675`) adds
+`GET /api/v0/ecosystem/dependency-graph` (bounded, single-call ecosystem
+dependency graph with `scope`, `match`, and `include_summaries`, capability
+`platform_impact.context_overview`). `eshu-mcp` applies it via
+`apply_contract_parity_12675` and `apply_sweep_parity_12675` in
+`scripts/seed/parity_overlays_12675.py`, appending
+`get_ecosystem_dependency_graph` as entry 208 (0-based index 207, after
+`get_repo_working_context`). `tools.json` and `tool_definitions.json` serve 208
 tools and `CUTOVER_OWNERSHIP.md` is synced verbatim from upstream. Byte-for-byte
-re-render from pre-`#12645` (206-tool) seed facts is pinned in
-`scripts/seed/test_render_12645.py`, imported by `scripts/seed/test_render.py`.
+re-render from pre-`#12675` (207-tool) seed facts is pinned in
+`scripts/seed/test_render_12675.py`, imported by `scripts/seed/test_render.py`.
 
 Appendix (#12631): `eshu-hq/eshu#12631` updates `GET /api/v0/security/findings`
 and `GET /api/v0/security/findings/summary` (along with their OpenAPI route

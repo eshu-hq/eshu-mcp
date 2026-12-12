@@ -1214,6 +1214,16 @@
       }
     }
   ],
+  "get_ecosystem_dependency_graph": [
+    {
+      "arguments": {},
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/ecosystem/dependency-graph",
+      "query": {}
+    }
+  ],
   "get_ecosystem_overview": [
     {
       "arguments": {},

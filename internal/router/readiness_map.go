@@ -72,6 +72,7 @@ var toolCollectorKinds = map[string][]string{
 	"get_repo_summary":                  kindsGit,
 	"get_repo_context":                  kindsGit,
 	"get_repo_working_context":          kindsGit,
+	"get_ecosystem_dependency_graph":    kindsGit,
 	"analyze_pre_change_impact":         kindsGit,
 	"plan_developer_change":             kindsGit,
 	"get_repo_story":                    kindsGit,
