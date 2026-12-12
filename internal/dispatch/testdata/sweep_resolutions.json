@@ -1564,6 +1564,18 @@
       "path": "/api/v0/repositories/$REPO/stats"
     }
   ],
+  "get_repo_working_context": [
+    {
+      "arguments": {
+        "repo_id": "$REPO"
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/repositories/$REPO/working-context",
+      "query": {}
+    }
+  ],
   "get_repository_coverage": [
     {
       "arguments": {

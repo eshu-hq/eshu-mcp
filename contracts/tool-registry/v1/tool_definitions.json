@@ -196,6 +196,9 @@
     "get_repo_summary": {
       "repo_id": "<repo_id>"
     },
+    "get_repo_working_context": {
+      "repo_id": "<repo_id>"
+    },
     "get_repository_coverage": {
       "repo_id": "<repo_id>"
     },
@@ -9980,6 +9983,28 @@
       },
       "name": "count_ssm_host_inventory",
       "title": "Count SSM Host Inventory"
+    },
+    {
+      "description": "Get a strictly bounded (<10 KB) working context for one repository, safe even for hub repositories with hundreds of dependents. Returns the repository's GitOps controllers, Crossplane platform providers and consumers, CI/CD dependencies, package and Terraform dependencies, other_relationships_count, canonical environments, reverse_dependents_count with sample, deterministic change-impact risk_tier (low, medium, high, critical) with risk_signals, and budget metadata. Accepts a repository selector (canonical ID, name, repo slug, or indexed path). Optional environment narrows only the environments section (accepting canonical aliases such as production->prod); relationship sections, reverse_dependents_count, and risk_signals stay repository-wide. Prefer this over get_repo_story or get_repo_context when inspecting hub repositories or needing compact blast-radius and relationship context.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "environment": {
+            "description": "Optional environment filter (at most 128 characters), resolved through the canonical environment alias contract (for example production -> prod). Narrows only the environments section; relationship sections, reverse_dependents_count, and risk_signals stay repository-wide.",
+            "type": "string"
+          },
+          "repo_id": {
+            "description": "Repository selector: canonical ID, name, repo slug, or indexed path.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repo_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_repo_working_context",
+      "title": "Get Repo Working Context"
     }
   ],
   "router_catalog": {
@@ -10911,6 +10936,17 @@
         "repo file count and languages",
         "repository identity and coverage",
         "lightweight repo overview"
+      ]
+    },
+    "get_repo_working_context": {
+      "canonical": false,
+      "cost": "low",
+      "intents": [
+        "repository working context",
+        "bounded repo context for hub repository",
+        "repo gitops controllers platform providers ci cd dependencies",
+        "repository risk tier and reverse dependents",
+        "compact repository blast radius overview"
       ]
     },
     "get_repository_coverage": {
@@ -12254,7 +12290,7 @@
     },
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
     "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
-    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458 overlays; tools/list serves registry_tools in order.",
+    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645 overlays; tools/list serves registry_tools in order.",
     "repo": "github.com/eshu-hq/eshu",
     "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go"
   }

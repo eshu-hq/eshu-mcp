@@ -2045,6 +2045,14 @@
           "limit": 5
         }
       }
+    ],
+    "get_repo_working_context": [
+      {
+        "label": "default",
+        "arguments": {
+          "repo_id": "$REPO"
+        }
+      }
     ]
   }
 }

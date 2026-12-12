@@ -825,12 +825,62 @@ Overlay, validation, and golden details:
   + `internal/dispatch/resolve_test.go`.
 - `internal/router/testdata/catalog_seeding_goldens.json`: all 14 seeded and 14
   catalog-free goldens remain unchanged under the `199 -> 206` BM25 corpus update.
-- Pinned by `TestRegistryReseedSecurityPosture12458`,
+- Pinned by `TestRegistryReseedWorkingContext12645`,
   `internal/dispatch/security.TestRouteWave3SecurityPostureAndTrustedAdvisor`,
   `internal/dispatch.TestSecurityPosture12458DispatchAndSummaries`,
   `internal/dispatch.TestSchemaVsHandlerContractParity`,
   `internal/router.TestSecurityPosture12458SchemasTitlesAndReadiness`, and
   `internal/dispatch.TestResolveSweepMatchesSeed`.
+
+## Wave 2-B Repository Working Context Parity (`eshu-hq/eshu#12639` / `#12645`)
+
+Appendix overlay appending `get_repo_working_context` at 0-based position 206
+(`206 -> 207` tools) after `count_ssm_host_inventory`:
+
+- **`get_repo_working_context`** -> `GET /api/v0/repositories/{repo_id}/working-context`:
+  strictly bounded (`<10 KB`) working context for one repository (capability
+  `platform_impact.context_overview`, safe even on hub repositories). Accepts
+  required `repo_id` and optional `environment` (canonical alias filter narrowing
+  only the `environments` section; relationship sections,
+  `reverse_dependents_count`, and `risk_signals` remain repository-wide;
+  `additionalProperties: false`, no top-level `anyOf`/`oneOf`, no `maxLength`).
+  Returns `repo`, `filters`, `gitops_controllers`, `platform_providers`,
+  `ci_cd_dependencies`, `package_and_tf_deps`, `other_relationships_count`,
+  `environments`, `reverse_dependents_count`, `reverse_dependents_sample`,
+  `risk_tier`, `risk_signals`, and `budget`.
+
+Overlay, validation, and golden details:
+- `docs/source/CUTOVER_OWNERSHIP.md` synced verbatim from upstream
+  `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` (adding
+  `GET /api/v0/repositories/{repo_id}/working-context`; SHA-256
+  `422218043d28124697ef3248db517b35273bbf474eb165119c8f678266471233`).
+- `scripts/seed/parity_overlays_12645.py` + `scripts/seed/render.py` reproduce
+  `tools.json`, `tool_definitions.json`, and `sweep_resolutions.json`
+  byte-for-byte from pre-`#12645` (206-tool) seed facts
+  (`scripts/seed/test_render_12645.py`).
+- Route dispatch lives in `internal/dispatch/routes_repositories.go`
+  (`repoWorkingContextRoute`), compact summary formatter in
+  `internal/dispatch/summaries.go` + `internal/dispatch/summaries_domain.go`
+  (`summarizeRepoWorkingContext`), over-budget recovery hints in
+  `internal/dispatch/budget_recovery.go` (leading `overBudgetSuggestedTools` for
+  `get_repo_story` and `get_repo_context`), collector readiness mapping in
+  `internal/router/readiness_map.go` (`kindsGit`), and full 207-tool bijection
+  sweep coverage in `internal/dispatch/testdata/sweep_args.json` +
+  `internal/dispatch/resolve_test.go`.
+- `internal/router/testdata/catalog_seeding_goldens.json`: under the `206 -> 207`
+  BM25 corpus update, `get_repo_working_context` enters slot 5 of seeded
+  `"get repo story"` and slot 4 of catalog-free `"get repo story"`, and
+  catalog-free `"search semantic context"` swaps slots 4 and 5; all other 13
+  seeded and 12 catalog-free goldens remain unchanged.
+- Pinned by `TestRegistryReseedWorkingContext12645`,
+  `TestRepoWorkingContextCoversRouteReadKeys`,
+  `internal/dispatch.TestRepoWorkingContextRouteResolution`,
+  `internal/dispatch.TestRepoWorkingContextDispatchAndSummary`,
+  `internal/dispatch.TestRepoWorkingContextRouteForwardedKeysDeclaredInSchema`,
+  `internal/dispatch.TestSchemaVsHandlerContractParity`,
+  `internal/dispatch.TestOverBudgetRecoveryHintForDossierTools`,
+  `internal/router_test.TestWorkingContext12645SchemaTitleReadinessAndRanking`,
+  and `internal/dispatch.TestResolveSweepMatchesSeed`.
 
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
 
@@ -1069,16 +1119,16 @@ pair (`find_tool`, `call_tool`), `trace_repo_to_infrastructure`,
 `count_security_findings`, `correlate_cve_end_to_end`, `get_devsecops_posture`,
 `rank_remediation_actions`, `count_compute_posture`, `list_compute_posture`,
 `get_security_remediation_progress`, `count_trusted_advisor_checks`,
-`list_trusted_advisor_checks`, and `list_trusted_advisor_resources` (15 of the
-206 target tools) declare `additionalProperties: false`, so undeclared argument
-keys on those tools fail edge schema validation before reaching dispatch or
-core. Following the declare-or-remove follow-ups (#76, #78, #79, #80) landed in
-the reseed above, the 3 whole-map pass-through tools declare
-`additionalProperties: true`, while the remaining 188 target tools keep
-open-world tolerance (`additionalProperties` omitted) until a follow-up adds
-`additionalProperties: false`, so a misspelled target selector such as
-`service` for `service_name` still reaches the route refusal for now. The
-per-tool route-read audit behind the eventual full close (the `resolve_entity`
+`list_trusted_advisor_checks`, `list_trusted_advisor_resources`, and
+`get_repo_working_context` (16 of the 207 target tools) declare
+`additionalProperties: false`, so undeclared argument keys on those tools fail
+edge schema validation before reaching dispatch or core. Following the
+declare-or-remove follow-ups (#76, #78, #79, #80) landed in the reseed above,
+the 3 whole-map pass-through tools declare `additionalProperties: true`, while
+the remaining 188 target tools keep open-world tolerance (`additionalProperties`
+omitted) until a follow-up adds `additionalProperties: false`, so a misspelled
+target selector such as `service` for `service_name` still reaches the route
+refusal for now. The per-tool route-read audit behind the eventual full close (the `resolve_entity`
 `name` alias, `incident_id`/`run_id` fallbacks, `dead_code`
 `exclude_decorated_with` filter, `search_*` `query`/`repo_id`/`rank_cursor`
 selectors, and the three whole-map pass-through routes) is recorded in

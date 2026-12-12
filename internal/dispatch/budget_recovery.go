@@ -18,12 +18,14 @@ import (
 var overBudgetSuggestedTools = map[string][]string{
 	// Non-list composite dossier / story / overview tools
 	"get_repo_story": {
+		"get_repo_working_context",
 		"get_repo_summary",
 		"get_repository_stats",
 		"trace_repo_to_infrastructure",
 		"find_infra_resources",
 	},
 	"get_repo_context": {
+		"get_repo_working_context",
 		"get_repo_summary",
 		"get_repository_stats",
 		"trace_repo_to_infrastructure",
