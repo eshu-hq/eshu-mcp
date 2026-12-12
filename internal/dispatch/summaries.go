@@ -46,6 +46,8 @@ func summarizeToolText(toolName string, envelope *ResponseEnvelope) string {
 	switch toolName {
 	case "get_service_story", "get_workload_story", "get_repo_story":
 		body = summarizeServiceStory(data)
+	case "get_repo_working_context":
+		body = summarizeRepoWorkingContext(data)
 	case "investigate_service":
 		body = summarizeServiceInvestigation(data)
 	case "get_incident_context":

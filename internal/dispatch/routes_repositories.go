@@ -22,6 +22,22 @@ var deployedInfrastructureFilterKeys = []string{
 	"cursor",
 }
 
+// repoWorkingContextRoute maps get_repo_working_context to
+// GET /api/v0/repositories/{repo_id}/working-context (eshu-hq/eshu#12645).
+// Absent, nil, and empty/whitespace-only environment values are skipped via
+// setVerbatimQueryArg; present non-empty values are forwarded verbatim so core
+// owns canonical environment alias resolution and max-length validation.
+func repoWorkingContextRoute(args map[string]any) *routecontract.Request {
+	repoID := str(args, "repo_id")
+	query := map[string]string{}
+	setVerbatimQueryArg(query, "environment", args)
+	return &routecontract.Request{
+		Method: "GET",
+		Path:   "/api/v0/repositories/" + url.PathEscape(repoID) + "/working-context",
+		Query:  query,
+	}
+}
+
 // traceRepoToInfrastructureRoute maps trace_repo_to_infrastructure to
 // GET /api/v0/repositories/{repo_id}/deployed-infrastructure. Absent, nil, and
 // empty/whitespace-only string filters are skipped via setVerbatimQueryArg
@@ -207,6 +223,8 @@ func repositoryRoute(toolName string, args map[string]any) (*routecontract.Reque
 		}}, true, nil
 	case "trace_repo_to_infrastructure":
 		return traceRepoToInfrastructureRoute(args), true, nil
+	case "get_repo_working_context":
+		return repoWorkingContextRoute(args), true, nil
 	default:
 		return nil, false, nil
 	}

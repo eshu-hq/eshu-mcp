@@ -151,6 +151,7 @@ func TestSchemaVsHandlerContractParity(t *testing.T) {
 		{name: "list_ssm_host_inventory"},
 		{name: "count_ssm_host_inventory"},
 		{name: "trace_repo_to_infrastructure", pathParams: []string{"repo_id"}},
+		{name: "get_repo_working_context", pathParams: []string{"repo_id"}},
 		{name: "count_cloud_resources"},
 		{name: "list_supply_chain_impact_findings"},
 		{name: "count_supply_chain_impact_findings"},

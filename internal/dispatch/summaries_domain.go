@@ -296,3 +296,74 @@ func summarizeCodeRelationships(data map[string]any) string {
 	}
 	return strings.Join(parts, "; ")
 }
+
+// summarizeRepoWorkingContext renders a compact, deterministic summary for
+// get_repo_working_context (GET /api/v0/repositories/{repo_id}/working-context).
+func summarizeRepoWorkingContext(data map[string]any) string {
+	if data == nil {
+		return ""
+	}
+	repo := mcpMapField(data, "repo")
+	riskTier := stringVal(data, "risk_tier")
+	if repo == nil && riskTier == "" {
+		return ""
+	}
+	name := stringVal(repo, "name")
+	if name == "" {
+		name = stringVal(repo, "repo_slug")
+	}
+	if name == "" {
+		name = stringVal(repo, "id")
+	}
+	if name == "" {
+		name = "repository"
+	}
+
+	gitops := mcpMapField(data, "gitops_controllers")
+	platform := mcpMapField(data, "platform_providers")
+	cicd := mcpMapField(data, "ci_cd_dependencies")
+	pkgTF := mcpMapField(data, "package_and_tf_deps")
+	envs := mcpMapField(data, "environments")
+	filters := mcpMapField(data, "filters")
+	budget := mcpMapField(data, "budget")
+
+	header := clampField(name)
+	if riskTier != "" {
+		header += " (risk: " + clampField(riskTier) + ")"
+	}
+	parts := []string{
+		header,
+		fmt.Sprintf("reverse_dependents %d", intVal(data, "reverse_dependents_count")),
+		fmt.Sprintf(
+			"gitops %d, platform %d, ci_cd %d, pkg_tf %d",
+			intVal(gitops, "total"),
+			intVal(platform, "total"),
+			intVal(cicd, "total"),
+			intVal(pkgTF, "total"),
+		),
+	}
+	if other := intVal(data, "other_relationships_count"); other > 0 {
+		parts = append(parts, fmt.Sprintf("other %d", other))
+	}
+	envPart := fmt.Sprintf("envs %d", intVal(envs, "total"))
+	if envFilter := stringVal(filters, "environment"); envFilter != "" {
+		envPart += " (filter: " + clampField(envFilter) + ")"
+	}
+	parts = append(parts, envPart)
+
+	var notes []string
+	if boolVal(budget, "relationship_scan_truncated") {
+		notes = append(notes, "scan_truncated")
+	}
+	if boolVal(budget, "byte_budget_trimmed") {
+		notes = append(notes, "budget_trimmed")
+	}
+	if boolVal(gitops, "truncated") || boolVal(platform, "truncated") ||
+		boolVal(cicd, "truncated") || boolVal(pkgTF, "truncated") || boolVal(envs, "truncated") {
+		notes = append(notes, "sections_capped")
+	}
+	if len(notes) > 0 {
+		parts = append(parts, strings.Join(notes, ", "))
+	}
+	return strings.Join(parts, "; ")
+}

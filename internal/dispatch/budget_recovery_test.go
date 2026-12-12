@@ -60,8 +60,15 @@ func TestOverBudgetRecoveryHintForDossierTools(t *testing.T) {
 	}{
 		{
 			tool:           "get_repo_story",
-			wantSuggested:  []string{"get_repo_summary", "get_repository_stats", "trace_repo_to_infrastructure", "find_infra_resources"},
-			wantInGuidance: []string{"evidence_detail=handles", "get_repo_summary", "get_repository_stats"},
+			wantSuggested:  []string{"get_repo_working_context", "get_repo_summary", "get_repository_stats", "trace_repo_to_infrastructure", "find_infra_resources"},
+			wantInGuidance: []string{"evidence_detail=handles", "get_repo_working_context", "get_repo_summary", "get_repository_stats"},
+			forbidGuidance: []string{"lower limit", "detail=summary", "token_budget"},
+			wantActions:    []string{"use_evidence_detail_handles", "use_narrower_tools"},
+		},
+		{
+			tool:           "get_repo_context",
+			wantSuggested:  []string{"get_repo_working_context", "get_repo_summary", "get_repository_stats", "trace_repo_to_infrastructure", "find_infra_resources"},
+			wantInGuidance: []string{"evidence_detail=handles", "get_repo_working_context", "get_repo_summary", "get_repository_stats"},
 			forbidGuidance: []string{"lower limit", "detail=summary", "token_budget"},
 			wantActions:    []string{"use_evidence_detail_handles", "use_narrower_tools"},
 		},
