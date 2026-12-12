@@ -26,7 +26,7 @@ NEW_TOOLS = overlay.NEW_TOOL_NAMES
 
 
 def strip_12458_overlay(defs_doc, sweep_doc):
-    """Return copies of served docs with the #12645 and #12458 Wave 3 overlays removed."""
+    """Return copies of served docs with the #12631, #12645, and #12458 Wave 3 overlays removed."""
     defs, sweep_doc = strip_12645_overlay(defs_doc, sweep_doc)
     rebuilt_tools = []
     for tool in defs.get("registry_tools", []):

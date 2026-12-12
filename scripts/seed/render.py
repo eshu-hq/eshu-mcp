@@ -73,6 +73,9 @@ from parity_overlays_12645 import (
     apply_contract_parity_12645,
     apply_sweep_parity_12645,
 )
+from parity_overlays_12631 import (
+    apply_contract_parity_12631,
+)
 from parity_overlays_110 import (
     apply_contract_parity_110,
 )
@@ -513,7 +516,7 @@ def main():
             "commit": args.commit,
             "census_test": "go/internal/mcp/tool_registry_census_test.go",
             "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go",
-            "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645 overlays; tools/list serves registry_tools in order.",
+            "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631 overlays; tools/list serves registry_tools in order.",
             "bounds": {
                 "content_search_max_offset": consts["content_search_max_offset"],
                 "envelope_mime": consts["envelope_mime"],
@@ -540,6 +543,7 @@ def main():
     parity_12459_applied = apply_contract_parity_12459(definitions)
     parity_12458_applied = apply_contract_parity_12458(definitions)
     parity_12645_applied = apply_contract_parity_12645(definitions)
+    parity_12631_applied = apply_contract_parity_12631(definitions)
     applied = apply_edge_contract(definitions)
     selector_applied = apply_selector_contract(definitions)
     router_applied = apply_router_closed_world(definitions)
@@ -610,6 +614,7 @@ def main():
     print(f"contract parity (#12459) applications: {len(parity_12459_applied)}")
     print(f"contract parity (#12458) applications: {len(parity_12458_applied)}")
     print(f"contract parity (#12645) applications: {len(parity_12645_applied)}")
+    print(f"contract parity (#12631) applications: {len(parity_12631_applied)}")
     print(f"sweep parity (#12319) applications: {len(sweep_parity_applied)}")
     print(f"sweep parity (#12303) applications: {len(sweep_parity_12303_applied)}")
     print(f"sweep parity (#12308) applications: {len(sweep_parity_12308_applied)}")
