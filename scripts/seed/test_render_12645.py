@@ -19,14 +19,15 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
 import parity_overlays_12645 as overlay  # noqa: E402
+from test_render_12631 import strip_12631_overlay  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 NEW_TOOLS = overlay.NEW_TOOL_NAMES
 
 
 def strip_12645_overlay(defs_doc, sweep_doc):
-    """Return copies of served docs with the #12645 working-context overlay removed."""
-    defs = copy.deepcopy(defs_doc)
+    """Return copies of served docs with the #12631 and #12645 working-context overlays removed."""
+    defs = strip_12631_overlay(defs_doc)
     defs["registry_tools"] = [
         tool for tool in defs.get("registry_tools", []) if tool.get("name") not in NEW_TOOLS
     ]
@@ -122,6 +123,7 @@ class Render12645Test(unittest.TestCase):
             ]
             run = subprocess.run(cmd, check=True, capture_output=True, text=True)
             self.assertIn("contract parity (#12645) applications: 3", run.stdout)
+            self.assertIn("contract parity (#12631) applications: 2", run.stdout)
             self.assertIn("sweep parity (#12645) applications: 1", run.stdout)
             self.assertEqual(
                 (contract_dir / "tools.json").read_text(encoding="utf-8"),

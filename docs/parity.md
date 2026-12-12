@@ -882,6 +882,56 @@ Overlay, validation, and golden details:
   `internal/router_test.TestWorkingContext12645SchemaTitleReadinessAndRanking`,
   and `internal/dispatch.TestResolveSweepMatchesSeed`.
 
+## Security findings coverage omissions description parity (`eshu-hq/eshu#12631`)
+
+Description-only contract parity overlay updating `list_security_findings`
+(`GET /api/v0/security/findings`) and `count_security_findings`
+(`GET /api/v0/security/findings/summary`) to document warning-backed
+active-generation AWS `aws_warning` coverage inspection (tool count stays 207;
+`tools.json`, `CUTOVER_OWNERSHIP.md`, input schemas, routes, `router_catalog`,
+and `sweep_resolutions.json` are unchanged):
+
+- **`list_security_findings`** and **`count_security_findings`**: document that
+  both endpoints perform warning-backed active-generation AWS `aws_warning`
+  coverage inspection for GuardDuty, Security Hub, and Inspector v2 only (not
+  AWS Config), scoped by caller grants and `account_id`, `region`, and
+  `source_service` filters. `truth.omissions` reports source-service-scoped
+  `coverage.unread` (active scopes that did not read a finding service, e.g.
+  `ClaimBudgetExhausted` with empty effect or `Load`, `loader-failed`,
+  whole-service `service_skipped`, `*-findings-unavailable`, or
+  `*-account-status-unavailable`; downgrading `truth.freshness.state` from
+  `fresh` to `stale` with cause `missing_collector_completion`),
+  `coverage.capped` (configured finding caps or finding-list pagination
+  caps/cycles: `pagination-cap-truncated` or `pagination-token-cycle`,
+  emission-stream-gated for Inspector v2; counts are lower bounds),
+  `coverage.not_subscribed` (unsubscribed source service on active scopes,
+  distinguishing unsubscribed from zero findings, even when `total_findings` is
+  zero on `count_security_findings`), `coverage.scopes_truncated` /
+  `coverage.warnings_truncated` (inspection bounds hit), and `coverage`
+  (non-fatal coverage store error, downgrading `fresh` to `stale`). Because
+  coverage omissions are warning-backed, scopes without an active generation or
+  without matching `aws_warning` facts emit no coverage omission, Inspector v2
+  `DISABLED` accounts and zero-detector GuardDuty regions emit no warning and
+  are not reported as `coverage.not_subscribed`, count-aggregation metadata
+  warnings (`ListFindingAggregations`) are excluded, and with Security Hub
+  cross-region aggregation enabled, warnings are recorded on the aggregator
+  region scope, so filtering only by a linked region does not surface them.
+- `scripts/seed/parity_overlays_12631.py` + `scripts/seed/render.py` reproduce
+  `contracts/tool-registry/v1/tool_definitions.json` byte-for-byte from
+  pre-`#12631` seed facts and pass future upstream rewording through untouched
+  (`scripts/seed/test_render_12631.py`, imported by
+  `scripts/seed/test_render.py`).
+- `internal/router/testdata/catalog_seeding_goldens.json`: all 14 `seeded_top5`
+  rankings and 12 of 14 `catalog_free_top5` rankings remain unchanged;
+  `"get file content"` swaps `catalog_free_top5` ranks 4/5
+  (`get_file_lines` <-> `search_file_content`) and
+  `"search semantic context"` swaps `catalog_free_top5` ranks 3/4
+  (`get_entity_context` <-> `search_file_content`) due to the BM25 corpus
+  average-document-length adjustment from the expanded description wording.
+- Pinned by `TestSecurityFindingsCoversRouteReadKeys`,
+  `TestDevSecOps106NewToolsCoverRouteReadKeys/count_security_findings`, and
+  `Render12631Test`.
+
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
 
 The tool descriptions now state, per family, which selector wins and when to

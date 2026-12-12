@@ -39,9 +39,11 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   `list_trusted_advisor_resources`, and `count_ssm_host_inventory`), plus the
   `#12645` repository working-context appendix (Wave 2-B of `eshu-hq/eshu#12639`,
   adding `get_repo_working_context`), bringing
-  the served registry from 206 to 207 tools. Landed ahead of a full core reseed
-  so parity stays isolated to `eshu-hq/eshu#12645`; re-pin to the `eshu` `main`
-  merge commit on the next full reseed.
+  the served registry from 206 to 207 tools, plus the `#12631` description
+  parity overlay documenting `list_security_findings` and
+  `count_security_findings` coverage omissions and freshness downgrades. Landed
+  ahead of a full core reseed so parity stays isolated to the targeted overlays;
+  re-pin to the `eshu` `main` merge commit on the next full reseed.
   Prior seeds served 206 tools (`#12458`), 199 tools (`#12459`), 198 tools (`#12237`), 191 tools (`#106`), 187 tools (`#12426`), 184 tools (`#12405`), 183 tools
   (`#12306`), 181 tools (`#12308`), 180 tools (Wave 4 `#12222`), and 179 tools
   (Wave 3 `#12224`/`#12225`).
@@ -270,6 +272,24 @@ repository working context, capability `platform_impact.context_overview`).
 tools and `CUTOVER_OWNERSHIP.md` is synced verbatim from upstream. Byte-for-byte
 re-render from pre-`#12645` (206-tool) seed facts is pinned in
 `scripts/seed/test_render_12645.py`, imported by `scripts/seed/test_render.py`.
+
+Appendix (#12631): `eshu-hq/eshu#12631` updates `GET /api/v0/security/findings`
+and `GET /api/v0/security/findings/summary` (along with their OpenAPI route
+descriptions and `go/internal/query/security` package docs) to perform
+warning-backed active-generation AWS `aws_warning` coverage inspection for
+GuardDuty, Security Hub, and Inspector v2 only (not AWS Config), scoped by
+caller grants and `account_id`/`region`/`source_service` filters, emitting
+source-service-scoped `truth.omissions` (`coverage.unread`, `coverage.capped`,
+`coverage.not_subscribed`, `coverage.scopes_truncated`,
+`coverage.warnings_truncated`, and `coverage`) and downgrading `fresh` to
+`stale` on unread scopes (`missing_collector_completion`) or non-fatal coverage
+read errors. `eshu-mcp` authors the matching MCP tool description wording from
+that contract on `list_security_findings` and `count_security_findings` via
+`apply_contract_parity_12631` in `scripts/seed/parity_overlays_12631.py`. The
+source base commit (`21101490ed`), `CUTOVER_OWNERSHIP.md`, tool count (`207`),
+schemas, and sweep resolutions stay unchanged; byte-for-byte re-render from
+pre-`#12631` seed facts is pinned in `scripts/seed/test_render_12631.py`,
+imported by `scripts/seed/test_render.py`.
 
 ## File mapping
 
