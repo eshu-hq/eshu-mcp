@@ -110,8 +110,8 @@ func selectRoute(toolName string, args map[string]any) (*routecontract.Request, 
 	if route, ok, err := repositoryFilesRoute(toolName, args); ok {
 		return route, err
 	}
-	if route, ok := ecosystemRoute(toolName, args); ok {
-		return route, nil
+	if route, ok, err := ecosystemRoute(toolName, args); ok {
+		return route, err
 	}
 	if route, ok := compareRoute(toolName, args); ok {
 		return route, nil

@@ -152,6 +152,7 @@ func TestSchemaVsHandlerContractParity(t *testing.T) {
 		{name: "count_ssm_host_inventory"},
 		{name: "trace_repo_to_infrastructure", pathParams: []string{"repo_id"}},
 		{name: "get_repo_working_context", pathParams: []string{"repo_id"}},
+		{name: "get_ecosystem_dependency_graph"},
 		{name: "count_cloud_resources"},
 		{name: "list_supply_chain_impact_findings"},
 		{name: "count_supply_chain_impact_findings"},
@@ -255,6 +256,8 @@ func syntheticSentinelForProperty(t *testing.T, toolName, propName string, rawPr
 		return 5, "5"
 	case "number":
 		return 5.5, "5.5"
+	case "array":
+		return []any{"x"}, "x"
 	default:
 		t.Fatalf("%s.%s: unsupported property schema type %v", toolName, propName, prop["type"])
 		return nil, ""

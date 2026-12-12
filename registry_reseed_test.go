@@ -199,31 +199,30 @@ func TestRegistryReseedCloudSecurityFindings(t *testing.T) {
 	}
 }
 
-// TestRegistryReseedWorkingContext12645 pins the eshu#12645 (Wave 2-B of
-// eshu#12639) reseed on top of #12458, #12459, #12237, #106, #12426, #12405,
-// #12306, #12308, Wave 4 #12222, Wave 3 #12224/#12225, and eshu#12223 base
-// commit 21101490ed: the contract carries all 207 tools in registration order,
-// updates ownership_map_sha256 for GET /api/v0/repositories/{repo_id}/working-context,
-// preserves all prior tail segments through position 205 (#12458), and appends
-// get_repo_working_context at position 206.
-func TestRegistryReseedWorkingContext12645(t *testing.T) {
+// TestRegistryReseedEcosystemDepGraph12675 pins the eshu#12675 (Wave 2-D of
+// eshu#12639) reseed on top of #12645, #12458, #12459, #12237, #106, #12426,
+// #12405, #12306, #12308, Wave 4 #12222, Wave 3 #12224/#12225, and eshu#12223
+// base commit 21101490ed: the contract carries all 208 tools in registration
+// order, preserves all prior tail segments through position 206 (#12645), and
+// appends get_ecosystem_dependency_graph at position 207.
+func TestRegistryReseedEcosystemDepGraph12675(t *testing.T) {
 	t.Parallel()
 
 	decoded, repoRoot := loadToolsContract(t)
 	if decoded.Source.Commit != "21101490edc904cc23f932a26ce32d2215a62ccd" {
 		t.Errorf("source.commit = %q, want eshu#12223 base commit 21101490ed", decoded.Source.Commit)
 	}
-	if decoded.Source.CensusCountConstant != 207 {
-		t.Errorf("source.census_count_constant = %d, want 207", decoded.Source.CensusCountConstant)
+	if decoded.Source.CensusCountConstant != 208 {
+		t.Errorf("source.census_count_constant = %d, want 208", decoded.Source.CensusCountConstant)
 	}
 	if decoded.Source.OwnershipMap != "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md" {
 		t.Errorf("source.ownership_map = %q, want go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMap)
 	}
-	if decoded.Registry.ToolCount != 207 {
-		t.Errorf("registry.tool_count = %d, want 207", decoded.Registry.ToolCount)
+	if decoded.Registry.ToolCount != 208 {
+		t.Errorf("registry.tool_count = %d, want 208", decoded.Registry.ToolCount)
 	}
-	if len(decoded.Registry.ToolOrder) != 207 {
-		t.Fatalf("len(tool_order) = %d, want 207", len(decoded.Registry.ToolOrder))
+	if len(decoded.Registry.ToolOrder) != 208 {
+		t.Fatalf("len(tool_order) = %d, want 208", len(decoded.Registry.ToolOrder))
 	}
 	if pair := decoded.Registry.ToolOrder[117:119]; len(pair) != 2 || pair[0] != "list_service_api_endpoints" || pair[1] != "list_service_downstream_consumers" {
 		t.Errorf("tool_order[117:119] = %q, want the in-census #10477/#10535 pair", pair)
@@ -297,8 +296,11 @@ func TestRegistryReseedWorkingContext12645(t *testing.T) {
 	if decoded.Registry.ToolOrder[206] != "get_repo_working_context" {
 		t.Errorf("tool_order[206] = %q, want get_repo_working_context", decoded.Registry.ToolOrder[206])
 	}
+	if decoded.Registry.ToolOrder[207] != "get_ecosystem_dependency_graph" {
+		t.Errorf("tool_order[207] = %q, want get_ecosystem_dependency_graph", decoded.Registry.ToolOrder[207])
+	}
 	if decoded.Source.OwnershipMapSHA256 != "422218043d28124697ef3248db517b35273bbf474eb165119c8f678266471233" {
-		t.Errorf("ownership_map_sha256 = %q, want the #12645 map; resync docs/source/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMapSHA256)
+		t.Errorf("ownership_map_sha256 = %q, want the synced CUTOVER_OWNERSHIP.md hash; resync docs/source/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMapSHA256)
 	}
 	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "source", "CUTOVER_OWNERSHIP.md"))
 	if err != nil {

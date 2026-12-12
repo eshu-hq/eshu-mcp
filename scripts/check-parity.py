@@ -102,8 +102,8 @@ def main():
     doc = json.loads(tools_path.read_text())
     order = doc["registry"]["tool_order"]
     check(doc["contract_version"] == "v1", "contract version is v1")
-    check(doc["registry"]["tool_count"] == 207, "registry count is 207")
-    check(len(order) == 207, "tool_order has 207 entries")
+    check(doc["registry"]["tool_count"] == 208, "registry count is 208")
+    check(len(order) == 208, "tool_order has 208 entries")
     check(len(set(order)) == len(order), "tool names are unique")
     check(order[0] == "find_code", "first tool is find_code")
     check(
@@ -171,16 +171,20 @@ def main():
         "#12458 Wave 3 security posture, remediation progress, Trusted Advisor, and SSM EOL tools stay at positions 199-205",
     )
     check(
-        order[206:] == ["get_repo_working_context"],
-        "tail tool is #12645 get_repo_working_context at position 206",
+        order[206] == "get_repo_working_context",
+        "#12645 get_repo_working_context stays at position 206",
+    )
+    check(
+        order[207:] == ["get_ecosystem_dependency_graph"],
+        "tail tool is #12675 get_ecosystem_dependency_graph at position 207",
     )
     check(
         order[117:119] == ["list_service_api_endpoints", "list_service_downstream_consumers"],
         "list_service_api_endpoints and list_service_downstream_consumers sit at positions 117-118 per the source census",
     )
     check(
-        doc["source"]["census_count_constant"] == 207,
-        "census count constant is 207",
+        doc["source"]["census_count_constant"] == 208,
+        "census count constant is 208",
     )
     check(
         doc["source"]["commit"] == SOURCE_COMMIT,

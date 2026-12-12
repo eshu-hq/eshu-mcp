@@ -2053,6 +2053,12 @@
           "repo_id": "$REPO"
         }
       }
+    ],
+    "get_ecosystem_dependency_graph": [
+      {
+        "label": "default",
+        "arguments": {}
+      }
     ]
   }
 }
