@@ -380,6 +380,10 @@ func TestEcosystemDependencyGraphRouteForwardedKeysDeclaredInSchema(t *testing.T
 		"include_edges":     false,
 		"limit":             100,
 		"cursor":            "cur-1",
+		"org":               "eshu-hq",
+		"include_stubs":     true,
+		"verbs":             []any{"DEPENDS_ON", "SATISFIED_BY"},
+		"exclude_tools":     []any{"kustomize", "helm"},
 	})
 	if err != nil {
 		t.Fatalf("ResolveRoute(%s) error = %v, want nil", tool, err)

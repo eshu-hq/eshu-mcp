@@ -1994,9 +1994,14 @@
       "title": "Search Registry Bundles"
     },
     {
-      "description": "List a bounded page of indexed repositories. For an exact indexed-repository count, use the authoritative total field, which is independent of page size; count is only the number of rows in the current page. Omit the name filter for the full inventory count: with name present total counts the filtered set. This tool is discovery (finding candidates from a partial name), not resolution: first hit is not identity, drill down with get_repository_stats. Full rows are for small limits; request compact (the default) for large pages such as limit=500. Cite list_indexed_repositories.total as the evidence source.",
+      "description": "List a bounded page of indexed repositories. Unindexed stub and empty-name placeholder nodes are excluded by default; set include_stubs=true only for diagnostic inspection. For an exact indexed-repository count, use the authoritative total field, which is independent of page size; count is only the number of rows in the current page. Omit the name and org filters for the full inventory count: with name or org present total counts the filtered set. This tool is discovery (finding candidates from a partial name or organization), not resolution: first hit is not identity, drill down with get_repository_stats. Full rows are for small limits; request compact (the default) for large pages such as limit=500. Cite list_indexed_repositories.total as the evidence source.",
       "inputSchema": {
         "properties": {
+          "include_stubs": {
+            "default": false,
+            "description": "When true, include unindexed stub and empty-name placeholder Repository nodes for diagnostic callers. Defaults to false (canonically indexed and retired named repositories only).",
+            "type": "boolean"
+          },
           "limit": {
             "default": 100,
             "description": "Maximum repositories to return",
@@ -2014,6 +2019,10 @@
             "maximum": 10000,
             "minimum": 0,
             "type": "integer"
+          },
+          "org": {
+            "description": "Optional case-insensitive organization/owner prefix filter matched against repo_slug (org/...) or remote_url before count and page. Empty or whitespace-only means absent. At most 200 characters.",
+            "type": "string"
           },
           "projection": {
             "description": "Row shape. Compact returns identity rows only (id, name, repo_slug, index_state) and fits large pages; it is the default for this tool. Full returns every row in full and can exceed the response budget on a large page.",
@@ -7849,9 +7858,13 @@
       "title": "Ask"
     },
     {
-      "description": "List a bounded slice of concrete typed graph edges for one relationship verb, each with source/target endpoints, evidence, and optional source_tool label. verb is required; source_tool narrows results to edges stamped by that tool (Tier-2 cross-repo verbs only \u2014 Tier-1 self-labeling and Tier-3 code verbs always return an empty slice for any source_tool filter). limit defaults to 50 and is capped at 200. truncated is set when more edges exist beyond the returned slice.",
+      "description": "List a bounded slice of concrete typed graph edges for one relationship verb, each with source/target endpoints, evidence, and optional source_tool label. verb is required; source_tool narrows results to edges stamped by that tool (Tier-2 cross-repo verbs only \u2014 Tier-1 self-labeling and Tier-3 code verbs always return an empty slice for any source_tool filter). limit defaults to 50 and is capped at 200. truncated and has_more are set when more edges exist beyond the returned slice; pass next_cursor as cursor to read the next page. DEPENDS_ON spans both repository-level and workload-level source anchors; SATISFIED_BY and READS_REMOTE_STATE verbs are also served.",
       "inputSchema": {
         "properties": {
+          "cursor": {
+            "description": "Opaque next_cursor token from the preceding page to continue keyset pagination for the same verb and source_tool.",
+            "type": "string"
+          },
           "limit": {
             "default": 50,
             "description": "Maximum edges to return. Defaults to 50, capped at 200.",
@@ -7893,7 +7906,7 @@
             "type": "string"
           },
           "verb": {
-            "description": "Relationship verb from the catalog (e.g. DEPENDS_ON, DEPLOYS_FROM, USES_MODULE). Case-insensitive; normalized to upper-case.",
+            "description": "Relationship verb from the catalog (e.g. DEPENDS_ON, DEPLOYS_FROM, SATISFIED_BY, READS_REMOTE_STATE, USES_MODULE). Case-insensitive; normalized to upper-case.",
             "type": "string"
           }
         },
@@ -10011,7 +10024,7 @@
       "title": "Get Repo Working Context"
     },
     {
-      "description": "Get the bounded ecosystem dependency graph across indexed repositories with deterministic (name, id) keyset pagination and compact projection controls. Returns repositories in the requested scope (connected by default for repositories with at least one verified cross-repo edge, platform for genuine data-driven platform/GitOps/IaC/Crossplane/shared-automation repositories - excluding consumer app repos that only carry K8s/Kustomize/HelmValues overlays or ArgoCD/Kustomize deployment targets - or all indexed repositories visible to the caller), each with canonical id, sorted dependencies, optional outgoing verified cross-repo edges (including target_id and Crossplane SATISFIED_BY; omitted when include_edges is false), and by default a compact content summary (file_count, entity_count, sorted languages, and top entity_types) loaded in one batch read. Supports optional match glob patterns (up to 32, matched against repository name or repo_slug), include_summaries (default true), include_edges (default true; when false, omits verbose per-edge objects while preserving dependencies[] to reduce payload size), limit (1..500, default 200), and opaque keyset cursor (returning next_cursor, has_more, truncated, total_count, and total_repos). Scoped tokens see only repositories and edges whose endpoints are inside the caller's grant.",
+      "description": "Get the bounded ecosystem dependency graph across indexed repositories with deterministic (name, id) keyset pagination and compact projection controls. Returns repositories in the requested scope (connected by default for repositories with at least one verified cross-repo edge, platform for genuine data-driven platform/GitOps/IaC/Crossplane/shared-automation repositories - excluding consumer app repos that only carry K8s/Kustomize/HelmValues overlays or ArgoCD/Kustomize deployment targets - or all indexed repositories visible to the caller), each with canonical id, sorted dependencies, optional outgoing verified cross-repo edges (including target_id and Crossplane SATISFIED_BY; omitted when include_edges is false), and by default a compact content summary (file_count, entity_count, sorted languages, and top entity_types) loaded in one batch read. Supports optional match glob patterns (up to 32, matched against repository name or repo_slug), include_summaries (default true), include_edges (default true; when false, omits verbose per-edge objects while preserving dependencies[] to reduce payload size), limit (1..500, default 200), and opaque keyset cursor (returning next_cursor, has_more, truncated, total_count, and total_repos). Scoped tokens see only repositories and edges whose endpoints are inside the caller's grant. Optional org (organization/owner prefix) and include_stubs filters scope the repository set before count and page (unindexed stub and empty-name nodes stay excluded unless include_stubs is true); optional verbs restricts returned edges to specific relationship verbs and exclude_tools drops edges stamped by the named source_tool extractors. edges_truncated is present and true only when an edge cap cut this page's edge set.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -10019,9 +10032,22 @@
             "description": "Opaque keyset continuation cursor returned in data.next_cursor from a previous page.",
             "type": "string"
           },
+          "exclude_tools": {
+            "description": "Optional list of up to 32 source_tool extractor tokens whose edges are excluded (for example [\"kustomize\", \"helm\"]).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": "array"
+          },
           "include_edges": {
             "default": true,
             "description": "When true (default), each repository includes verbose per-edge edges[] objects alongside dependencies[]. When false, omits verbose per-edge objects while preserving dependencies[] to reduce payload size.",
+            "type": "boolean"
+          },
+          "include_stubs": {
+            "default": false,
+            "description": "When true, include unindexed stub and empty-name placeholder repository nodes for diagnostic callers. Defaults to false (canonically indexed and retired named repositories only).",
             "type": "boolean"
           },
           "include_summaries": {
@@ -10044,6 +10070,10 @@
             "maxItems": 32,
             "type": "array"
           },
+          "org": {
+            "description": "Optional case-insensitive organization/owner prefix filter matched against repo_slug (org/...) or remote_url before count and page. Empty or whitespace-only means absent. At most 200 characters.",
+            "type": "string"
+          },
           "scope": {
             "default": "connected",
             "description": "Repository scope: connected returns indexed repositories with at least one verified cross-repo edge (default), platform returns genuine data-driven platform/GitOps/IaC/Crossplane/shared-automation repositories (Crossplane XRD/Composition, ArgoCD hubs, Terraform/Terragrunt stacks and modules, Helm charts, and shared workflow/chart providers, excluding consumer app overlay targets), all returns every indexed repository visible to the caller.",
@@ -10053,6 +10083,23 @@
               "all"
             ],
             "type": "string"
+          },
+          "verbs": {
+            "description": "Optional list of up to 16 relationship verbs restricting returned edges to those verbs (for example [\"DEPENDS_ON\", \"SATISFIED_BY\"]).",
+            "items": {
+              "enum": [
+                "DEPENDS_ON",
+                "DEPLOYS_FROM",
+                "DISCOVERS_CONFIG_IN",
+                "PROVISIONS_DEPENDENCY_FOR",
+                "READS_CONFIG_FROM",
+                "SATISFIED_BY",
+                "USES_MODULE"
+              ],
+              "type": "string"
+            },
+            "maxItems": 16,
+            "type": "array"
           }
         },
         "required": [],
@@ -12356,7 +12403,7 @@
     },
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
     "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
-    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697 overlays; tools/list serves registry_tools in order.",
+    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711 overlays; tools/list serves registry_tools in order.",
     "repo": "github.com/eshu-hq/eshu",
     "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go"
   }

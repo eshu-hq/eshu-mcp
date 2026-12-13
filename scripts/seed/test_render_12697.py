@@ -19,6 +19,7 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
 import parity_overlays_12697 as overlay  # noqa: E402
+from test_render_wave_c import strip_wave_c_overlay  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -79,7 +80,7 @@ class Render12697Test(unittest.TestCase):
         sweep_doc = json.loads(sweep_src.read_text(encoding="utf-8"))
 
         self.assertEqual(tools_doc["registry"]["tool_count"], 208)
-        pre_defs = strip_12697_overlay(defs_doc)
+        pre_defs = strip_12697_overlay(strip_wave_c_overlay(defs_doc))
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -107,6 +108,7 @@ class Render12697Test(unittest.TestCase):
             ]
             run = subprocess.run(cmd, check=True, capture_output=True, text=True)
             self.assertIn("contract parity (#12697) applications: 5", run.stdout)
+            self.assertIn("contract parity (#12709/#12710/#12711) applications: 11", run.stdout)
             self.assertEqual(
                 (contract_dir / "tools.json").read_bytes(),
                 tools_src.read_bytes(),

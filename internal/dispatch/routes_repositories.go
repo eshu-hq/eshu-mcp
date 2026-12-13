@@ -154,11 +154,18 @@ func repositoryRoute(toolName string, args map[string]any) (*routecontract.Reque
 	switch toolName {
 	case "list_indexed_repositories":
 		query := paginationQuery(args, 100)
-		// The name filter composes with the grant on the handler; an empty
-		// or whitespace-only value means absent and is not forwarded.
+		// The name and org filters compose with the grant on the handler; an
+		// empty or whitespace-only value means absent and is not forwarded
+		// (eshu-hq/eshu#12710).
 		if name := strings.TrimSpace(str(args, "name")); name != "" {
 			query["name"] = name
 		}
+		if org := strings.TrimSpace(str(args, "org")); org != "" {
+			query["org"] = org
+		}
+		// Forward include_stubs when explicitly present so true/false reach
+		// the handler rather than being silently dropped.
+		setVerbatimQueryArg(query, "include_stubs", args)
 		// Compact is the MCP default when the argument is absent; an
 		// explicit value wins, and the handler rejects an unknown one.
 		projection := str(args, "projection")

@@ -31,6 +31,20 @@ func EdgeRoute(toolName string, args routecontract.Arguments) (routecontract.Req
 	if tool != "" {
 		body["source_tool"] = tool
 	}
+	// eshu-hq/eshu#12709: forward the opaque keyset cursor verbatim so core
+	// continues pagination for the same verb and source_tool. Absent, null,
+	// and empty cursors are omitted (matching the satellite cursor convention
+	// on trace_repo_to_infrastructure and get_ecosystem_dependency_graph);
+	// a present non-string cursor fails closed here, mirroring upstream.
+	if rawCursor, present := args["cursor"]; present && rawCursor != nil {
+		cursor, ok := rawCursor.(string)
+		if !ok {
+			return routecontract.Request{}, true, fmt.Errorf("cursor must be a string")
+		}
+		if strings.TrimSpace(cursor) != "" {
+			body["cursor"] = cursor
+		}
+	}
 
 	return routecontract.Request{Method: "POST", Path: "/api/v0/relationships/edges", Body: body}, true, nil
 }

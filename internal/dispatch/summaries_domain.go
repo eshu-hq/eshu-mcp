@@ -416,6 +416,45 @@ func summarizeEcosystemDependencyGraph(data map[string]any) string {
 	if truncated {
 		parts = append(parts, "truncated")
 	}
+	// eshu-hq/eshu#12711: edges_truncated is present and true only when an
+	// edge cap cut this page's edge set, distinguishing a capped edge set
+	// from an ordinary has_more page.
+	if boolVal(data, "edges_truncated") {
+		parts = append(parts, "edges_truncated")
+	}
+	if strings.TrimSpace(stringVal(data, "next_cursor")) != "" {
+		parts = append(parts, "pass next_cursor as cursor for the next page")
+	}
+	return strings.Join(parts, "; ")
+}
+
+// summarizeRelationshipEdges renders a bounded, deterministic summary for
+// list_relationship_edges (POST /api/v0/relationships/edges,
+// eshu-hq/eshu#12709). Upstream core has no dedicated edges summarizer; this
+// satellite-side summary surfaces the verb, the returned edge count, and the
+// keyset continuation (truncated/has_more with next_cursor) that the generic
+// envelope summary cannot recognize.
+func summarizeRelationshipEdges(data map[string]any) string {
+	if data == nil {
+		return ""
+	}
+	verb := strings.TrimSpace(stringVal(data, "verb"))
+	edges, hasEdges := data["edges"].([]any)
+	if verb == "" && !hasEdges {
+		return ""
+	}
+	header := "relationship edges"
+	if verb != "" {
+		header = fmt.Sprintf("relationship edges (verb: %s)", clampField(verb))
+	}
+	parts := []string{header, fmt.Sprintf("%d edge(s)", len(edges))}
+	if tool := strings.TrimSpace(stringVal(data, "source_tool")); tool != "" {
+		parts = append(parts, fmt.Sprintf("source_tool: %s", clampField(tool)))
+	}
+	hasMore := boolVal(data, "has_more")
+	if boolVal(data, "truncated") || hasMore {
+		parts = append(parts, "truncated")
+	}
 	if strings.TrimSpace(stringVal(data, "next_cursor")) != "" {
 		parts = append(parts, "pass next_cursor as cursor for the next page")
 	}

@@ -8,14 +8,17 @@ import (
 	"testing"
 )
 
-// TestEcosystemDependencyGraphCoversRouteReadKeys pins the eshu-hq/eshu#12675
-// and #12697 closed-world schema contract for get_ecosystem_dependency_graph:
-// empty required list, optional enum string "scope" (platform|connected|all,
-// default connected), optional string array "match" (maxItems 32), optional
-// boolean "include_summaries" (default true), optional boolean "include_edges"
-// (default true), optional integer "limit" (1..500, default 200), optional
-// string "cursor", additionalProperties: false, no top-level anyOf/oneOf, and
-// no unsupported maxLength keyword.
+// TestEcosystemDependencyGraphCoversRouteReadKeys pins the eshu-hq/eshu#12675,
+// #12697, and #12711 closed-world schema contract for
+// get_ecosystem_dependency_graph: empty required list, optional enum string
+// "scope" (platform|connected|all, default connected), optional string array
+// "match" (maxItems 32), optional boolean "include_summaries" (default true),
+// optional boolean "include_edges" (default true), optional integer "limit"
+// (1..500, default 200), optional string "cursor", optional string "org",
+// optional boolean "include_stubs" (default false), optional string array
+// "verbs" (closed verb enum, maxItems 16), optional string array
+// "exclude_tools" (maxItems 32), additionalProperties: false, no top-level
+// anyOf/oneOf, and no unsupported maxLength keyword.
 func TestEcosystemDependencyGraphCoversRouteReadKeys(t *testing.T) {
 	t.Parallel()
 
@@ -30,7 +33,10 @@ func TestEcosystemDependencyGraphCoversRouteReadKeys(t *testing.T) {
 	}
 	assertDeclaresOptionalString(t, tool, "scope")
 	assertDeclaresOptionalString(t, tool, "cursor")
+	assertDeclaresOptionalString(t, tool, "org")
 	assertDeclaresOptionalStringArray(t, tool, "match")
+	assertDeclaresOptionalStringArray(t, tool, "verbs")
+	assertDeclaresOptionalStringArray(t, tool, "exclude_tools")
 
 	schema, ok := tool.InputSchema.(map[string]any)
 	if !ok {
@@ -43,8 +49,8 @@ func TestEcosystemDependencyGraphCoversRouteReadKeys(t *testing.T) {
 		t.Errorf("Definition(%s) additionalProperties = %#v (present=%v), want false", name, extra, hasExtra)
 	}
 	props := schemaProperties(t, tool)
-	if len(props) != 6 {
-		t.Errorf("Definition(%s) declares %d properties, want 6 (scope, match, include_summaries, include_edges, limit, cursor)", name, len(props))
+	if len(props) != 10 {
+		t.Errorf("Definition(%s) declares %d properties, want 10 (scope, match, include_summaries, include_edges, limit, cursor, org, include_stubs, verbs, exclude_tools)", name, len(props))
 	}
 
 	scopeProp, ok := props["scope"].(map[string]any)
@@ -88,6 +94,37 @@ func TestEcosystemDependencyGraphCoversRouteReadKeys(t *testing.T) {
 	}
 	if limitProp["type"] != "integer" || limitProp["minimum"] != float64(1) || limitProp["maximum"] != float64(500) || limitProp["default"] != float64(200) {
 		t.Errorf("Definition(%s).limit = %#v, want integer minimum=1 maximum=500 default=200", name, limitProp)
+	}
+
+	stubsProp, ok := props["include_stubs"].(map[string]any)
+	if !ok {
+		t.Fatalf("Definition(%s).include_stubs = %T, want map[string]any", name, props["include_stubs"])
+	}
+	if stubsProp["type"] != "boolean" || stubsProp["default"] != false {
+		t.Errorf("Definition(%s).include_stubs = %#v, want boolean default=false", name, stubsProp)
+	}
+
+	verbsProp, ok := props["verbs"].(map[string]any)
+	if !ok {
+		t.Fatalf("Definition(%s).verbs = %T, want map[string]any", name, props["verbs"])
+	}
+	if verbsProp["maxItems"] != float64(16) {
+		t.Errorf("Definition(%s).verbs maxItems = %#v, want 16", name, verbsProp["maxItems"])
+	}
+	verbsItems, ok := verbsProp["items"].(map[string]any)
+	if !ok {
+		t.Fatalf("Definition(%s).verbs items = %T, want map[string]any", name, verbsProp["items"])
+	}
+	if !reflect.DeepEqual(verbsItems["enum"], []any{"DEPENDS_ON", "DEPLOYS_FROM", "DISCOVERS_CONFIG_IN", "PROVISIONS_DEPENDENCY_FOR", "READS_CONFIG_FROM", "SATISFIED_BY", "USES_MODULE"}) {
+		t.Errorf("Definition(%s).verbs items enum = %#v, want the 7-verb closed vocabulary", name, verbsItems["enum"])
+	}
+
+	excludeProp, ok := props["exclude_tools"].(map[string]any)
+	if !ok {
+		t.Fatalf("Definition(%s).exclude_tools = %T, want map[string]any", name, props["exclude_tools"])
+	}
+	if excludeProp["maxItems"] != float64(32) {
+		t.Errorf("Definition(%s).exclude_tools maxItems = %#v, want 32", name, excludeProp["maxItems"])
 	}
 
 	for key, rawProp := range props {
