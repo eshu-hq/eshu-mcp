@@ -159,6 +159,20 @@ class Render12697Test(unittest.TestCase):
         self.assertEqual(schema["properties"]["cursor"]["type"], "string")
         self.assertEqual(schema["properties"]["include_edges"]["type"], "boolean")
         self.assertIs(schema["properties"]["include_edges"]["default"], True)
+        expected_compact_phrase = (
+            "omits verbose per-edge objects while preserving dependencies[] to reduce payload size"
+        )
+        self.assertIn(expected_compact_phrase, tool["description"])
+        self.assertIn(
+            expected_compact_phrase,
+            schema["properties"]["include_edges"]["description"],
+        )
+        for text in (
+            tool["description"],
+            schema["properties"]["include_edges"]["description"],
+        ):
+            self.assertNotIn("256 KiB", text)
+            self.assertNotIn("256 KB", text)
         for prop_schema in schema["properties"].values():
             self.assertNotIn("maxLength", prop_schema)
 

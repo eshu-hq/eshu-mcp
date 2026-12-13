@@ -980,10 +980,10 @@ Overlay, validation, and golden details:
   sweep coverage in `internal/dispatch/testdata/sweep_args.json` +
   `internal/dispatch/resolve_test.go`.
 - `internal/router/testdata/catalog_seeding_goldens.json`: under the `207 -> 208`
-  BM25 corpus update (rebased onto `#12631`) and `#12697` schema/description
-  upgrade, catalog-free `"get file content"` swaps slots 4 and 5
-  (`get_file_lines`, `search_file_content`); all 14 seeded goldens and all other
-  13 catalog-free goldens remain unchanged.
+  BM25 corpus update (rebased onto `#12631`), catalog-free `"get file content"`
+  swaps slots 4 and 5 (`get_file_lines`, `search_file_content`); all 14 seeded
+  goldens and all other 13 catalog-free goldens remain unchanged, and `#12697`
+  leaves `catalog_seeding_goldens.json` unchanged.
 - Pinned by `TestRegistryReseedEcosystemDepGraph12675`,
   `TestEcosystemDependencyGraphCoversRouteReadKeys`,
   `internal/dispatch.TestEcosystemDependencyGraphRouteResolution`,

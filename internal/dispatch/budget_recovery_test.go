@@ -5,6 +5,7 @@ package dispatch
 
 import (
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -333,6 +334,21 @@ func TestEcosystemDependencyGraphOverBudgetFailsClosedWithToolSpecificHint(t *te
 			if !slices.Contains(actions, wantAction) {
 				t.Errorf("%s: recovery_hint.actions = %v, want action %q", label, actions, wantAction)
 			}
+		}
+		recArgs, ok := hint["recommended_arguments"].(map[string]any)
+		if !ok || recArgs == nil {
+			t.Fatalf("%s: recovery_hint.recommended_arguments = %#v, want map[string]any", label, hint["recommended_arguments"])
+		}
+		wantRecArgs := map[string]any{
+			"include_edges":     false,
+			"include_summaries": false,
+			"limit":             200,
+		}
+		if !reflect.DeepEqual(recArgs, wantRecArgs) {
+			t.Errorf("%s: recovery_hint.recommended_arguments = %#v, want %#v", label, recArgs, wantRecArgs)
+		}
+		if _, hasNoOpMatch := recArgs["match"]; hasNoOpMatch {
+			t.Errorf("%s: recovery_hint.recommended_arguments must not contain no-op match entry, got %#v", label, recArgs["match"])
 		}
 	}
 

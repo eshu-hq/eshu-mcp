@@ -46,8 +46,8 @@ POST_12697_DESC = (
     "entity_count, sorted languages, and top entity_types) loaded in one "
     "batch read. Supports optional match glob patterns (up to 32, matched "
     "against repository name or repo_slug), include_summaries (default true), "
-    "include_edges (default true; set false to omit verbose edges[] while "
-    "keeping compact dependencies[] so full-org graph sync fits under 256 KiB), "
+    "include_edges (default true; when false, omits verbose per-edge objects "
+    "while preserving dependencies[] to reduce payload size), "
     "limit (1..500, default 200), and opaque keyset cursor (returning "
     "next_cursor, has_more, truncated, total_count, and total_repos). Scoped "
     "tokens see only repositories and edges whose endpoints are inside the "
@@ -76,9 +76,9 @@ NEW_12697_PROPERTIES = {
         "default": True,
         "description": (
             "When true (default), each repository includes verbose per-edge "
-            "edges[] objects alongside dependencies[]. When false, edges[] is "
-            "omitted while preserving compact dependencies[] so large scopes "
-            "fit comfortably under the 256 KiB MCP response budget."
+            "edges[] objects alongside dependencies[]. When false, omits "
+            "verbose per-edge objects while preserving dependencies[] to "
+            "reduce payload size."
         ),
         "type": "boolean",
     },
