@@ -197,6 +197,7 @@ NEW_12711_PROPERTIES = {
                 "PROVISIONS_DEPENDENCY_FOR",
                 "READS_CONFIG_FROM",
                 "SATISFIED_BY",
+                "USES_MODULE",
             ],
             "type": "string",
         },

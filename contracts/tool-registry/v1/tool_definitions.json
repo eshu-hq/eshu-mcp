@@ -10093,7 +10093,8 @@
                 "DISCOVERS_CONFIG_IN",
                 "PROVISIONS_DEPENDENCY_FOR",
                 "READS_CONFIG_FROM",
-                "SATISFIED_BY"
+                "SATISFIED_BY",
+                "USES_MODULE"
               ],
               "type": "string"
             },

@@ -13,7 +13,7 @@ import (
 // TestWaveCQueryParityValidation pins edge validation for the Wave C query
 // parity arguments (eshu-hq/eshu#12709, #12710, #12711; Part of
 // eshu-hq/eshu#12639): cursor/org/include_stubs accept their declared shapes,
-// verbs enforces its closed 6-verb enum with maxItems 16, exclude_tools
+// verbs enforces its closed 7-verb enum with maxItems 16, exclude_tools
 // enforces string elements with maxItems 32, and the closed ecosystem schema
 // rejects undeclared keys.
 func TestWaveCQueryParityValidation(t *testing.T) {
@@ -67,7 +67,7 @@ func TestWaveCQueryParityValidation(t *testing.T) {
 		"scope":         "connected",
 		"org":           "eshu-hq",
 		"include_stubs": false,
-		"verbs":         []any{"DEPENDS_ON", "SATISFIED_BY"},
+		"verbs":         []any{"DEPENDS_ON", "SATISFIED_BY", "USES_MODULE"},
 		"exclude_tools": []any{"kustomize", "helm"},
 	}); len(errs) != 0 {
 		t.Errorf("ValidateArguments(graph wave-c filters) = %v, want valid", errs)

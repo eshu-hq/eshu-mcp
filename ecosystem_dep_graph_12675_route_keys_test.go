@@ -115,8 +115,8 @@ func TestEcosystemDependencyGraphCoversRouteReadKeys(t *testing.T) {
 	if !ok {
 		t.Fatalf("Definition(%s).verbs items = %T, want map[string]any", name, verbsProp["items"])
 	}
-	if !reflect.DeepEqual(verbsItems["enum"], []any{"DEPENDS_ON", "DEPLOYS_FROM", "DISCOVERS_CONFIG_IN", "PROVISIONS_DEPENDENCY_FOR", "READS_CONFIG_FROM", "SATISFIED_BY"}) {
-		t.Errorf("Definition(%s).verbs items enum = %#v, want the 6-verb closed vocabulary", name, verbsItems["enum"])
+	if !reflect.DeepEqual(verbsItems["enum"], []any{"DEPENDS_ON", "DEPLOYS_FROM", "DISCOVERS_CONFIG_IN", "PROVISIONS_DEPENDENCY_FOR", "READS_CONFIG_FROM", "SATISFIED_BY", "USES_MODULE"}) {
+		t.Errorf("Definition(%s).verbs items enum = %#v, want the 7-verb closed vocabulary", name, verbsItems["enum"])
 	}
 
 	excludeProp, ok := props["exclude_tools"].(map[string]any)
