@@ -932,48 +932,63 @@ at landing; `tools.json`, `CUTOVER_OWNERSHIP.md`, input schemas, routes,
   `TestDevSecOps106NewToolsCoverRouteReadKeys/count_security_findings`, and
   `Render12631Test`.
 
-## Wave 2-D Ecosystem Dependency Graph Parity (`eshu-hq/eshu#12639` / `#12675`)
+## Wave 2-D Ecosystem Dependency Graph Parity (`eshu-hq/eshu#12639` / `#12675` / `#12697`)
 
 Appendix overlay appending `get_ecosystem_dependency_graph` at 0-based position
-207 (`207 -> 208` tools) after `get_repo_working_context`:
+207 (`207 -> 208` tools) after `get_repo_working_context` (`#12675`), upgraded
+in `#12697` with keyset pagination, compact `include_edges` projection,
+tightened `platform` scope wording, and a tool-specific over-budget recovery
+hint:
 
 - **`get_ecosystem_dependency_graph`** -> `GET /api/v0/ecosystem/dependency-graph`:
-  bounded, single-call ecosystem dependency graph across indexed repositories
+  bounded ecosystem dependency graph across indexed repositories
   (capability `platform_impact.context_overview`). Accepts optional `scope`
   (`platform` | `connected` | `all`, default `connected`), optional `match`
   (array of up to 32 glob strings matched against repository name or
   `repo_slug`, comma-joined into `?match=` when non-empty, fail-closed on
-  non-string or empty elements), and optional `include_summaries` (boolean,
-  default `true`, forwarded as `"true"` / `"false"` when explicitly set;
+  non-string or empty elements), optional `include_summaries` (boolean,
+  default `true`, forwarded as `"true"` / `"false"` when explicitly set),
+  optional `include_edges` (boolean, default `true`, omitting verbose per-edge
+  `edges[]` objects when `false` while keeping compact `dependencies[]`),
+  optional `limit` (integer `1..500`, default `200`), and optional `cursor`
+  (opaque keyset continuation cursor from `data.next_cursor`;
   `additionalProperties: false`, `required: []`, no top-level `anyOf`/`oneOf`,
-  no `maxLength`). Returns `org`, `generated_at`, `scope`, `total_repos`,
-  `truncated`, and `repositories` (each carrying `name`, `repo_slug`, optional
+  no `maxLength`). Returns `org`, `generated_at`, `scope`, `total_count`,
+  `total_repos`, `has_more`, `truncated`, optional `next_cursor`, and
+  `repositories` (each carrying `id`, `name`, `repo_slug`, optional
   `file_count`/`entity_count`/`languages`/`entity_types`, sorted `dependencies`,
-  and outgoing verified cross-repo `edges` including Crossplane `SATISFIED_BY`).
+  and optional outgoing verified cross-repo `edges` including `target_id` and
+  Crossplane `SATISFIED_BY`).
 
 Overlay, validation, and golden details:
 - `docs/source/CUTOVER_OWNERSHIP.md` synced verbatim from upstream
   `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` (SHA-256
   `422218043d28124697ef3248db517b35273bbf474eb165119c8f678266471233`).
-- `scripts/seed/parity_overlays_12675.py` + `scripts/seed/render.py` reproduce
-  `tools.json`, `tool_definitions.json`, and `sweep_resolutions.json`
-  byte-for-byte from pre-`#12675` (207-tool) seed facts
-  (`scripts/seed/test_render_12675.py`).
+- `scripts/seed/parity_overlays_12675.py`, `scripts/seed/parity_overlays_12697.py`,
+  and `scripts/seed/render.py` reproduce `tools.json`, `tool_definitions.json`,
+  and `sweep_resolutions.json` byte-for-byte from pre-`#12675` (207-tool) and
+  pre-`#12697` seed facts (`scripts/seed/test_render_12675.py`,
+  `scripts/seed/test_render_12697.py`).
 - Route dispatch lives in `internal/dispatch/routes_ecosystem.go`
   (`ecosystemDependencyGraphRoute`), bounded summary formatter in
   `internal/dispatch/summaries.go` + `internal/dispatch/summaries_domain.go`
-  (`summarizeEcosystemDependencyGraph`), collector readiness mapping in
+  (`summarizeEcosystemDependencyGraph`), tool-specific over-budget
+  `recovery_hint` in `internal/dispatch/budget_recovery.go` (while opaque
+  keyset pagination stays excluded from `knownListToolSpecs` so over-budget
+  pages fail closed without fabricating cursors), collector readiness mapping in
   `internal/router/readiness_map.go` (`kindsGit`), and full 208-tool bijection
   sweep coverage in `internal/dispatch/testdata/sweep_args.json` +
   `internal/dispatch/resolve_test.go`.
 - `internal/router/testdata/catalog_seeding_goldens.json`: under the `207 -> 208`
-  BM25 corpus update (rebased onto `#12631`), catalog-free `"get file content"`
-  swaps slots 4 and 5 (`get_file_lines`, `search_file_content`); all 14 seeded
-  goldens and all other 13 catalog-free goldens remain unchanged.
+  BM25 corpus update (rebased onto `#12631`) and `#12697` schema/description
+  upgrade, catalog-free `"get file content"` swaps slots 4 and 5
+  (`get_file_lines`, `search_file_content`); all 14 seeded goldens and all other
+  13 catalog-free goldens remain unchanged.
 - Pinned by `TestRegistryReseedEcosystemDepGraph12675`,
   `TestEcosystemDependencyGraphCoversRouteReadKeys`,
   `internal/dispatch.TestEcosystemDependencyGraphRouteResolution`,
   `internal/dispatch.TestEcosystemDependencyGraphDispatchAndSummary`,
+  `internal/dispatch.TestEcosystemDependencyGraphOverBudgetFailsClosedWithToolSpecificHint`,
   `internal/dispatch.TestEcosystemDependencyGraphRouteForwardedKeysDeclaredInSchema`,
   `internal/dispatch.TestSchemaVsHandlerContractParity`,
   `internal/router_test.TestEcosystemDependencyGraph12675SchemaTitleReadinessAndRanking`,

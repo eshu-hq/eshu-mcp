@@ -67,14 +67,18 @@ func ecosystemRoute(toolName string, args map[string]any) (*routecontract.Reques
 }
 
 // ecosystemDependencyGraphRoute maps get_ecosystem_dependency_graph to
-// GET /api/v0/ecosystem/dependency-graph (eshu-hq/eshu#12675). Optional scope
-// and include_summaries forward verbatim when present and non-empty; match
-// joins a non-empty string array with commas and rejects wrong-typed or
-// empty elements fail-closed before issuing a core read.
+// GET /api/v0/ecosystem/dependency-graph (eshu-hq/eshu#12675, #12697). Optional
+// scope, include_summaries, include_edges, limit, and cursor forward verbatim
+// when present and non-empty; match joins a non-empty string array with commas
+// and rejects wrong-typed or empty elements fail-closed before issuing a core
+// read.
 func ecosystemDependencyGraphRoute(args map[string]any) (*routecontract.Request, error) {
 	query := map[string]string{}
 	setVerbatimQueryArg(query, "scope", args)
 	setVerbatimQueryArg(query, "include_summaries", args)
+	setVerbatimQueryArg(query, "include_edges", args)
+	setVerbatimQueryArg(query, "limit", args)
+	setVerbatimQueryArg(query, "cursor", args)
 	matchCSV, hasMatch, err := joinEcosystemMatchArg(args)
 	if err != nil {
 		return nil, err

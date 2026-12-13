@@ -375,15 +375,19 @@ func summarizeEcosystemDependencyGraph(data map[string]any) string {
 		return ""
 	}
 	scope := strings.TrimSpace(stringVal(data, "scope"))
-	_, hasTotal := data["total_repos"]
+	totalCount, hasTotalCount := optionalIntVal(data, "total_count")
+	totalRepos, hasTotalRepos := optionalIntVal(data, "total_repos")
 	_, hasRepos := data["repositories"]
-	if scope == "" && !hasTotal && !hasRepos {
+	if scope == "" && !hasTotalCount && !hasTotalRepos && !hasRepos {
 		return ""
 	}
 
 	org := strings.TrimSpace(stringVal(data, "org"))
-	totalRepos := intVal(data, "total_repos")
-	returnedRepos, edgeCount := countEcosystemGraphReposAndEdges(data["repositories"])
+	total := totalRepos
+	if hasTotalCount && (totalCount > 0 || !hasTotalRepos) {
+		total = totalCount
+	}
+	returnedRepos, edgeCount, depCount, hasEdgesField := countEcosystemGraphReposAndLinks(data["repositories"])
 
 	var header string
 	switch {
@@ -397,34 +401,52 @@ func summarizeEcosystemDependencyGraph(data map[string]any) string {
 		header = "ecosystem dependency graph"
 	}
 
+	linkLabel := fmt.Sprintf("%d edge(s)", edgeCount)
+	if !hasEdgesField && returnedRepos > 0 {
+		linkLabel = fmt.Sprintf("%d dep(s)", depCount)
+	}
+
 	parts := []string{
 		header,
-		fmt.Sprintf("%d/%d repo(s)", returnedRepos, totalRepos),
-		fmt.Sprintf("%d edge(s)", edgeCount),
+		fmt.Sprintf("%d/%d repo(s)", returnedRepos, total),
+		linkLabel,
 	}
-	if boolVal(data, "truncated") {
+	hasMore := boolVal(data, "has_more")
+	truncated := boolVal(data, "truncated") || hasMore
+	if truncated {
 		parts = append(parts, "truncated")
+	}
+	if strings.TrimSpace(stringVal(data, "next_cursor")) != "" {
+		parts = append(parts, "pass next_cursor as cursor for the next page")
 	}
 	return strings.Join(parts, "; ")
 }
 
-func countEcosystemGraphReposAndEdges(raw any) (int, int) {
+func countEcosystemGraphReposAndLinks(raw any) (int, int, int, bool) {
 	switch repos := raw.(type) {
 	case []any:
-		edges := 0
+		edges, deps, hasEdges := 0, 0, false
 		for _, item := range repos {
 			if row, ok := item.(map[string]any); ok {
+				if _, present := row["edges"]; present {
+					hasEdges = true
+				}
 				edges += mcpSliceLen(row, "edges")
+				deps += mcpSliceLen(row, "dependencies")
 			}
 		}
-		return len(repos), edges
+		return len(repos), edges, deps, hasEdges
 	case []map[string]any:
-		edges := 0
+		edges, deps, hasEdges := 0, 0, false
 		for _, row := range repos {
+			if _, present := row["edges"]; present {
+				hasEdges = true
+			}
 			edges += mcpSliceLen(row, "edges")
+			deps += mcpSliceLen(row, "dependencies")
 		}
-		return len(repos), edges
+		return len(repos), edges, deps, hasEdges
 	default:
-		return 0, 0
+		return 0, 0, 0, false
 	}
 }

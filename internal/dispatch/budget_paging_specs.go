@@ -79,6 +79,11 @@ var correlationCursorSpec = listPagingSpec{
 
 // knownListToolSpecs declares deterministic paging contracts for list/search
 // tools whose endpoints support safe whole-row trimming and continuation.
+// Tools that page with opaque server cursors (for example
+// list_kubernetes_resources and get_ecosystem_dependency_graph) are
+// intentionally excluded so over-budget responses fail closed to
+// mcp_response_over_budget with tool-specific recovery guidance rather than
+// fabricating or corrupting opaque cursors.
 var knownListToolSpecs = map[string]listPagingSpec{
 	"find_code":                                  {mode: pagingModeOffset, arrayKey: "results", countKey: "count"},
 	"search_entity_content":                      {mode: pagingModeOffset, arrayKey: "results", countKey: "count", useSourceBound: true},

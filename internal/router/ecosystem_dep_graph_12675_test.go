@@ -33,8 +33,40 @@ func TestEcosystemDependencyGraph12675SchemaTitleReadinessAndRanking(t *testing.
 		"scope":             "platform",
 		"match":             []any{"terraform-stack-*", "api-node-*"},
 		"include_summaries": false,
+		"include_edges":     false,
+		"limit":             500,
+		"cursor":            "eyJuYW1lIjoib3JkZXJzLWFwaSIsImlkIjoicmVwby0xIn0",
 	}); len(errs) != 0 {
 		t.Errorf("ValidateArguments(full valid args) = %v, want valid", errs)
+	}
+	if errs := router.ValidateArguments(def.InputSchema, map[string]any{
+		"limit":         1,
+		"include_edges": true,
+	}); len(errs) != 0 {
+		t.Errorf("ValidateArguments(limit=1, include_edges=true) = %v, want valid", errs)
+	}
+
+	// Out-of-range and wrong-typed limit rejected.
+	for _, badLimit := range []any{0, -1, 501, 1000, "200", 12.5} {
+		if errs := router.ValidateArguments(def.InputSchema, map[string]any{
+			"limit": badLimit,
+		}); len(errs) == 0 {
+			t.Errorf("ValidateArguments(limit=%#v) succeeded, want range/type error", badLimit)
+		}
+	}
+
+	// Non-string cursor rejected.
+	if errs := router.ValidateArguments(def.InputSchema, map[string]any{
+		"cursor": 123,
+	}); len(errs) == 0 {
+		t.Error("ValidateArguments(int cursor) succeeded, want type error")
+	}
+
+	// Non-boolean include_edges rejected.
+	if errs := router.ValidateArguments(def.InputSchema, map[string]any{
+		"include_edges": "false",
+	}); len(errs) == 0 {
+		t.Error("ValidateArguments(string include_edges) succeeded, want type error")
 	}
 
 	// Invalid scope enum rejected.

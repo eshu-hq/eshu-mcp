@@ -10011,14 +10011,30 @@
       "title": "Get Repo Working Context"
     },
     {
-      "description": "Get the bounded, single-call ecosystem dependency graph across indexed repositories. Returns repositories in the requested scope (connected by default for repositories with at least one verified cross-repo edge, platform for data-driven GitOps/IaC/Crossplane repositories, or all indexed repositories visible to the caller), each with its outgoing verified cross-repo edges (including Crossplane SATISFIED_BY), sorted dependencies, and by default a compact content summary (file_count, entity_count, sorted languages, and top entity_types) loaded in one batch read. Supports optional match glob patterns (up to 32, matched against repository name or repo_slug) and include_summaries (true by default; false omits summary fields). Useful for offline dependency graph sync, architecture overviews, and cross-repo dependency analysis in one call. Scoped tokens see only repositories and edges whose endpoints are inside the caller's grant; truncated is true when a bounded repository or edge cap cuts the result.",
+      "description": "Get the bounded ecosystem dependency graph across indexed repositories with deterministic (name, id) keyset pagination and compact projection controls. Returns repositories in the requested scope (connected by default for repositories with at least one verified cross-repo edge, platform for genuine data-driven platform/GitOps/IaC/Crossplane/shared-automation repositories - excluding consumer app repos that only carry K8s/Kustomize/HelmValues overlays or ArgoCD/Kustomize deployment targets - or all indexed repositories visible to the caller), each with canonical id, sorted dependencies, optional outgoing verified cross-repo edges (including target_id and Crossplane SATISFIED_BY; omitted when include_edges is false), and by default a compact content summary (file_count, entity_count, sorted languages, and top entity_types) loaded in one batch read. Supports optional match glob patterns (up to 32, matched against repository name or repo_slug), include_summaries (default true), include_edges (default true; set false to omit verbose edges[] while keeping compact dependencies[] so full-org graph sync fits under 256 KiB), limit (1..500, default 200), and opaque keyset cursor (returning next_cursor, has_more, truncated, total_count, and total_repos). Scoped tokens see only repositories and edges whose endpoints are inside the caller's grant.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "cursor": {
+            "description": "Opaque keyset continuation cursor returned in data.next_cursor from a previous page.",
+            "type": "string"
+          },
+          "include_edges": {
+            "default": true,
+            "description": "When true (default), each repository includes verbose per-edge edges[] objects alongside dependencies[]. When false, edges[] is omitted while preserving compact dependencies[] so large scopes fit comfortably under the 256 KiB MCP response budget.",
+            "type": "boolean"
+          },
           "include_summaries": {
             "default": true,
             "description": "When true (default), each repository carries file_count, entity_count, sorted languages, and top entity_types from one bounded batch summary read. When false, summary fields are omitted.",
             "type": "boolean"
+          },
+          "limit": {
+            "default": 200,
+            "description": "Maximum repositories to return per page (1..500, default 200).",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
           },
           "match": {
             "description": "Optional list of up to 32 glob patterns matched against repository name or repo_slug (for example [\"terraform-stack-*\", \"api-node-*\"]).",
@@ -10030,7 +10046,7 @@
           },
           "scope": {
             "default": "connected",
-            "description": "Repository scope: connected returns indexed repositories with at least one verified cross-repo edge (default), platform returns data-driven platform/GitOps/IaC/Crossplane repositories, all returns every indexed repository visible to the caller.",
+            "description": "Repository scope: connected returns indexed repositories with at least one verified cross-repo edge (default), platform returns genuine data-driven platform/GitOps/IaC/Crossplane/shared-automation repositories (Crossplane XRD/Composition, ArgoCD hubs, Terraform/Terragrunt stacks and modules, Helm charts, and shared workflow/chart providers, excluding consumer app overlay targets), all returns every indexed repository visible to the caller.",
             "enum": [
               "platform",
               "connected",
@@ -12340,7 +12356,7 @@
     },
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
     "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
-    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675 overlays; tools/list serves registry_tools in order.",
+    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697 overlays; tools/list serves registry_tools in order.",
     "repo": "github.com/eshu-hq/eshu",
     "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go"
   }

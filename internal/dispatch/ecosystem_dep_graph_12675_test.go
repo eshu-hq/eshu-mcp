@@ -12,11 +12,11 @@ import (
 )
 
 // TestEcosystemDependencyGraphRouteResolution pins route resolution for
-// get_ecosystem_dependency_graph (eshu-hq/eshu#12675): GET path, optional
-// scope forwarding, comma-joining match string arrays when non-empty,
-// explicit include_summaries true/false forwarding, skipping nil/empty
-// optional values, and fail-closed rejection on wrong-typed or non-string
-// match elements.
+// get_ecosystem_dependency_graph (eshu-hq/eshu#12675, #12697): GET path,
+// optional scope/limit/cursor forwarding, comma-joining match string arrays
+// when non-empty, explicit include_summaries and include_edges true/false
+// forwarding, skipping nil/empty optional values, and fail-closed rejection on
+// wrong-typed or non-string match elements.
 func TestEcosystemDependencyGraphRouteResolution(t *testing.T) {
 	t.Parallel()
 
@@ -31,37 +31,50 @@ func TestEcosystemDependencyGraphRouteResolution(t *testing.T) {
 			wantQuery: map[string]string{},
 		},
 		{
-			name: "scope_match_and_include_summaries_false",
+			name: "scope_match_include_summaries_false_include_edges_false_limit_and_cursor",
 			args: map[string]any{
 				"scope":             "platform",
 				"match":             []any{"terraform-stack-*", "api-node-*"},
 				"include_summaries": false,
+				"include_edges":     false,
+				"limit":             150,
+				"cursor":            "  eyJuYW1lIjoib3JkZXJzLWFwaSJ9  ",
 			},
 			wantQuery: map[string]string{
 				"scope":             "platform",
 				"match":             "terraform-stack-*,api-node-*",
 				"include_summaries": "false",
+				"include_edges":     "false",
+				"limit":             "150",
+				"cursor":            "eyJuYW1lIjoib3JkZXJzLWFwaSJ9",
 			},
 		},
 		{
-			name: "match_string_slice_and_include_summaries_true",
+			name: "match_string_slice_float_limit_and_include_flags_true",
 			args: map[string]any{
 				"scope":             "all",
 				"match":             []string{"  svc-* ", "lib-*"},
 				"include_summaries": true,
+				"include_edges":     true,
+				"limit":             float64(200),
 			},
 			wantQuery: map[string]string{
 				"scope":             "all",
 				"match":             "svc-*,lib-*",
 				"include_summaries": "true",
+				"include_edges":     "true",
+				"limit":             "200",
 			},
 		},
 		{
-			name: "skips_nil_empty_match_whitespace_scope_and_unknown_keys",
+			name: "skips_nil_empty_match_whitespace_scope_cursor_and_unknown_keys",
 			args: map[string]any{
 				"scope":             "   ",
+				"cursor":            " \t ",
+				"limit":             nil,
 				"match":             []any{},
 				"include_summaries": nil,
+				"include_edges":     nil,
 				"unknown_extra":     "must-not-forward",
 			},
 			wantQuery: map[string]string{},
@@ -175,7 +188,10 @@ func TestEcosystemDependencyGraphDispatchAndSummary(t *testing.T) {
 		result, err := dispatchAgainstStub(t, stub, "get_ecosystem_dependency_graph", map[string]any{
 			"scope":             "platform",
 			"match":             []any{"platform-*", "orders-*"},
-			"include_summaries": true,
+			"include_summaries": false,
+			"include_edges":     false,
+			"limit":             2,
+			"cursor":            "cur-1",
 		}, "Bearer [REDACTED]", DefaultOptions())
 		if err != nil {
 			t.Fatalf("Dispatch(get_ecosystem_dependency_graph) error = %v, want nil", err)
@@ -192,7 +208,14 @@ func TestEcosystemDependencyGraphDispatchAndSummary(t *testing.T) {
 		if stub.seenAuth != "Bearer [REDACTED]" {
 			t.Errorf("Authorization = %q, want caller credential verbatim", stub.seenAuth)
 		}
-		for _, wantParam := range []string{"include_summaries=true", "match=platform-%2A%2Corders-%2A", "scope=platform"} {
+		for _, wantParam := range []string{
+			"cursor=cur-1",
+			"include_edges=false",
+			"include_summaries=false",
+			"limit=2",
+			"match=platform-%2A%2Corders-%2A",
+			"scope=platform",
+		} {
 			if !strings.Contains(stub.seenQuery, wantParam) {
 				t.Errorf("query = %q, want substring %q", stub.seenQuery, wantParam)
 			}
@@ -304,6 +327,31 @@ func TestSummarizeEcosystemDependencyGraphEdgeCases(t *testing.T) {
 	if !strings.Contains(minimal, "ecosystem dependency graph; 0/1 repo(s); 0 edge(s)") {
 		t.Errorf("minimal summary = %q, want fallback header with counts", minimal)
 	}
+
+	paginatedCompact := summarizeEcosystemDependencyGraph(map[string]any{
+		"org":         "acme",
+		"scope":       "all",
+		"total_count": float64(508),
+		"total_repos": float64(508),
+		"has_more":    true,
+		"truncated":   true,
+		"next_cursor": "eyJuYW1lIjoicmVwby0yMDAifQ",
+		"repositories": []any{
+			map[string]any{"name": "repo-1", "dependencies": []any{"dep-a", "dep-b"}},
+			map[string]any{"name": "repo-2", "dependencies": []any{"dep-c"}},
+		},
+	})
+	for _, want := range []string{
+		"scope: all",
+		"2/508 repo(s)",
+		"3 dep(s)",
+		"truncated",
+		"next_cursor",
+	} {
+		if !strings.Contains(paginatedCompact, want) {
+			t.Errorf("paginated compact summary = %q, want substring %q", paginatedCompact, want)
+		}
+	}
 }
 
 // TestEcosystemDependencyGraphRouteForwardedKeysDeclaredInSchema binds the
@@ -329,6 +377,9 @@ func TestEcosystemDependencyGraphRouteForwardedKeysDeclaredInSchema(t *testing.T
 		"scope":             "connected",
 		"match":             []any{"terraform-stack-*", "api-node-*"},
 		"include_summaries": false,
+		"include_edges":     false,
+		"limit":             100,
+		"cursor":            "cur-1",
 	})
 	if err != nil {
 		t.Fatalf("ResolveRoute(%s) error = %v, want nil", tool, err)

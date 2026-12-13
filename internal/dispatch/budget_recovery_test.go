@@ -4,6 +4,7 @@
 package dispatch
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -236,5 +237,122 @@ func TestOverBudgetRecoveryHintForListAndRawReadCap(t *testing.T) {
 	clippedRes := overBudgetResult("search_entity_content", defaultToolResponseByteBudget+1, defaultToolResponseByteBudget)
 	if g, ok := clippedRes.Envelope.Error.Details["guidance"].(string); !ok || !strings.Contains(g, "get_entity_content") {
 		t.Errorf("search_entity_content guidance = %q, want get_entity_content note", g)
+	}
+}
+
+// TestEcosystemDependencyGraphOverBudgetFailsClosedWithToolSpecificHint proves
+// get_ecosystem_dependency_graph uses opaque keyset pagination (never trimming
+// rows or fabricating next_cursor) and emits a tool-specific recovery_hint
+// recommending include_summaries: false, include_edges: false, match: [...],
+// and limit/cursor pagination across both post-read and raw read-cap paths.
+func TestEcosystemDependencyGraphOverBudgetFailsClosedWithToolSpecificHint(t *testing.T) {
+	t.Parallel()
+
+	const tool = "get_ecosystem_dependency_graph"
+
+	rows := make([]any, 0, 6)
+	for i := range 6 {
+		rows = append(rows, map[string]any{
+			"id":           fmt.Sprintf("repo-%02d", i),
+			"name":         fmt.Sprintf("service-%02d", i),
+			"repo_slug":    fmt.Sprintf("acme/service-%02d", i),
+			"dependencies": []any{"shared-lib"},
+			"edges": []any{
+				map[string]any{"target": "shared-lib", "verb": "USES_MODULE", "pad": strings.Repeat("e", 1500)},
+			},
+		})
+	}
+	data := map[string]any{
+		"org":          "acme",
+		"scope":        "all",
+		"total_count":  float64(508),
+		"total_repos":  float64(508),
+		"has_more":     true,
+		"truncated":    true,
+		"next_cursor":  "eyJuYW1lIjoic2VydmljZS0wNSIsImlkIjoicmVwby0wNSJ9",
+		"repositories": rows,
+	}
+	env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
+	full := &Result{Value: env, Envelope: env, Shape: resultshape.Structured}
+
+	replaced := applyResponseBudget(full, tool, 4000, nil)
+	if !replaced.IsError || !isOverBudget(replaced) {
+		t.Fatalf("over-budget %s = %+v, want fail-closed mcp_response_over_budget (never fabricate opaque next_cursor)", tool, replaced.Envelope)
+	}
+
+	assertEcosystemOverBudgetHint := func(t *testing.T, label string, errEnv *ErrorEnvelope, renderedText string) {
+		t.Helper()
+		if errEnv == nil || errEnv.Details == nil {
+			t.Fatalf("%s: missing error details", label)
+		}
+		guidance, ok := errEnv.Details["guidance"].(string)
+		if !ok {
+			t.Fatalf("%s: details.guidance = %#v, want string", label, errEnv.Details["guidance"])
+		}
+		hint, ok := errEnv.Details["recovery_hint"].(map[string]any)
+		if !ok || hint == nil {
+			t.Fatalf("%s: details.recovery_hint = %#v, want map[string]any", label, errEnv.Details["recovery_hint"])
+		}
+		if hint["tool"] != tool {
+			t.Errorf("%s: recovery_hint.tool = %v, want %q", label, hint["tool"], tool)
+		}
+		summary, ok := hint["summary"].(string)
+		if !ok || summary == "" {
+			t.Fatalf("%s: recovery_hint.summary = %#v, want non-empty string", label, hint["summary"])
+		}
+		for _, wantSubstr := range []string{
+			"include_summaries: false",
+			"include_edges: false",
+			"match",
+			"limit",
+			"cursor",
+		} {
+			if !strings.Contains(guidance, wantSubstr) {
+				t.Errorf("%s: guidance = %q, want substring %q", label, guidance, wantSubstr)
+			}
+			if !strings.Contains(summary, wantSubstr) {
+				t.Errorf("%s: recovery_hint.summary = %q, want substring %q", label, summary, wantSubstr)
+			}
+			if !strings.Contains(renderedText, wantSubstr) {
+				t.Errorf("%s: rendered text = %q, want substring %q", label, renderedText, wantSubstr)
+			}
+		}
+		actions, ok := hint["actions"].([]string)
+		if !ok || len(actions) < 4 {
+			t.Fatalf("%s: recovery_hint.actions = %#v, want >= 4 concrete actions", label, hint["actions"])
+		}
+		if slices.Equal(actions, []string{"narrow_scope_or_filters"}) {
+			t.Errorf("%s: recovery_hint.actions = %v, must not be generic narrow_scope_or_filters only", label, actions)
+		}
+		for _, wantAction := range []string{
+			"lower_limit_and_paginate_cursor",
+			"disable_include_edges",
+			"disable_include_summaries",
+			"filter_with_match",
+		} {
+			if !slices.Contains(actions, wantAction) {
+				t.Errorf("%s: recovery_hint.actions = %v, want action %q", label, actions, wantAction)
+			}
+		}
+	}
+
+	renderedPostRead := RenderToolResult(tool, replaced)
+	if len(renderedPostRead.Content) == 0 {
+		t.Fatal("RenderToolResult returned empty content")
+	}
+	assertEcosystemOverBudgetHint(t, "post_read_budget", replaced.Envelope.Error, renderedPostRead.Content[0].Text)
+
+	rawErr := &readcontract.OverBudgetError{
+		Method: "GET",
+		Path:   "/api/v0/ecosystem/dependency-graph",
+		Budget: readcontract.DefaultResponseByteBudget,
+	}
+	for _, mode := range []resultshape.Mode{resultshape.Dual, resultshape.Structured} {
+		renderedRaw := ToolErrorResultForCall(mode, tool, rawErr, nil, DefaultOptions().ResponseByteBudget)
+		rawEnv, ok := renderedRaw.StructuredContent.(*ResponseEnvelope)
+		if !ok || rawEnv == nil || rawEnv.Error == nil {
+			t.Fatalf("raw ErrOverBudget (%s): missing error envelope", mode)
+		}
+		assertEcosystemOverBudgetHint(t, "raw_err_"+string(mode), rawEnv.Error, renderedRaw.Content[0].Text)
 	}
 }
