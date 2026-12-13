@@ -38,10 +38,12 @@ func Route(toolName string, args routecontract.Arguments) (routecontract.Request
 }
 
 // advisoriesRequest maps list_advisories to the vulnerability-intelligence
-// catalog route GET /api/v0/supply-chain/advisories. kev is three-state: an
-// omitted kev is not forwarded, an explicit false excludes KEV rows, and a
-// non-boolean kev is refused here rather than silently widening the read.
-// after_cvss is forwarded only when set; it pairs with after_advisory_key.
+// catalog route GET /api/v0/supply-chain/advisories. An omitted kev is not
+// forwarded, an explicit boolean is forwarded verbatim as "true"/"false" (on
+// the catalog route kev=true limits results to CISA KEV advisories while
+// kev=false lists all advisories), and a non-boolean kev is refused here
+// rather than silently widening the read. after_cvss is forwarded only when
+// set; it pairs with after_advisory_key.
 func advisoriesRequest(args routecontract.Arguments) (routecontract.Request, error) {
 	query := map[string]string{
 		"after_advisory_key": args.String("after_advisory_key"),

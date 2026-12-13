@@ -110,10 +110,10 @@ func TestRouteVulnerabilityDetailEscapesAdvisoryID(t *testing.T) {
 	}
 }
 
-// TestRouteAdvisoriesKEVThreeState proves kev stays absent when unset and an
-// explicit false is forwarded (it excludes KEV rows rather than disabling the
-// filter), and that a non-boolean kev fails closed with a typed error instead
-// of being dropped into an unfiltered catalog read.
+// TestRouteAdvisoriesKEVThreeState proves kev stays absent when unset, an
+// explicit boolean is forwarded verbatim as "true"/"false", and a non-boolean
+// kev fails closed with a typed error instead of being dropped into an
+// unfiltered catalog read.
 func TestRouteAdvisoriesKEVThreeState(t *testing.T) {
 	t.Parallel()
 
