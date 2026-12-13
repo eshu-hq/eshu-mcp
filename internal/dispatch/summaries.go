@@ -84,6 +84,30 @@ func summarizeToolText(toolName string, envelope *ResponseEnvelope) string {
 		body = summarizeFleetList(data, "escalation_policies", "escalation policy(s)", "name")
 	case "get_oncall_schedule":
 		body = summarizeOnCallScheduleList(data)
+	case "list_container_images":
+		body = summarizeFleetList(data, "images", "container image(s)", "digest")
+	case "list_package_dependency_chains":
+		body = summarizeFleetList(data, "chains", "package dependency chain(s)", "package_name")
+	case "list_dependencies":
+		body = summarizeFleetList(data, "dependencies", "package dependency edge(s)", "related_package")
+	case "list_repository_manifest_dependencies":
+		body = summarizeFleetList(data, "dependencies", "declared manifest dependency(s)", "package_name")
+	case "list_advisories":
+		body = summarizeFleetList(data, "advisories", "advisory(s)", "advisory_key")
+	case "get_vulnerability_detail":
+		body = summarizeVulnerabilityDetail(data)
+	case "list_sbom_components":
+		body = summarizeFleetList(data, "components", "SBOM component(s)", "purl")
+	case "list_code_scanning_alerts":
+		body = summarizeFleetList(data, "alerts", "code scanning alert(s)", "rule_id")
+	case "list_secret_scanning_alerts":
+		// secret_type is the detector pattern id, never a secret value; no
+		// other alert field (location, commit, URL) reaches the summary.
+		body = summarizeFleetList(data, "alerts", "metadata-only secret scanning alert(s)", "secret_type")
+	case "list_ci_cd_runs":
+		body = summarizeFleetList(data, "runs", "CI/CD run(s)", "workflow_name")
+	case "list_ci_cd_deployments":
+		body = summarizeFleetList(data, "deployments", "CI/CD deployment(s)", "environment")
 	case "resolve_resource_owners":
 		body = summarizeOwnershipResolve(data)
 	case "count_compute_posture":

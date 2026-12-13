@@ -2,6 +2,7 @@ package dispatch
 
 import (
 	supplychainevidencetools "github.com/eshu-hq/eshu-mcp/internal/dispatch/supply/chain/evidence"
+	supplychainreadmodeltools "github.com/eshu-hq/eshu-mcp/internal/dispatch/supply/chain/readmodel"
 	"github.com/eshu-hq/eshu-mcp/internal/routecontract"
 )
 
@@ -16,4 +17,16 @@ import (
 // file this extraction actually removes.
 func supplyChainEvidenceRoute(toolName string, args map[string]any) (*routecontract.Request, bool) {
 	return adaptChildRoute(supplychainevidencetools.Route(toolName, routecontract.Arguments(args)))
+}
+
+// supplyChainReadModelRoute adapts the supply-chain read-model child package's
+// requests (eshu-hq/eshu#12259) into the root dispatcher's transport route,
+// propagating typed parameter validation errors such as a non-boolean kev.
+func supplyChainReadModelRoute(toolName string, args map[string]any) (*routecontract.Request, bool, error) {
+	request, handled, err := supplychainreadmodeltools.Route(toolName, routecontract.Arguments(args))
+	if !handled || err != nil {
+		return nil, handled, err
+	}
+	adapted, handled := adaptChildRoute(request, handled)
+	return adapted, handled, nil
 }

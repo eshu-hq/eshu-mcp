@@ -21,7 +21,7 @@ whole argument map verbatim (a pass-through).
 
 `#86` honors `additionalProperties: false` in the validator and declares it on
 the router pair, so this claim is the compatibility proof that closing those
-schemas cannot refuse a key the route needs. Among the 208 target tools,
+schemas cannot refuse a key the route needs. Among the 219 target tools,
 `trace_repo_to_infrastructure` (`eshu-hq/eshu#12222`),
 `list_deployment_config_inventory` (`eshu-hq/eshu#12308`),
 `list_toxic_exposure_combinations` (`eshu-hq/eshu#12306`),
@@ -76,9 +76,9 @@ Pinned by `TestRouterPairCoversRouteReadKeys` in `closed_world_schema_test.go`,
 `internal/dispatch.TestToxicAndHostBlastRouteForwardedKeysDeclaredInSchema`, and
 `internal/dispatch.TestSecurityFindingsRouteForwardedKeysDeclaredInSchema`.
 
-## Route-read audit (208/208, from eshu-hq/eshu-mcp#73 + eshu-hq/eshu#12223 + #12224 + #12225 + #12222 + #12308 + #12306 + #12406 + #12232 + eshu-hq/eshu-mcp#106 + eshu-hq/eshu#12237 + eshu-hq/eshu#12459 + eshu-hq/eshu#12458 + eshu-hq/eshu#12645 + eshu-hq/eshu#12675)
+## Route-read audit (219/219, from eshu-hq/eshu-mcp#73 + eshu-hq/eshu#12223 + #12224 + #12225 + #12222 + #12308 + #12306 + #12406 + #12232 + eshu-hq/eshu-mcp#106 + eshu-hq/eshu#12237 + eshu-hq/eshu#12459 + eshu-hq/eshu#12458 + eshu-hq/eshu#12645 + eshu-hq/eshu#12675 + eshu-hq/eshu#12259)
 
-Every one of the 208 registered tools was read against its route (the 173
+Every one of the 219 registered tools was read against its route (the 173
 from the `#73` audit, the three cloud/IaC resource tools added in
 `eshu-hq/eshu#12223` at `21101490ed`, the three DNS/Terraform catalog
 tools added in `eshu-hq/eshu#12224` and `eshu-hq/eshu#12225`,
@@ -101,8 +101,16 @@ keys, and `count_compute_posture` + `list_compute_posture` +
 `list_trusted_advisor_checks` + `list_trusted_advisor_resources` +
 `count_ssm_host_inventory` added in `eshu-hq/eshu#12458` alongside the
 `list_ssm_host_inventory` platform/EOL filters, `get_repo_working_context`
-added in `eshu-hq/eshu#12645`, and `get_ecosystem_dependency_graph` added in
-`eshu-hq/eshu#12675`, which
+added in `eshu-hq/eshu#12645`, `get_ecosystem_dependency_graph` added in
+`eshu-hq/eshu#12675`, and the eleven supply-chain parity tools added in
+`eshu-hq/eshu#12259` (`list_container_images`,
+`list_package_dependency_chains`, `list_dependencies`,
+`list_repository_manifest_dependencies`, `list_advisories`,
+`get_vulnerability_detail`, `list_sbom_components`,
+`list_code_scanning_alerts`, `list_secret_scanning_alerts`,
+`list_ci_cd_runs`, and `list_ci_cd_deployments`, each forwarding exactly its
+declared keys, pinned by `internal/dispatch.TestSchemaVsHandlerContractParity`),
+which
 introduce zero undeclared route reads — pinned directly against the dispatcher
 filter lists and resolved request maps by
 `internal/dispatch.TestCloudAndIaCResourceRouteForwardedKeysDeclaredInSchema`,
@@ -151,7 +159,7 @@ and `#12314` `group_by`/`order` keys on `search_file_content`, pinned by
 `TestAdvisoryEvidenceDeclaresDetailAndLimit10` and
 `TestSearchFileContentDeclaresGroupByAndOrder`) and the 3 pass-through tools
 explicitly declare
-`additionalProperties: true`. Among the 208 target tools,
+`additionalProperties: true`. Among the 219 target tools,
 `trace_repo_to_infrastructure`, `list_deployment_config_inventory`,
 `list_toxic_exposure_combinations`, `investigate_host_blast_radius`,
 `list_security_findings`, `count_security_findings`,

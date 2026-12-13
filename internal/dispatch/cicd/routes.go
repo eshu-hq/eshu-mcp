@@ -6,8 +6,8 @@ import (
 	"github.com/eshu-hq/eshu-mcp/internal/routecontract"
 )
 
-// Route selects the internal HTTP request for a CI/CD run-correlation tool
-// without executing it. It reports handled only for tools owned by this package.
+// Route selects the internal HTTP request for a CI/CD tool without executing
+// it. It reports handled only for tools owned by this package.
 func Route(toolName string, args routecontract.Arguments) (routecontract.Request, bool) {
 	switch toolName {
 	case "list_ci_cd_run_correlations":
@@ -16,9 +16,49 @@ func Route(toolName string, args routecontract.Arguments) (routecontract.Request
 		return aggregateCountRequest(args), true
 	case "get_ci_cd_run_correlation_inventory":
 		return aggregateInventoryRequest(args), true
+	case "list_ci_cd_runs":
+		return runsRequest(args), true
+	case "list_ci_cd_deployments":
+		return deploymentsRequest(args), true
 	default:
 		return routecontract.Request{}, false
 	}
+}
+
+// runsRequest maps list_ci_cd_runs to GET /api/v0/ci-cd/runs, served from the
+// indexed cicd_runs_current read model (eshu-hq/eshu#12259). cursor is the
+// opaque filter-bound keyset token; limit defaults to 50 and the handler owns
+// the 1-200 bound.
+func runsRequest(args routecontract.Arguments) routecontract.Request {
+	return routecontract.Request{Method: "GET", Path: "/api/v0/ci-cd/runs", Query: map[string]string{
+		"branch":        args.String("branch"),
+		"commit_sha":    args.String("commit_sha"),
+		"cursor":        args.String("cursor"),
+		"environment":   args.String("environment"),
+		"limit":         strconv.Itoa(args.IntOr("limit", 50)),
+		"provider":      args.String("provider"),
+		"repository_id": args.String("repository_id"),
+		"scope_id":      args.String("scope_id"),
+		"status":        args.String("status"),
+		"workflow_name": args.String("workflow_name"),
+	}}
+}
+
+// deploymentsRequest maps list_ci_cd_deployments to
+// GET /api/v0/ci-cd/deployments, served from the indexed
+// cicd_deployments_current read model (eshu-hq/eshu#12259).
+func deploymentsRequest(args routecontract.Arguments) routecontract.Request {
+	return routecontract.Request{Method: "GET", Path: "/api/v0/ci-cd/deployments", Query: map[string]string{
+		"branch":        args.String("branch"),
+		"commit_sha":    args.String("commit_sha"),
+		"cursor":        args.String("cursor"),
+		"environment":   args.String("environment"),
+		"limit":         strconv.Itoa(args.IntOr("limit", 50)),
+		"provider":      args.String("provider"),
+		"repository_id": args.String("repository_id"),
+		"scope_id":      args.String("scope_id"),
+		"status":        args.String("status"),
+	}}
 }
 
 func runCorrelationsRequest(args routecontract.Arguments) routecontract.Request {

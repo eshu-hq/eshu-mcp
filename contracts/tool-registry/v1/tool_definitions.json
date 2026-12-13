@@ -230,6 +230,9 @@
     },
     "get_supply_chain_impact_inventory": {},
     "get_surface_inventory": {},
+    "get_vulnerability_detail": {
+      "advisory_id": "<advisory_id>"
+    },
     "get_vulnerability_scanner_read_contract": {},
     "get_workload_context": {
       "workload_id": "<workload_id>"
@@ -266,16 +269,20 @@
       "generation_id": "<generation_id>",
       "scope_id": "<scope_id>"
     },
+    "list_advisories": {},
     "list_advisory_evidence": {},
     "list_aws_runtime_drift_findings": {},
     "list_changed_since_poisoned_links": {
       "limit": 1,
       "timeout_ms": 1
     },
+    "list_ci_cd_deployments": {},
     "list_ci_cd_run_correlations": {},
+    "list_ci_cd_runs": {},
     "list_cloud_resource_inventory": {},
     "list_cloud_resources": {},
     "list_cloud_runtime_drift_findings": {},
+    "list_code_scanning_alerts": {},
     "list_codeowners_ownership": {},
     "list_collector_extraction_readiness": {},
     "list_collectors": {},
@@ -286,10 +293,12 @@
       "repository_id": "<repository_id>",
       "tag": "<tag>"
     },
+    "list_container_images": {},
     "list_dead_letter_work_items": {
       "limit": 1,
       "timeout_ms": 1
     },
+    "list_dependencies": {},
     "list_deployment_config_inventory": {},
     "list_dns_records": {},
     "list_documentation_facts": {},
@@ -307,6 +316,9 @@
     "list_observability_dashboards": {},
     "list_observability_rules": {},
     "list_observability_signals": {},
+    "list_package_dependency_chains": {
+      "repository_id": "<repository_id>"
+    },
     "list_package_registry_correlations": {},
     "list_package_registry_dependencies": {},
     "list_package_registry_packages": {
@@ -333,8 +345,13 @@
     "list_repository_files": {
       "repo_id": "<repo_id>"
     },
+    "list_repository_manifest_dependencies": {
+      "repository_id": "<repository_id>"
+    },
     "list_runtime_version_declarations": {},
     "list_sbom_attestation_attachments": {},
+    "list_sbom_components": {},
+    "list_secret_scanning_alerts": {},
     "list_secrets_iam_identity_trust_chains": {},
     "list_secrets_iam_posture_gaps": {},
     "list_secrets_iam_privilege_posture_observations": {},
@@ -10107,6 +10124,459 @@
       },
       "name": "get_ecosystem_dependency_graph",
       "title": "Get Ecosystem Dependency Graph"
+    },
+    {
+      "description": "List container images (OCI) from the authoritative graph inventory, ordered deterministically by digest then uid with offset continuation. Filter optionally by digest, OCI repository_id, or source tag.",
+      "inputSchema": {
+        "properties": {
+          "digest": {
+            "description": "Optional image digest filter such as sha256:...",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum container images to return per page.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based result offset for continuation.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "repository_id": {
+            "description": "Optional OCI repository identity such as oci-registry://registry.example/team/api.",
+            "type": "string"
+          },
+          "tag": {
+            "description": "Optional source image tag filter such as 1.2.3.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_container_images",
+      "title": "List Container Images"
+    },
+    {
+      "description": "List consumer-repository to package to inferred publisher-repository dependency chains anchored by repository_id with keyset pagination. Consumption legs are canonical correlations; publisher legs are provenance-only and explicitly flagged.",
+      "inputSchema": {
+        "properties": {
+          "after_correlation_id": {
+            "description": "Correlation ID from next_cursor when continuing a truncated page.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum dependency chains to return per page.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "repository_id": {
+            "description": "Canonical repository ID or human repository selector (name, slug, path, or remote URL). Required.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository_id"
+        ],
+        "type": "object"
+      },
+      "name": "list_package_dependency_chains",
+      "title": "List Package Dependency Chains"
+    },
+    {
+      "description": "List package-native dependency edges from the authoritative graph in either forward ('what does package X depend on') or reverse ('who depends on package X') direction with deterministic keyset pagination. package is required for direction=reverse.",
+      "inputSchema": {
+        "properties": {
+          "after_edge": {
+            "description": "Cursor edge ID from next_cursor; must be paired with after_name.",
+            "type": "string"
+          },
+          "after_name": {
+            "description": "Cursor name from next_cursor; must be paired with after_edge.",
+            "type": "string"
+          },
+          "direction": {
+            "default": "forward",
+            "description": "Traversal direction: forward (default) lists dependencies of a package; reverse lists dependents of a package (requires package).",
+            "enum": [
+              "forward",
+              "reverse"
+            ],
+            "type": "string"
+          },
+          "ecosystem": {
+            "description": "Optional package ecosystem filter such as npm, pypi, maven, cargo, or golang.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum dependency edges to return per page.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "package": {
+            "description": "Normalized package name anchor. Required when direction=reverse.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_dependencies",
+      "title": "List Dependencies"
+    },
+    {
+      "description": "List declared manifest dependencies for one repository from active-generation git content-entity facts with (observed_at, fact_id) keyset pagination. Ranges are declared, not resolved versions.",
+      "inputSchema": {
+        "properties": {
+          "after_fact_id": {
+            "description": "Fact ID from next_cursor; must be paired with after_observed_at.",
+            "type": "string"
+          },
+          "after_observed_at": {
+            "description": "RFC 3339 timestamp from next_cursor; must be paired with after_fact_id.",
+            "type": "string"
+          },
+          "include_dev_dependencies": {
+            "default": false,
+            "description": "Include development-only dependencies in addition to runtime dependencies.",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum manifest dependencies to return per page.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "repository_id": {
+            "description": "Canonical repository ID to list declared manifest dependencies for. Required.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "repository_id"
+        ],
+        "type": "object"
+      },
+      "name": "list_repository_manifest_dependencies",
+      "title": "List Repository Manifest Dependencies"
+    },
+    {
+      "description": "Browse the known vulnerability-intelligence catalog ordered by descending CVSS score then ascending advisory key with keyset pagination. Rows are summary-only source intelligence and do not imply repository, image, workload, or deployment impact; use list_supply_chain_impact_findings for owned impact.",
+      "inputSchema": {
+        "properties": {
+          "after_advisory_key": {
+            "description": "Keyset cursor advisory key from next_cursor; must be paired with after_cvss.",
+            "type": "string"
+          },
+          "after_cvss": {
+            "description": "Keyset cursor CVSS score from next_cursor; must be paired with after_advisory_key.",
+            "type": "number"
+          },
+          "ecosystem": {
+            "description": "Optional affected-package ecosystem filter (case-insensitive), e.g. npm, pypi, maven.",
+            "type": "string"
+          },
+          "kev": {
+            "description": "When true, limits results to advisories in the CISA KEV catalog.",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum advisories to return per page.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "q": {
+            "description": "Optional prefix match against canonical advisory ID, CVE ID, GHSA ID, package ID, or PURL.",
+            "type": "string"
+          },
+          "severity": {
+            "description": "Optional canonical severity filter (case-insensitive), e.g. CRITICAL, HIGH, MEDIUM, LOW.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_advisories",
+      "title": "List Advisories"
+    },
+    {
+      "description": "Return full source-evidence advisory detail for one canonical advisory ID, GHSA ID, or CVE ID, including CVSS, EPSS, KEV, CWE, references, and affected packages. Does not join repository, service, or workload impact.",
+      "inputSchema": {
+        "properties": {
+          "advisory_id": {
+            "description": "Canonical advisory ID, GHSA ID, or CVE ID (e.g. CVE-2026-1234 or GHSA-xxxx-yyyy-zzzz). Required.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "advisory_id"
+        ],
+        "type": "object"
+      },
+      "name": "get_vulnerability_detail",
+      "title": "Get Vulnerability Detail"
+    },
+    {
+      "description": "List current-state SBOM components from the indexed sbom_components_current read model with deterministic cursor pagination. Filter by PURL, ecosystem, package_name, version, subject_digest, license, repository_id, workload_id, or scope_id.",
+      "inputSchema": {
+        "properties": {
+          "cursor": {
+            "description": "Opaque pagination cursor returned as next_cursor from a previous truncated page.",
+            "type": "string"
+          },
+          "ecosystem": {
+            "description": "Optional package ecosystem filter such as npm, pypi, maven, golang, or cargo.",
+            "type": "string"
+          },
+          "license": {
+            "description": "Optional SPDX license identifier filter matched against component licenses.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum SBOM components to return per page.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "package_name": {
+            "description": "Optional exact package name filter.",
+            "type": "string"
+          },
+          "purl": {
+            "description": "Optional exact Package URL filter such as pkg:npm/lodash@4.17.21.",
+            "type": "string"
+          },
+          "repository_id": {
+            "description": "Optional canonical repository ID or human repository selector.",
+            "type": "string"
+          },
+          "scope_id": {
+            "description": "Optional ingestion scope ID filter.",
+            "type": "string"
+          },
+          "subject_digest": {
+            "description": "Optional image or artifact subject digest filter (sha256:...).",
+            "type": "string"
+          },
+          "version": {
+            "description": "Optional exact package version filter.",
+            "type": "string"
+          },
+          "workload_id": {
+            "description": "Optional reducer-admitted workload ID filter.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_sbom_components",
+      "title": "List SBOM Components"
+    },
+    {
+      "description": "List metadata-only code scanning alerts from the indexed security_scanning_alerts_current read model, ordered newest first by provider_updated_at then alert_key with cursor pagination. Filter by repository_id, state, severity, rule_id, provider, or scope_id.",
+      "inputSchema": {
+        "properties": {
+          "cursor": {
+            "description": "Opaque pagination cursor returned as next_cursor from a previous truncated page.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum code scanning alerts to return per page.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "provider": {
+            "description": "Optional scanning provider filter such as github.",
+            "type": "string"
+          },
+          "repository_id": {
+            "description": "Optional canonical repository ID or human repository selector.",
+            "type": "string"
+          },
+          "rule_id": {
+            "description": "Optional static analysis rule identifier filter.",
+            "type": "string"
+          },
+          "scope_id": {
+            "description": "Optional ingestion scope ID filter.",
+            "type": "string"
+          },
+          "severity": {
+            "description": "Optional severity filter such as critical, high, medium, low, warning, or note.",
+            "type": "string"
+          },
+          "state": {
+            "description": "Optional alert state filter such as open, dismissed, or fixed.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_code_scanning_alerts",
+      "title": "List Code Scanning Alerts"
+    },
+    {
+      "description": "List strictly metadata-only secret scanning alerts from the indexed security_scanning_alerts_current read model, ordered newest first by provider_updated_at then alert_key with cursor pagination. Never returns raw secrets, matched snippets, SARIF messages, or free-text dismissal comments.",
+      "inputSchema": {
+        "properties": {
+          "cursor": {
+            "description": "Opaque pagination cursor returned as next_cursor from a previous truncated page.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum secret scanning alerts to return per page.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "provider": {
+            "description": "Optional scanning provider filter such as github.",
+            "type": "string"
+          },
+          "repository_id": {
+            "description": "Optional canonical repository ID or human repository selector.",
+            "type": "string"
+          },
+          "resolution": {
+            "description": "Optional structured alert resolution classification such as revoked, false_positive, wont_fix, or used_in_tests.",
+            "type": "string"
+          },
+          "scope_id": {
+            "description": "Optional ingestion scope ID filter.",
+            "type": "string"
+          },
+          "secret_type": {
+            "description": "Optional detector pattern identifier (never a raw secret value).",
+            "type": "string"
+          },
+          "state": {
+            "description": "Optional alert state filter such as open or resolved.",
+            "type": "string"
+          },
+          "validity": {
+            "description": "Optional provider secret validity classification such as active, inactive, or unknown.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_secret_scanning_alerts",
+      "title": "List Secret Scanning Alerts"
+    },
+    {
+      "description": "List current-state CI/CD workflow runs from the indexed cicd_runs_current read model, ordered newest first by started_at then (scope_id, provider, run_id, run_attempt) with cursor pagination. Filter by repository_id, workflow_name, commit_sha, branch, environment, status, provider, or scope_id.",
+      "inputSchema": {
+        "properties": {
+          "branch": {
+            "description": "Optional git branch filter.",
+            "type": "string"
+          },
+          "commit_sha": {
+            "description": "Optional commit SHA filter.",
+            "type": "string"
+          },
+          "cursor": {
+            "description": "Opaque pagination cursor returned as next_cursor from a previous truncated page.",
+            "type": "string"
+          },
+          "environment": {
+            "description": "Optional declared CI environment filter.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum CI/CD runs to return per page.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "provider": {
+            "description": "Optional CI/CD provider filter such as github_actions or gitlab_ci.",
+            "type": "string"
+          },
+          "repository_id": {
+            "description": "Optional canonical repository ID or human repository selector.",
+            "type": "string"
+          },
+          "scope_id": {
+            "description": "Optional ingestion scope ID filter.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Optional provider run status filter such as queued, in_progress, completed, or waiting.",
+            "type": "string"
+          },
+          "workflow_name": {
+            "description": "Optional CI/CD workflow name filter.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_ci_cd_runs",
+      "title": "List CI/CD Runs"
+    },
+    {
+      "description": "List current-state CI/CD deployments from the indexed cicd_deployments_current read model, ordered newest first by provider_created_at then (scope_id, provider, deployment_id) with cursor pagination. Filter by repository_id, environment, commit_sha, branch, status, provider, or scope_id.",
+      "inputSchema": {
+        "properties": {
+          "branch": {
+            "description": "Optional deployed git ref/branch filter.",
+            "type": "string"
+          },
+          "commit_sha": {
+            "description": "Optional deployed commit SHA filter.",
+            "type": "string"
+          },
+          "cursor": {
+            "description": "Opaque pagination cursor returned as next_cursor from a previous truncated page.",
+            "type": "string"
+          },
+          "environment": {
+            "description": "Optional target deployment environment filter.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum CI/CD deployments to return per page.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "provider": {
+            "description": "Optional CI/CD provider filter such as github.",
+            "type": "string"
+          },
+          "repository_id": {
+            "description": "Optional canonical repository ID or human repository selector.",
+            "type": "string"
+          },
+          "scope_id": {
+            "description": "Optional ingestion scope ID filter.",
+            "type": "string"
+          },
+          "status": {
+            "description": "Optional deployment status filter such as success, failure, in_progress, queued, error, or inactive.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_ci_cd_deployments",
+      "title": "List CI/CD Deployments"
     }
   ],
   "router_catalog": {
@@ -11204,6 +11674,15 @@
         "implemented vs partial surfaces"
       ]
     },
+    "get_vulnerability_detail": {
+      "canonical": false,
+      "cost": "low",
+      "intents": [
+        "get vulnerability detail",
+        "cve or ghsa advisory evidence detail",
+        "cvss epss kev details for cve"
+      ]
+    },
     "get_vulnerability_scanner_read_contract": {
       "canonical": false,
       "cost": "low",
@@ -11397,6 +11876,15 @@
         "admission state for anchor"
       ]
     },
+    "list_advisories": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "list vulnerability advisories",
+        "browse cve catalog",
+        "kev advisories by severity or ecosystem"
+      ]
+    },
     "list_advisory_evidence": {
       "canonical": false,
       "cost": "moderate",
@@ -11427,6 +11915,15 @@
         "stuck changed since scope"
       ]
     },
+    "list_ci_cd_deployments": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "list ci cd deployments",
+        "recent deployments by environment",
+        "production deployments for repository"
+      ]
+    },
     "list_ci_cd_run_correlations": {
       "canonical": true,
       "cost": "moderate",
@@ -11436,6 +11933,15 @@
         "which build produced this image",
         "deployment runs by environment",
         "workflow run for artifact digest"
+      ]
+    },
+    "list_ci_cd_runs": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "list ci cd workflow runs",
+        "github actions runs by branch or commit",
+        "failed workflow runs for repository"
       ]
     },
     "list_cloud_resource_inventory": {
@@ -11467,6 +11973,15 @@
         "aws gcp azure drift findings",
         "resources that drifted from code",
         "multi cloud drift list"
+      ]
+    },
+    "list_code_scanning_alerts": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "list code scanning alerts",
+        "codeql static analysis alerts",
+        "open code scanning findings for repository"
       ]
     },
     "list_codeowners_ownership": {
@@ -11540,6 +12055,15 @@
         "tag to digest timeline"
       ]
     },
+    "list_container_images": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "list container images",
+        "oci container images in graph",
+        "images by digest or tag"
+      ]
+    },
     "list_dead_letter_work_items": {
       "canonical": true,
       "cost": "low",
@@ -11549,6 +12073,15 @@
         "why is work stuck",
         "dead lettered reducer domains",
         "failure class counts"
+      ]
+    },
+    "list_dependencies": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "list package dependencies",
+        "forward and reverse package dependencies",
+        "what depends on package"
       ]
     },
     "list_deployment_config_inventory": {
@@ -11723,6 +12256,15 @@
         "loki tempo telemetry signals"
       ]
     },
+    "list_package_dependency_chains": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "package dependency chains for repository",
+        "consumer to publisher dependency chain",
+        "which repository publishes this package"
+      ]
+    },
     "list_package_registry_correlations": {
       "canonical": false,
       "cost": "moderate",
@@ -11827,6 +12369,15 @@
         "repo file listing"
       ]
     },
+    "list_repository_manifest_dependencies": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "declared manifest dependencies for repository",
+        "package.json go.mod requirements dependencies",
+        "manifest dependency ranges in repo"
+      ]
+    },
     "list_runtime_version_declarations": {
       "canonical": false,
       "cost": "moderate",
@@ -11847,6 +12398,24 @@
         "sbom attachment evidence",
         "which images have an sbom",
         "provenance attestations"
+      ]
+    },
+    "list_sbom_components": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "list sbom components",
+        "packages inside sbom by purl or license",
+        "sbom inventory for image or repository"
+      ]
+    },
+    "list_secret_scanning_alerts": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "list secret scanning alerts",
+        "metadata only secret scanning alerts",
+        "leaked credential alerts for repository"
       ]
     },
     "list_secrets_iam_identity_trust_chains": {
@@ -12403,7 +12972,7 @@
     },
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
     "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
-    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711 overlays; tools/list serves registry_tools in order.",
+    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259 overlays; tools/list serves registry_tools in order.",
     "repo": "github.com/eshu-hq/eshu",
     "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go"
   }

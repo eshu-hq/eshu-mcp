@@ -88,8 +88,8 @@
         "search_file_content",
         "get_file_content",
         "investigate_code_topic",
-        "resolve_entity",
-        "search_entity_content"
+        "search_entity_content",
+        "resolve_entity"
       ]
     },
     {
@@ -117,15 +117,15 @@
         "get_file_content",
         "get_entity_content",
         "list_repository_files",
-        "search_file_content",
-        "get_file_lines"
+        "get_file_lines",
+        "search_file_content"
       ],
       "seeded_top5": [
         "get_file_content",
         "search_file_content",
         "list_repository_files",
         "get_entity_content",
-        "resolve_entity"
+        "get_file_lines"
       ]
     },
     {

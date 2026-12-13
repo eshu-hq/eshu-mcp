@@ -1820,6 +1820,17 @@
       }
     }
   ],
+  "get_vulnerability_detail": [
+    {
+      "arguments": {
+        "advisory_id": "CVE-2026-0001"
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/supply-chain/vulnerabilities/CVE-2026-0001"
+    }
+  ],
   "get_vulnerability_scanner_read_contract": [
     {
       "arguments": {
@@ -2170,6 +2181,24 @@
       }
     }
   ],
+  "list_advisories": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/supply-chain/advisories",
+      "query": {
+        "after_advisory_key": "",
+        "ecosystem": "",
+        "limit": "5",
+        "q": "",
+        "severity": ""
+      }
+    }
+  ],
   "list_advisory_evidence": [
     {
       "arguments": {
@@ -2229,6 +2258,28 @@
       "path": "/api/v0/admin/changed-since/poisoned-links/query"
     }
   ],
+  "list_ci_cd_deployments": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/ci-cd/deployments",
+      "query": {
+        "branch": "",
+        "commit_sha": "",
+        "cursor": "",
+        "environment": "",
+        "limit": "5",
+        "provider": "",
+        "repository_id": "",
+        "scope_id": "",
+        "status": ""
+      }
+    }
+  ],
   "list_ci_cd_run_correlations": [
     {
       "arguments": {
@@ -2252,6 +2303,29 @@
         "repository_id": "",
         "run_id": "",
         "scope_id": "$SCOPE"
+      }
+    }
+  ],
+  "list_ci_cd_runs": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/ci-cd/runs",
+      "query": {
+        "branch": "",
+        "commit_sha": "",
+        "cursor": "",
+        "environment": "",
+        "limit": "5",
+        "provider": "",
+        "repository_id": "",
+        "scope_id": "",
+        "status": "",
+        "workflow_name": ""
       }
     }
   ],
@@ -2324,6 +2398,27 @@
       "label": "default",
       "method": "POST",
       "path": "/api/v0/cloud/runtime-drift/findings"
+    }
+  ],
+  "list_code_scanning_alerts": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/supply-chain/code-scanning/alerts",
+      "query": {
+        "cursor": "",
+        "limit": "5",
+        "provider": "",
+        "repository_id": "",
+        "rule_id": "",
+        "scope_id": "",
+        "severity": "",
+        "state": ""
+      }
     }
   ],
   "list_codeowners_ownership": [
@@ -2440,6 +2535,24 @@
       }
     }
   ],
+  "list_container_images": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/images",
+      "query": {
+        "digest": "",
+        "limit": "5",
+        "offset": "0",
+        "repository_id": "",
+        "tag": ""
+      }
+    }
+  ],
   "list_dead_letter_work_items": [
     {
       "arguments": {
@@ -2453,6 +2566,25 @@
       "label": "default",
       "method": "POST",
       "path": "/api/v0/admin/dead-letters/query"
+    }
+  ],
+  "list_dependencies": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/dependencies",
+      "query": {
+        "after_edge": "",
+        "after_name": "",
+        "direction": "",
+        "ecosystem": "",
+        "limit": "5",
+        "package": ""
+      }
     }
   ],
   "list_deployment_config_inventory": [
@@ -2733,6 +2865,23 @@
       }
     }
   ],
+  "list_package_dependency_chains": [
+    {
+      "arguments": {
+        "limit": 5,
+        "repository_id": "$REPO"
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/package-registry/dependency-chains",
+      "query": {
+        "after_correlation_id": "",
+        "limit": "5",
+        "repository_id": "$REPO"
+      }
+    }
+  ],
   "list_package_registry_correlations": [
     {
       "arguments": {
@@ -2899,6 +3048,24 @@
       "query": {}
     }
   ],
+  "list_repository_manifest_dependencies": [
+    {
+      "arguments": {
+        "limit": 5,
+        "repository_id": "$REPO"
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/repository/manifest-dependencies",
+      "query": {
+        "after_fact_id": "",
+        "after_observed_at": "",
+        "limit": "5",
+        "repository_id": "$REPO"
+      }
+    }
+  ],
   "list_runtime_version_declarations": [
     {
       "arguments": {
@@ -2938,6 +3105,52 @@
         "service_id": "",
         "subject_digest": "",
         "workload_id": ""
+      }
+    }
+  ],
+  "list_sbom_components": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/supply-chain/sbom-components",
+      "query": {
+        "cursor": "",
+        "ecosystem": "",
+        "license": "",
+        "limit": "5",
+        "package_name": "",
+        "purl": "",
+        "repository_id": "",
+        "scope_id": "",
+        "subject_digest": "",
+        "version": "",
+        "workload_id": ""
+      }
+    }
+  ],
+  "list_secret_scanning_alerts": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/supply-chain/secret-scanning/alerts",
+      "query": {
+        "cursor": "",
+        "limit": "5",
+        "provider": "",
+        "repository_id": "",
+        "resolution": "",
+        "scope_id": "",
+        "secret_type": "",
+        "state": "",
+        "validity": ""
       }
     }
   ],

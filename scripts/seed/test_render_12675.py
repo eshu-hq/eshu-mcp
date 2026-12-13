@@ -19,14 +19,15 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
 import parity_overlays_12675 as overlay  # noqa: E402
+from test_render_12259 import strip_12259_overlay  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 NEW_TOOLS = overlay.NEW_TOOL_NAMES
 
 
 def strip_12675_overlay(defs_doc, sweep_doc):
-    """Return copies of served docs with the #12675 ecosystem dependency graph overlay removed."""
-    defs = copy.deepcopy(defs_doc)
+    """Return copies of served docs with the #12259 and #12675 overlays removed."""
+    defs, sweep_doc = strip_12259_overlay(defs_doc, sweep_doc)
     defs["registry_tools"] = [
         tool for tool in defs.get("registry_tools", []) if tool.get("name") not in NEW_TOOLS
     ]
@@ -84,8 +85,8 @@ class Render12675Test(unittest.TestCase):
         defs_doc = json.loads(defs_src.read_text(encoding="utf-8"))
         sweep_doc = json.loads(sweep_src.read_text(encoding="utf-8"))
 
-        self.assertEqual(tools_doc["registry"]["tool_count"], 208)
-        self.assertEqual(tools_doc["registry"]["tool_order"][207:], list(NEW_TOOLS))
+        self.assertEqual(tools_doc["registry"]["tool_count"], 219)
+        self.assertEqual(tools_doc["registry"]["tool_order"][207:208], list(NEW_TOOLS))
 
         pre_defs, pre_sweep = strip_12675_overlay(defs_doc, sweep_doc)
         self.assertEqual(len(pre_defs["registry_tools"]), 207)

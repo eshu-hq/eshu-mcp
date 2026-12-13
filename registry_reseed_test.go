@@ -199,30 +199,32 @@ func TestRegistryReseedCloudSecurityFindings(t *testing.T) {
 	}
 }
 
-// TestRegistryReseedEcosystemDepGraph12675 pins the eshu#12675 (Wave 2-D of
-// eshu#12639) reseed on top of #12645, #12458, #12459, #12237, #106, #12426,
-// #12405, #12306, #12308, Wave 4 #12222, Wave 3 #12224/#12225, and eshu#12223
-// base commit 21101490ed: the contract carries all 208 tools in registration
-// order, preserves all prior tail segments through position 206 (#12645), and
-// appends get_ecosystem_dependency_graph at position 207.
-func TestRegistryReseedEcosystemDepGraph12675(t *testing.T) {
+// TestRegistryReseedSupplyChain12259 pins the eshu#12259 supply-chain MCP
+// parity reseed on top of #12675, #12645, #12458, #12459, #12237, #106,
+// #12426, #12405, #12306, #12308, Wave 4 #12222, Wave 3 #12224/#12225, and
+// eshu#12223 base commit 21101490ed: the contract carries all 219 tools in
+// registration order, preserves all prior tail segments through position 207
+// (#12675 get_ecosystem_dependency_graph), appends the eleven #12259 tools at
+// 208..218 in upstream ReadOnlyTools order, and pins the ownership map that
+// lists their routes.
+func TestRegistryReseedSupplyChain12259(t *testing.T) {
 	t.Parallel()
 
 	decoded, repoRoot := loadToolsContract(t)
 	if decoded.Source.Commit != "21101490edc904cc23f932a26ce32d2215a62ccd" {
 		t.Errorf("source.commit = %q, want eshu#12223 base commit 21101490ed", decoded.Source.Commit)
 	}
-	if decoded.Source.CensusCountConstant != 208 {
-		t.Errorf("source.census_count_constant = %d, want 208", decoded.Source.CensusCountConstant)
+	if decoded.Source.CensusCountConstant != 219 {
+		t.Errorf("source.census_count_constant = %d, want 219", decoded.Source.CensusCountConstant)
 	}
 	if decoded.Source.OwnershipMap != "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md" {
 		t.Errorf("source.ownership_map = %q, want go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMap)
 	}
-	if decoded.Registry.ToolCount != 208 {
-		t.Errorf("registry.tool_count = %d, want 208", decoded.Registry.ToolCount)
+	if decoded.Registry.ToolCount != 219 {
+		t.Errorf("registry.tool_count = %d, want 219", decoded.Registry.ToolCount)
 	}
-	if len(decoded.Registry.ToolOrder) != 208 {
-		t.Fatalf("len(tool_order) = %d, want 208", len(decoded.Registry.ToolOrder))
+	if len(decoded.Registry.ToolOrder) != 219 {
+		t.Fatalf("len(tool_order) = %d, want 219", len(decoded.Registry.ToolOrder))
 	}
 	if pair := decoded.Registry.ToolOrder[117:119]; len(pair) != 2 || pair[0] != "list_service_api_endpoints" || pair[1] != "list_service_downstream_consumers" {
 		t.Errorf("tool_order[117:119] = %q, want the in-census #10477/#10535 pair", pair)
@@ -299,7 +301,29 @@ func TestRegistryReseedEcosystemDepGraph12675(t *testing.T) {
 	if decoded.Registry.ToolOrder[207] != "get_ecosystem_dependency_graph" {
 		t.Errorf("tool_order[207] = %q, want get_ecosystem_dependency_graph", decoded.Registry.ToolOrder[207])
 	}
-	if decoded.Source.OwnershipMapSHA256 != "422218043d28124697ef3248db517b35273bbf474eb165119c8f678266471233" {
+	want12259 := []string{
+		"list_container_images",
+		"list_package_dependency_chains",
+		"list_dependencies",
+		"list_repository_manifest_dependencies",
+		"list_advisories",
+		"get_vulnerability_detail",
+		"list_sbom_components",
+		"list_code_scanning_alerts",
+		"list_secret_scanning_alerts",
+		"list_ci_cd_runs",
+		"list_ci_cd_deployments",
+	}
+	if tail := decoded.Registry.ToolOrder[208:]; len(tail) != len(want12259) {
+		t.Fatalf("tool_order[208:] len = %d, want %d (%v)", len(tail), len(want12259), want12259)
+	} else {
+		for i, w := range want12259 {
+			if tail[i] != w {
+				t.Errorf("tool_order[%d] = %q, want %q", 208+i, tail[i], w)
+			}
+		}
+	}
+	if decoded.Source.OwnershipMapSHA256 != "ee827fc00437accc02a055e5b78fdb0d34ceefbf78cff37bd4e51bf802a7766b" {
 		t.Errorf("ownership_map_sha256 = %q, want the synced CUTOVER_OWNERSHIP.md hash; resync docs/source/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMapSHA256)
 	}
 	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "source", "CUTOVER_OWNERSHIP.md"))
@@ -330,6 +354,17 @@ func TestRegistryReseedEcosystemDepGraph12675(t *testing.T) {
 		"`GET /api/v0/security/trusted-advisor/resources`",
 		"`GET /api/v0/cloud/ssm-host-inventory/summary`",
 		"`GET /api/v0/repositories/{repo_id}/working-context`",
+		"`GET /api/v0/images`",
+		"`GET /api/v0/package-registry/dependency-chains`",
+		"`GET /api/v0/dependencies`",
+		"`GET /api/v0/repository/manifest-dependencies`",
+		"`GET /api/v0/supply-chain/advisories`",
+		"`GET /api/v0/supply-chain/vulnerabilities/{advisory_id}`",
+		"`GET /api/v0/supply-chain/sbom-components`",
+		"`GET /api/v0/supply-chain/code-scanning/alerts`",
+		"`GET /api/v0/supply-chain/secret-scanning/alerts`",
+		"`GET /api/v0/ci-cd/runs`",
+		"`GET /api/v0/ci-cd/deployments`",
 	} {
 		if !strings.Contains(string(ownershipRaw), route) {
 			t.Errorf("CUTOVER_OWNERSHIP.md missing route %s", route)

@@ -677,7 +677,7 @@ Overlay, validation, and summary details:
 - `internal/router/testdata/catalog_seeding_goldens.json` adjusts slot 5 of
   `plan developer change` from `investigate_service` to `find_change_surface`
   under the 187 -> 191 BM25 corpus update; all other 13 goldens stay unchanged.
-- Pinned by `TestRegistryReseedEcosystemDepGraph12675`,
+- Pinned by `TestRegistryReseedSupplyChain12259`,
   `TestDevSecOps106NewToolsCoverRouteReadKeys`,
   `TestDevSecOps106ExistingToolFilterParity`,
   `internal/dispatch.TestSchemaVsHandlerContractParity`,
@@ -721,7 +721,7 @@ Overlay, validation, and golden details:
   for on-call and service-ownership triage), while `"search file content"` and
   `"search semantic context"` adjust slots 2-5 slightly under updated IDF
   weights; the remaining 11 goldens stay unchanged.
-- Pinned by `TestRegistryReseedEcosystemDepGraph12675`,
+- Pinned by `TestRegistryReseedSupplyChain12259`,
   `internal/dispatch/observability/assets.TestRouteSelectsExpectedPathsAndQueryFilters`,
   `internal/dispatch.TestIncidentFleetRouteAndSummaries`, and
   `internal/dispatch.TestResolveSweepMatchesSeed`.
@@ -764,7 +764,7 @@ Overlay, validation, and golden details:
   `list_codeowners_ownership`, and `"find owners of unmanaged resources"` ranks
   `resolve_resource_owners` at slot 5; all other 12 seeded goldens and all 14
   catalog-free goldens stay unchanged.
-- Pinned by `TestRegistryReseedEcosystemDepGraph12675`,
+- Pinned by `TestRegistryReseedSupplyChain12259`,
   `internal/dispatch/ownership.TestRouteMapsResolveResourceOwners`,
   `internal/dispatch/code/owners.TestRouteMapsBulkFiltersAndEmptySelectorSentinel`,
   `internal/dispatch.TestOwnership12459RoutesAndSummaries`,
@@ -825,7 +825,7 @@ Overlay, validation, and golden details:
   + `internal/dispatch/resolve_test.go`.
 - `internal/router/testdata/catalog_seeding_goldens.json`: all 14 seeded and 14
   catalog-free goldens remain unchanged under the `199 -> 206` BM25 corpus update.
-- Pinned by `TestRegistryReseedEcosystemDepGraph12675`,
+- Pinned by `TestRegistryReseedSupplyChain12259`,
   `internal/dispatch/security.TestRouteWave3SecurityPostureAndTrustedAdvisor`,
   `internal/dispatch.TestSecurityPosture12458DispatchAndSummaries`,
   `internal/dispatch.TestSchemaVsHandlerContractParity`,
@@ -872,7 +872,7 @@ Overlay, validation, and golden details:
   `"get repo story"` and slot 4 of catalog-free `"get repo story"`, and
   catalog-free `"search semantic context"` swaps slots 4 and 5; all other 13
   seeded and 12 catalog-free goldens remain unchanged.
-- Pinned by `TestRegistryReseedEcosystemDepGraph12675`,
+- Pinned by `TestRegistryReseedSupplyChain12259`,
   `TestRepoWorkingContextCoversRouteReadKeys`,
   `internal/dispatch.TestRepoWorkingContextRouteResolution`,
   `internal/dispatch.TestRepoWorkingContextDispatchAndSummary`,
@@ -984,7 +984,7 @@ Overlay, validation, and golden details:
   swaps slots 4 and 5 (`get_file_lines`, `search_file_content`); all 14 seeded
   goldens and all other 13 catalog-free goldens remain unchanged, and `#12697`
   leaves `catalog_seeding_goldens.json` unchanged.
-- Pinned by `TestRegistryReseedEcosystemDepGraph12675`,
+- Pinned by `TestRegistryReseedSupplyChain12259`,
   `TestEcosystemDependencyGraphCoversRouteReadKeys`,
   `internal/dispatch.TestEcosystemDependencyGraphRouteResolution`,
   `internal/dispatch.TestEcosystemDependencyGraphDispatchAndSummary`,
@@ -1079,6 +1079,123 @@ Overlay, validation, and golden details:
   `internal/dispatch.TestSchemaVsHandlerContractParity`,
   `internal/router_test.TestWaveCQueryParityValidation`, and
   `internal/dispatch.TestResolveSweepMatchesSeed`.
+
+## Supply-Chain MCP Parity (`eshu-hq/eshu#12259`)
+
+Appendix overlay appending eleven tools at 0-based positions 208-218
+(`208 -> 219` tools) after `get_ecosystem_dependency_graph`, in upstream
+`ReadOnlyTools` order (`eshu` pre-merge branch at `e1135c5fca`). Definitions,
+examples, router catalog rows (cost, canonical flag, intents), and default
+sweep rows are the verbatim output of the upstream seed emitter at that
+commit; titles come from the `#110` humanizer.
+
+Parity wrappers over HTTP routes that already existed:
+
+- **`list_container_images`** -> `GET /api/v0/images`: graph-backed OCI
+  image inventory; optional `digest`, `repository_id`, `tag`, `limit`
+  (`1..200`, default `50`), `offset` (default `0`).
+- **`list_package_dependency_chains`** ->
+  `GET /api/v0/package-registry/dependency-chains`: required `repository_id`,
+  keyset `after_correlation_id`, `limit`.
+- **`list_dependencies`** -> `GET /api/v0/dependencies`: `direction`
+  (`forward` | `reverse`), `package` (required by the handler for `reverse`),
+  `ecosystem`, paired keyset `after_name` / `after_edge`, `limit`.
+- **`list_repository_manifest_dependencies`** ->
+  `GET /api/v0/repository/manifest-dependencies`: required `repository_id`,
+  boolean `include_dev_dependencies` (forwarded only when set to a boolean),
+  paired keyset `after_observed_at` / `after_fact_id`, `limit`.
+- **`list_advisories`** -> `GET /api/v0/supply-chain/advisories`: `severity`,
+  `ecosystem`, `q`, three-state boolean `kev` (omitted when unset, explicit
+  `false` forwarded), numeric `after_cvss` with `after_advisory_key`, `limit`.
+  A non-boolean `kev` is refused twice: the edge schema rejects it with
+  `mcp_router_invalid_arguments` on both `call_tool` and direct `tools/call`,
+  and the route builder returns `kev must be a boolean` before any core call
+  (mirroring upstream `optionalBool`).
+- **`get_vulnerability_detail`** ->
+  `GET /api/v0/supply-chain/vulnerabilities/{advisory_id}`: required
+  `advisory_id`, path-escaped as one segment.
+
+Migration 497/498 current-state read-model search tools:
+
+- **`list_sbom_components`** -> `GET /api/v0/supply-chain/sbom-components`
+  (`sbom_components_current`).
+- **`list_code_scanning_alerts`** ->
+  `GET /api/v0/supply-chain/code-scanning/alerts`
+  (`security_scanning_alerts_current`, metadata only).
+- **`list_secret_scanning_alerts`** ->
+  `GET /api/v0/supply-chain/secret-scanning/alerts`: strictly metadata-only.
+  The filters are classifications (`state`, `secret_type` as a detector
+  pattern id, `validity`, `resolution`, `provider`, `repository_id`,
+  `scope_id`); the handler returns no raw secret, matched snippet, SARIF
+  message, or free-text comment, and the satellite summary echoes only the
+  count and the first `secret_type`.
+- **`list_ci_cd_runs`** -> `GET /api/v0/ci-cd/runs` (`cicd_runs_current`).
+- **`list_ci_cd_deployments`** -> `GET /api/v0/ci-cd/deployments`
+  (`cicd_deployments_current`).
+
+The four read-model listing tools page with an opaque filter-bound `cursor`.
+None of the eleven tools joins `knownListToolSpecs`, so an over-budget page
+fails closed instead of fabricating a continuation.
+
+Existing tools verified unchanged:
+
+- `list_supply_chain_impact_findings`, `count_supply_chain_impact_findings`,
+  and `get_supply_chain_impact_inventory` already declare boolean `kev` and
+  the `reachable` | `unreachable` | `unknown` `reachability` enum and forward
+  both (`internal/dispatch/supply/chain/impact/routes.go`, kev three-state,
+  reachability omitted when empty). The edge schema rejects a non-boolean
+  `kev` and an out-of-enum `reachability` before dispatch.
+- `get_service_story` passes the upstream `supply_chain_posture` section
+  through untouched (the secret-scanning block stays `metadata_only: true`),
+  and its summary does not echo posture content.
+- `investigate_resource` and `trace_resource_to_code` forward
+  `ContainerImage`, `Package`, `SBOMDocument`, and `AdvisoryGroup` anchors
+  verbatim through `resource_id` / `query` and `start`; upstream resolves them
+  through the default selector label set, and the upstream MCP schema keeps
+  the `resource_type` enum unchanged, so the satellite does too. Core's
+  `supply_chain_context` section passes through untouched.
+
+Overlay, validation, and golden details:
+- `docs/source/CUTOVER_OWNERSHIP.md` synced verbatim from upstream
+  `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` at `e1135c5fca` (SHA-256
+  `ee827fc00437accc02a055e5b78fdb0d34ceefbf78cff37bd4e51bf802a7766b`; adds the
+  five read-model routes and the `GET /api/v0/ecosystem/dependency-graph` row).
+- `scripts/seed/parity_overlays_12259.py` and `scripts/seed/render.py`
+  reproduce `tools.json`, `tool_definitions.json`, and
+  `sweep_resolutions.json` byte-for-byte from pre-`#12259` (208-tool) seed
+  facts (`scripts/seed/test_render_12259.py`); `strip_12259_overlay` is
+  chained into `strip_12675_overlay`, and the pre-`#12319` untouched-region
+  hashes are re-pinned for the new tail.
+- Route dispatch: `internal/dispatch/container/image/routes.go`,
+  `internal/dispatch/package/registry/routes.go`,
+  `internal/dispatch/cicd/routes.go`, and the new
+  `internal/dispatch/supply/chain/readmodel` package (adapted in
+  `internal/dispatch/routes_supply_chain.go`, which propagates the typed
+  route error). Summaries in `internal/dispatch/summaries.go` and
+  `internal/dispatch/summaries_supply_chain.go`. Collector readiness in
+  `internal/router/readiness_map.go` (`oci_registry`, `package_registry`,
+  `git`, `vulnerability_intelligence`, `sbom_attestation`, `security_alert`,
+  `ci_cd_run`).
+- `internal/router/testdata/catalog_seeding_goldens.json`: under the
+  `208 -> 219` BM25 corpus update, seeded `"search file content"` swaps slots
+  4/5 (`resolve_entity` <-> `search_entity_content`), seeded
+  `"get file content"` replaces slot 5 `resolve_entity` with `get_file_lines`,
+  and catalog-free `"get file content"` swaps slots 4/5 (`search_file_content`
+  <-> `get_file_lines`). No new tool enters any golden top 5.
+- Pinned by `TestRegistryReseedSupplyChain12259`,
+  `TestSupplyChain12259SchemasMatchUpstreamCensus`,
+  `TestSupplyChain12259TypedFilters`,
+  `internal/dispatch.TestSupplyChain12259ResolveRoutes`,
+  `internal/dispatch.TestListAdvisoriesRejectsNonBooleanKEVThroughDispatch`,
+  `internal/dispatch.TestServiceStoryDispatchPreservesSupplyChainPosture`,
+  `internal/dispatch.TestResourceTraceToolsForwardSupplyChainAnchors`,
+  `internal/dispatch.TestSupplyChain12259Summaries`,
+  `internal/dispatch.TestSchemaVsHandlerContractParity`,
+  `internal/dispatch.TestResolveSweepMatchesSeed`,
+  `internal/dispatch/supply/chain/readmodel` route tests,
+  `internal/router.TestCallSupplyChain12259ValidAndInvalid`,
+  `internal/router_test.TestFindToolDiscoversSupplyChain12259Tools`, and
+  `Render12259Test`.
 
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
 
@@ -1319,11 +1436,11 @@ pair (`find_tool`, `call_tool`), `trace_repo_to_infrastructure`,
 `get_security_remediation_progress`, `count_trusted_advisor_checks`,
 `list_trusted_advisor_checks`, `list_trusted_advisor_resources`,
 `get_repo_working_context`, and `get_ecosystem_dependency_graph` (17 of the
-208 target tools) declare `additionalProperties: false`, so undeclared argument
+219 target tools) declare `additionalProperties: false`, so undeclared argument
 keys on those tools fail edge schema validation before reaching dispatch or
 core. Following the declare-or-remove follow-ups (#76, #78, #79, #80) landed in
 the reseed above, the 3 whole-map pass-through tools declare
-`additionalProperties: true`, while the remaining 188 target tools keep
+`additionalProperties: true`, while the remaining 199 target tools keep
 open-world tolerance (`additionalProperties` omitted) until a follow-up adds
 `additionalProperties: false`, so a misspelled target selector such as
 `service` for `service_name` still reaches the route refusal for now. The per-tool route-read audit behind the eventual full close (the `resolve_entity`
