@@ -40,12 +40,13 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   `#12645` repository working-context appendix (Wave 2-B of `eshu-hq/eshu#12639`,
   adding `get_repo_working_context`), plus the `#12631` description parity
   overlay documenting `list_security_findings` and `count_security_findings`
-  coverage omissions and freshness downgrades, plus the `#12675` ecosystem
-  dependency graph appendix (Wave 2-D of `eshu-hq/eshu#12639`, adding
-  `get_ecosystem_dependency_graph`), bringing the served registry from 207 to
+  coverage omissions and freshness downgrades, plus the `#12675` / `#12697`
+  ecosystem dependency graph appendix (Wave 2-D of `eshu-hq/eshu#12639`, adding
+  `get_ecosystem_dependency_graph` with keyset pagination and compact
+  `include_edges` projection), bringing the served registry from 207 to
   208 tools. Landed ahead of a full core reseed so parity stays isolated to
-  `eshu-hq/eshu#12675`; re-pin to the `eshu` `main` merge commit on the next
-  full reseed.
+  `eshu-hq/eshu#12675` and `eshu-hq/eshu#12697`; re-pin to the `eshu` `main`
+  merge commit on the next full reseed.
   Prior seeds served 207 tools (`#12645`/`#12631`), 206 tools (`#12458`), 199 tools (`#12459`), 198 tools (`#12237`), 191 tools (`#106`), 187 tools (`#12426`), 184 tools (`#12405`), 183 tools
   (`#12306`), 181 tools (`#12308`), 180 tools (Wave 4 `#12222`), and 179 tools
   (Wave 3 `#12224`/`#12225`).
@@ -275,17 +276,20 @@ repository working context, capability `platform_impact.context_overview`).
 (206-tool) seed facts is pinned in `scripts/seed/test_render_12645.py`, imported
 by `scripts/seed/test_render.py`.
 
-Appendix (#12675): Wave 2-D of `eshu-hq/eshu#12639` (`eshu-hq/eshu#12675`) adds
-`GET /api/v0/ecosystem/dependency-graph` (bounded, single-call ecosystem
-dependency graph with `scope`, `match`, and `include_summaries`, capability
-`platform_impact.context_overview`). `eshu-mcp` applies it via
-`apply_contract_parity_12675` and `apply_sweep_parity_12675` in
-`scripts/seed/parity_overlays_12675.py`, appending
+Appendix (#12675 / #12697): Wave 2-D of `eshu-hq/eshu#12639`
+(`eshu-hq/eshu#12675`, upgraded in `eshu-hq/eshu#12697`) adds
+`GET /api/v0/ecosystem/dependency-graph` (bounded ecosystem dependency graph
+with `scope`, `match`, `include_summaries`, `include_edges`, `limit`, and
+`cursor`, capability `platform_impact.context_overview`). `eshu-mcp` applies it
+via `apply_contract_parity_12675` and `apply_sweep_parity_12675` in
+`scripts/seed/parity_overlays_12675.py` plus `apply_contract_parity_12697` in
+`scripts/seed/parity_overlays_12697.py`, appending
 `get_ecosystem_dependency_graph` as entry 208 (0-based index 207, after
 `get_repo_working_context`). `tools.json` and `tool_definitions.json` serve 208
 tools and `CUTOVER_OWNERSHIP.md` is synced verbatim from upstream. Byte-for-byte
-re-render from pre-`#12675` (207-tool) seed facts is pinned in
-`scripts/seed/test_render_12675.py`, imported by `scripts/seed/test_render.py`.
+re-render from pre-`#12675` (207-tool) and pre-`#12697` seed facts is pinned in
+`scripts/seed/test_render_12675.py` and `scripts/seed/test_render_12697.py`,
+imported by `scripts/seed/test_render.py`.
 
 Appendix (#12631): `eshu-hq/eshu#12631` updates `GET /api/v0/security/findings`
 and `GET /api/v0/security/findings/summary` (along with their OpenAPI route

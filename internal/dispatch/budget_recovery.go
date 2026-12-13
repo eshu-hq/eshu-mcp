@@ -17,6 +17,11 @@ import (
 // TestOverBudgetSuggestedToolsExistInRegistry.
 var overBudgetSuggestedTools = map[string][]string{
 	// Non-list composite dossier / story / overview tools
+	"get_ecosystem_dependency_graph": {
+		"get_ecosystem_overview",
+		"get_repo_working_context",
+		"list_indexed_repositories",
+	},
 	"get_repo_story": {
 		"get_repo_working_context",
 		"get_repo_summary",
@@ -191,6 +196,10 @@ func overBudgetRecovery(toolName string) (string, map[string]any) {
 		return guidance, hint
 	}
 
+	if toolName == "get_ecosystem_dependency_graph" {
+		return ecosystemDepGraphOverBudgetRecovery(suggested)
+	}
+
 	props := schemaProperties(def.InputSchema)
 	var clauses []string
 	var actions []string
@@ -246,6 +255,41 @@ func overBudgetRecovery(toolName string) (string, map[string]any) {
 		"tool":    toolName,
 		"summary": guidance,
 		"actions": actions,
+	}
+	if len(suggested) > 0 {
+		hint["suggested_tools"] = suggested
+	}
+	return guidance, hint
+}
+
+func ecosystemDepGraphOverBudgetRecovery(suggested []string) (string, map[string]any) {
+	const toolName = "get_ecosystem_dependency_graph"
+	clauses := []string{
+		"set include_edges: false (omits verbose edges[] while preserving compact dependencies[])",
+		"set include_summaries: false",
+		"filter repositories with match: [\"...\"]",
+		"or paginate with a lower limit (1..500, default 200) and pass data.next_cursor as cursor on subsequent pages",
+	}
+	actions := []string{
+		"disable_include_edges",
+		"disable_include_summaries",
+		"filter_with_match",
+		"lower_limit_and_paginate_cursor",
+	}
+	if len(suggested) > 0 {
+		clauses = append(clauses, "call narrower tools: "+strings.Join(suggested, ", "))
+		actions = append(actions, "use_narrower_tools")
+	}
+	guidance := "response exceeded the MCP response budget; " + strings.Join(clauses, "; ")
+	hint := map[string]any{
+		"tool":    toolName,
+		"summary": guidance,
+		"actions": actions,
+		"recommended_arguments": map[string]any{
+			"include_edges":     false,
+			"include_summaries": false,
+			"limit":             100,
+		},
 	}
 	if len(suggested) > 0 {
 		hint["suggested_tools"] = suggested

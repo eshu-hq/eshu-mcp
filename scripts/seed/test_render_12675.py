@@ -122,6 +122,7 @@ class Render12675Test(unittest.TestCase):
             ]
             run = subprocess.run(cmd, check=True, capture_output=True, text=True)
             self.assertIn("contract parity (#12675) applications: 3", run.stdout)
+            self.assertIn("contract parity (#12697) applications: 5", run.stdout)
             self.assertIn("sweep parity (#12675) applications: 1", run.stdout)
             self.assertEqual(
                 (contract_dir / "tools.json").read_text(encoding="utf-8"),
