@@ -288,7 +288,7 @@ func ecosystemDepGraphOverBudgetRecovery(suggested []string) (string, map[string
 		"recommended_arguments": map[string]any{
 			"include_edges":     false,
 			"include_summaries": false,
-			"limit":             200,
+			"limit":             100,
 		},
 	}
 	if len(suggested) > 0 {

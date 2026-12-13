@@ -342,7 +342,7 @@ func TestEcosystemDependencyGraphOverBudgetFailsClosedWithToolSpecificHint(t *te
 		wantRecArgs := map[string]any{
 			"include_edges":     false,
 			"include_summaries": false,
-			"limit":             200,
+			"limit":             100,
 		}
 		if !reflect.DeepEqual(recArgs, wantRecArgs) {
 			t.Errorf("%s: recovery_hint.recommended_arguments = %#v, want %#v", label, recArgs, wantRecArgs)
