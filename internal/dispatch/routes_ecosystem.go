@@ -67,10 +67,11 @@ func ecosystemRoute(toolName string, args map[string]any) (*routecontract.Reques
 }
 
 // ecosystemDependencyGraphRoute maps get_ecosystem_dependency_graph to
-// GET /api/v0/ecosystem/dependency-graph (eshu-hq/eshu#12675, #12697). Optional
-// scope, include_summaries, include_edges, limit, and cursor forward verbatim
-// when present and non-empty; match joins a non-empty string array with commas
-// and rejects wrong-typed or empty elements fail-closed before issuing a core
+// GET /api/v0/ecosystem/dependency-graph (eshu-hq/eshu#12675, #12697,
+// #12711). Optional scope, include_summaries, include_edges, limit, cursor,
+// org, and include_stubs forward verbatim when present and non-empty; match,
+// verbs, and exclude_tools join a non-empty string array with commas and
+// reject wrong-typed or empty elements fail-closed before issuing a core
 // read.
 func ecosystemDependencyGraphRoute(args map[string]any) (*routecontract.Request, error) {
 	query := map[string]string{}
@@ -79,12 +80,16 @@ func ecosystemDependencyGraphRoute(args map[string]any) (*routecontract.Request,
 	setVerbatimQueryArg(query, "include_edges", args)
 	setVerbatimQueryArg(query, "limit", args)
 	setVerbatimQueryArg(query, "cursor", args)
-	matchCSV, hasMatch, err := joinEcosystemMatchArg(args)
-	if err != nil {
-		return nil, err
-	}
-	if hasMatch {
-		query["match"] = matchCSV
+	setVerbatimQueryArg(query, "org", args)
+	setVerbatimQueryArg(query, "include_stubs", args)
+	for _, key := range []string{"match", "verbs", "exclude_tools"} {
+		csv, hasArg, err := joinEcosystemStringListArg(args, key)
+		if err != nil {
+			return nil, err
+		}
+		if hasArg {
+			query[key] = csv
+		}
 	}
 	return &routecontract.Request{
 		Method: "GET",
@@ -93,8 +98,8 @@ func ecosystemDependencyGraphRoute(args map[string]any) (*routecontract.Request,
 	}, nil
 }
 
-func joinEcosystemMatchArg(args map[string]any) (string, bool, error) {
-	raw, present := args["match"]
+func joinEcosystemStringListArg(args map[string]any, key string) (string, bool, error) {
+	raw, present := args[key]
 	if !present || raw == nil {
 		return "", false, nil
 	}
@@ -107,7 +112,7 @@ func joinEcosystemMatchArg(args map[string]any) (string, bool, error) {
 		for i, item := range typed {
 			trimmed := strings.TrimSpace(item)
 			if trimmed == "" {
-				return "", false, fmt.Errorf("get_ecosystem_dependency_graph: match[%d] must not be empty", i)
+				return "", false, fmt.Errorf("get_ecosystem_dependency_graph: %s[%d] must not be empty", key, i)
 			}
 			parts = append(parts, trimmed)
 		}
@@ -120,17 +125,17 @@ func joinEcosystemMatchArg(args map[string]any) (string, bool, error) {
 		for i, item := range typed {
 			text, ok := item.(string)
 			if !ok {
-				return "", false, fmt.Errorf("get_ecosystem_dependency_graph: match[%d] must be a string", i)
+				return "", false, fmt.Errorf("get_ecosystem_dependency_graph: %s[%d] must be a string", key, i)
 			}
 			trimmed := strings.TrimSpace(text)
 			if trimmed == "" {
-				return "", false, fmt.Errorf("get_ecosystem_dependency_graph: match[%d] must not be empty", i)
+				return "", false, fmt.Errorf("get_ecosystem_dependency_graph: %s[%d] must not be empty", key, i)
 			}
 			parts = append(parts, trimmed)
 		}
 		return strings.Join(parts, ","), true, nil
 	default:
-		return "", false, fmt.Errorf("get_ecosystem_dependency_graph: match must be an array of strings")
+		return "", false, fmt.Errorf("get_ecosystem_dependency_graph: %s must be an array of strings", key)
 	}
 }
 

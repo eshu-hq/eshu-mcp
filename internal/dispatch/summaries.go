@@ -50,6 +50,8 @@ func summarizeToolText(toolName string, envelope *ResponseEnvelope) string {
 		body = summarizeRepoWorkingContext(data)
 	case "get_ecosystem_dependency_graph":
 		body = summarizeEcosystemDependencyGraph(data)
+	case "list_relationship_edges":
+		body = summarizeRelationshipEdges(data)
 	case "investigate_service":
 		body = summarizeServiceInvestigation(data)
 	case "get_incident_context":

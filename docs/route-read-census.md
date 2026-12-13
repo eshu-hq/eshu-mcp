@@ -60,7 +60,7 @@ resolved in the table below.
 | `list_trusted_advisor_checks` | `account_id`, `check_id`, `status`, `source`, `aws_service`, `category`, `limit`, `offset` | yes |
 | `list_trusted_advisor_resources` | `account_id`, `check_id`, `status`, `target_resource_id`, `resource_arn`, `include_excluded`, `limit`, `offset` | yes |
 | `get_repo_working_context` | `repo_id`, `environment` | yes |
-| `get_ecosystem_dependency_graph` | `scope`, `match`, `include_summaries`, `include_edges`, `limit`, `cursor` | yes |
+| `get_ecosystem_dependency_graph` | `scope`, `match`, `include_summaries`, `include_edges`, `limit`, `cursor`, `org`, `include_stubs`, `verbs`, `exclude_tools` | yes |
 
 Pinned by `TestRouterPairCoversRouteReadKeys` in `closed_world_schema_test.go`,
 `TestTraceRepoToInfrastructureCoversRouteReadKeys` in

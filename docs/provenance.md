@@ -44,9 +44,13 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   ecosystem dependency graph appendix (Wave 2-D of `eshu-hq/eshu#12639`, adding
   `get_ecosystem_dependency_graph` with keyset pagination and compact
   `include_edges` projection), bringing the served registry from 207 to
-  208 tools. Landed ahead of a full core reseed so parity stays isolated to
-  `eshu-hq/eshu#12675` and `eshu-hq/eshu#12697`; re-pin to the `eshu` `main`
-  merge commit on the next full reseed.
+  208 tools, plus the Wave C query parity overlay (`eshu-hq/eshu#12709`,
+  `eshu-hq/eshu#12710`, and `eshu-hq/eshu#12711`, all Part of
+  `eshu-hq/eshu#12639`) upgrading `list_relationship_edges`,
+  `list_indexed_repositories`, and `get_ecosystem_dependency_graph` with no
+  tool-count change (208 tools). Landed ahead of a full core reseed so parity
+  stays isolated to `eshu-hq/eshu#12675`, `eshu-hq/eshu#12697`, and Wave C;
+  re-pin to the `eshu` `main` merge commit on the next full reseed.
   Prior seeds served 207 tools (`#12645`/`#12631`), 206 tools (`#12458`), 199 tools (`#12459`), 198 tools (`#12237`), 191 tools (`#106`), 187 tools (`#12426`), 184 tools (`#12405`), 183 tools
   (`#12306`), 181 tools (`#12308`), 180 tools (Wave 4 `#12222`), and 179 tools
   (Wave 3 `#12224`/`#12225`).
@@ -308,6 +312,26 @@ source base commit (`21101490ed`), `CUTOVER_OWNERSHIP.md`, tool count (`207`),
 schemas, and sweep resolutions stay unchanged; byte-for-byte re-render from
 pre-`#12631` seed facts is pinned in `scripts/seed/test_render_12631.py`,
 imported by `scripts/seed/test_render.py`.
+
+Appendix (Wave C: `#12709` / `#12710` / `#12711`): Wave C of
+`eshu-hq/eshu#12639` upgrades three existing query tools without adding
+routes. `eshu-hq/eshu#12709` (pre-merge branch `t3/aa67b40c`,
+`3e525aa899` + `1fd96e88f5`) adds keyset cursor pagination to
+`POST /api/v0/relationships/edges` and extends the served verbs
+(repository-level `DEPENDS_ON` alongside workloads, plus `SATISFIED_BY` and
+`READS_REMOTE_STATE`); `eshu-hq/eshu#12710` (pre-merge branch `t3/58a88fbb`,
+`1ed1adab13` + `951c4561dc`) adds `org` and `include_stubs` to
+`GET /api/v0/repositories`; `eshu-hq/eshu#12711` adds `org`,
+`include_stubs`, `verbs`, and `exclude_tools` to
+`GET /api/v0/ecosystem/dependency-graph` with the `edges_truncated` capped-edge
+signal. `eshu-mcp` applies all three via `apply_contract_parity_wave_c` in
+`scripts/seed/parity_overlays_wave_c.py` (`#12709`/`#12710` wording verbatim
+from their upstream branches; `#12711` wording authored satellite-side from
+the core HTTP contract since upstream core has no MCP tool for the endpoint).
+The source base commit (`21101490ed`), `CUTOVER_OWNERSHIP.md`, tool count
+(`208`), `tools.json`, and sweep resolutions stay unchanged; byte-for-byte
+re-render from pre-Wave C seed facts is pinned in
+`scripts/seed/test_render_wave_c.py`, imported by `scripts/seed/test_render.py`.
 
 ## File mapping
 

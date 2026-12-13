@@ -994,6 +994,92 @@ Overlay, validation, and golden details:
   `internal/router_test.TestEcosystemDependencyGraph12675SchemaTitleReadinessAndRanking`,
   and `internal/dispatch.TestResolveSweepMatchesSeed`.
 
+## Wave C Query Parity (`eshu-hq/eshu#12639` / `#12709` / `#12710` / `#12711`)
+
+Contract and dispatcher parity updates across three existing tools (tool count
+stays 208; `tools.json`, `CUTOVER_OWNERSHIP.md` (no new routes, query/body
+parameters only), and `router_catalog` are unchanged, and
+`sweep_resolutions.json` is unchanged because every existing sweep row still
+resolves byte-identically). `scripts/seed/render.py` re-applies the Wave C
+overlay (`scripts/seed/parity_overlays_wave_c.py`:
+`apply_contract_parity_wave_c`, 11 applications) so re-rendering from
+pre-Wave C seed facts reproduces `tool_definitions.json` byte-for-byte
+(pinned by `scripts/seed/test_render_wave_c.py`, including idempotency and
+future-facts passthrough):
+
+- **`#12709` (`list_relationship_edges`, `eshu` pre-merge branch `t3/aa67b40c`
+  `3e525aa899` + `1fd96e88f5`)**: `contracts/tool-registry/v1/tool_definitions.json`
+  adds optional string `cursor` ("Opaque next_cursor token from the preceding
+  page to continue keyset pagination for the same verb and source_tool.",
+  verbatim upstream), rewrites the paging sentence to the
+  `truncated`/`has_more`/`next_cursor` contract (verbatim upstream), documents
+  repository-level `DEPENDS_ON` parity alongside workloads plus the
+  `SATISFIED_BY` and `READS_REMOTE_STATE` verbs (from the upstream OpenAPI
+  contract), and extends the `verb` examples with `SATISFIED_BY` and
+  `READS_REMOTE_STATE` (mirroring upstream OpenAPI). `verb` carries no closed
+  enum in the served contract, so no enum changes. `required` stays `["verb"]`.
+  `internal/dispatch/relationships/edge_routes.go` forwards a present
+  non-empty string `cursor` verbatim in the `POST /api/v0/relationships/edges`
+  body (absent, null, and empty cursors are omitted per the satellite cursor
+  convention; a present non-string cursor fails closed with
+  `cursor must be a string`, mirroring upstream). `list_relationship_edges`
+  stays out of `knownListToolSpecs`: the cursor is an opaque server token, so
+  over-budget pages fail closed instead of minting cursors. The new
+  satellite-side `summarizeRelationshipEdges` (`internal/dispatch/summaries.go`
+  + `internal/dispatch/summaries_domain.go`) surfaces the verb, edge count,
+  `source_tool`, and the `truncated` / `next_cursor` continuation (upstream
+  core has no dedicated edges summarizer; the generic envelope summary cannot
+  recognize the `edges` row shape).
+- **`#12710` (`list_indexed_repositories`, `eshu` pre-merge branch `t3/58a88fbb`
+  `1ed1adab13` + `951c4561dc`)**: `tool_definitions.json` adds optional string
+  `org` and optional boolean `include_stubs` (default `false`), and updates the
+  tool description to document default stub exclusion — all verbatim upstream.
+  `internal/dispatch/routes_repositories.go` forwards trimmed non-empty `org`
+  and explicit `include_stubs` (`"true"`/`"false"`, omitted when absent or
+  null) as query parameters to `GET /api/v0/repositories`.
+- **`#12711` (`get_ecosystem_dependency_graph`)**: `tool_definitions.json` adds
+  optional string `org`, optional boolean `include_stubs` (default `false`),
+  optional `verbs` (array of up to 16 closed-enum relationship verbs), and
+  optional `exclude_tools` (array of up to 32 `source_tool` extractor tokens),
+  keeping `additionalProperties: false`, `required: []`, no top-level
+  `anyOf`/`oneOf`, and no `maxLength`. The tool description documents the new
+  filters and `edges_truncated`. Upstream core has no MCP tool for this
+  endpoint, so the MCP wording is authored satellite-side from the core HTTP
+  contract (the `#12631` precedent). `internal/dispatch/routes_ecosystem.go`
+  forwards `org`/`include_stubs` verbatim and comma-joins non-empty `verbs`
+  and `exclude_tools` arrays (`[]string` and `[]any`, fail-closed on
+  wrong-typed or empty elements via the generalized
+  `joinEcosystemStringListArg`; `match` error strings are unchanged).
+  `summarizeEcosystemDependencyGraph` appends `edges_truncated` only when the
+  response carries it as true, distinguishing a capped edge set from an
+  ordinary `has_more` page.
+
+Overlay, validation, and golden details:
+- Older seed tests chain the Wave C strip (`strip_wave_c_overlay` at the head
+  of `strip_12237_overlay`, plus `strip_12697_overlay(strip_wave_c_overlay())`
+  in `test_render_12697.py`) so their historical pre-states reconstruct
+  exactly; `test_render_12675.py` and `test_render_12697.py` assert the
+  downstream Wave C applications (5 and 11). The `pre_12319` untouched-definitions
+  hash is re-pinned (`d08b99bd…`); the untouched-sweep hash is unchanged.
+- `internal/router/testdata/catalog_seeding_goldens.json` updates 1
+  catalog-free cell shifted by the lengthened tool descriptions (`"get file
+  content"` swaps ranks 4/5 to `search_file_content`, `get_file_lines`); all
+  14 seeded goldens and the other 13 catalog-free goldens are unchanged.
+- Pinned by `TestRelationshipEdgesDeclaresCursorAndVerbParity`,
+  `TestIndexedRepositoriesDeclaresOrgAndIncludeStubs`,
+  `TestWaveCEcosystemDescriptionDocumentsFilters`,
+  `TestEcosystemDependencyGraphCoversRouteReadKeys` (now 10 properties),
+  `internal/dispatch/relationships.TestEdgeRouteForwardsCursorAndRejectsNonStringCursor`,
+  `internal/dispatch.TestIndexedRepositoriesRouteForwardsOrgAndIncludeStubs`,
+  `internal/dispatch.TestEcosystemDependencyGraphWaveCFiltersRouteResolution`,
+  `internal/dispatch.TestEcosystemDependencyGraphWaveCFiltersRejectBadElements`,
+  `internal/dispatch.TestEcosystemDependencyGraphSummarySurfacesEdgesTruncated`,
+  `internal/dispatch.TestRelationshipEdgesSummarySurfacesCursorPaging`,
+  `internal/dispatch.TestEcosystemDependencyGraphRouteForwardedKeysDeclaredInSchema`,
+  `internal/dispatch.TestSchemaVsHandlerContractParity`,
+  `internal/router_test.TestWaveCQueryParityValidation`, and
+  `internal/dispatch.TestResolveSweepMatchesSeed`.
+
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
 
 The tool descriptions now state, per family, which selector wins and when to
