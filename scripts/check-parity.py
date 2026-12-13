@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FAILURES = []
 
 SOURCE_COMMIT = "21101490edc904cc23f932a26ce32d2215a62ccd"
-OWNERSHIP_SHA256 = "422218043d28124697ef3248db517b35273bbf474eb165119c8f678266471233"
+OWNERSHIP_SHA256 = "ee827fc00437accc02a055e5b78fdb0d34ceefbf78cff37bd4e51bf802a7766b"
 COST_SET = {"low", "moderate", "high"}
 
 
@@ -102,8 +102,8 @@ def main():
     doc = json.loads(tools_path.read_text())
     order = doc["registry"]["tool_order"]
     check(doc["contract_version"] == "v1", "contract version is v1")
-    check(doc["registry"]["tool_count"] == 208, "registry count is 208")
-    check(len(order) == 208, "tool_order has 208 entries")
+    check(doc["registry"]["tool_count"] == 219, "registry count is 219")
+    check(len(order) == 219, "tool_order has 219 entries")
     check(len(set(order)) == len(order), "tool names are unique")
     check(order[0] == "find_code", "first tool is find_code")
     check(
@@ -175,16 +175,32 @@ def main():
         "#12645 get_repo_working_context stays at position 206",
     )
     check(
-        order[207:] == ["get_ecosystem_dependency_graph"],
-        "tail tool is #12675 get_ecosystem_dependency_graph at position 207",
+        order[207] == "get_ecosystem_dependency_graph",
+        "#12675 get_ecosystem_dependency_graph stays at position 207",
+    )
+    check(
+        order[208:] == [
+            "list_container_images",
+            "list_package_dependency_chains",
+            "list_dependencies",
+            "list_repository_manifest_dependencies",
+            "list_advisories",
+            "get_vulnerability_detail",
+            "list_sbom_components",
+            "list_code_scanning_alerts",
+            "list_secret_scanning_alerts",
+            "list_ci_cd_runs",
+            "list_ci_cd_deployments",
+        ],
+        "tail tools are the eleven #12259 supply-chain parity tools at positions 208-218",
     )
     check(
         order[117:119] == ["list_service_api_endpoints", "list_service_downstream_consumers"],
         "list_service_api_endpoints and list_service_downstream_consumers sit at positions 117-118 per the source census",
     )
     check(
-        doc["source"]["census_count_constant"] == 208,
-        "census count constant is 208",
+        doc["source"]["census_count_constant"] == 219,
+        "census count constant is 219",
     )
     check(
         doc["source"]["commit"] == SOURCE_COMMIT,
@@ -220,7 +236,7 @@ def main():
     )
     check(
         digest == OWNERSHIP_SHA256,
-        "verbatim ownership map matches #12645 reseed hash",
+        "verbatim ownership map matches #12259 reseed hash",
     )
 
     defs_path = ROOT / "contracts" / "tool-registry" / "v1" / "tool_definitions.json"

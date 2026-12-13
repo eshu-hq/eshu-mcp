@@ -48,10 +48,18 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   `eshu-hq/eshu#12710`, and `eshu-hq/eshu#12711`, all Part of
   `eshu-hq/eshu#12639`) upgrading `list_relationship_edges`,
   `list_indexed_repositories`, and `get_ecosystem_dependency_graph` with no
-  tool-count change (208 tools). Landed ahead of a full core reseed so parity
-  stays isolated to `eshu-hq/eshu#12675`, `eshu-hq/eshu#12697`, and Wave C;
-  re-pin to the `eshu` `main` merge commit on the next full reseed.
-  Prior seeds served 207 tools (`#12645`/`#12631`), 206 tools (`#12458`), 199 tools (`#12459`), 198 tools (`#12237`), 191 tools (`#106`), 187 tools (`#12426`), 184 tools (`#12405`), 183 tools
+  tool-count change (208 tools), plus the `eshu-hq/eshu#12259` supply-chain
+  MCP parity appendix (eleven tools: `list_container_images`,
+  `list_package_dependency_chains`, `list_dependencies`,
+  `list_repository_manifest_dependencies`, `list_advisories`,
+  `get_vulnerability_detail`, `list_sbom_components`,
+  `list_code_scanning_alerts`, `list_secret_scanning_alerts`,
+  `list_ci_cd_runs`, and `list_ci_cd_deployments`), bringing the served
+  registry from 208 to 219 tools. Landed ahead of a full core reseed so parity
+  stays isolated to `eshu-hq/eshu#12675`, `eshu-hq/eshu#12697`, Wave C, and
+  `eshu-hq/eshu#12259`; re-pin to the `eshu` `main` merge commit on the next
+  full reseed.
+  Prior seeds served 208 tools (`#12675`/Wave C), 207 tools (`#12645`/`#12631`), 206 tools (`#12458`), 199 tools (`#12459`), 198 tools (`#12237`), 191 tools (`#106`), 187 tools (`#12426`), 184 tools (`#12405`), 183 tools
   (`#12306`), 181 tools (`#12308`), 180 tools (Wave 4 `#12222`), and 179 tools
   (Wave 3 `#12224`/`#12225`).
 - Ownership map: `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` (relocated from
@@ -62,7 +70,7 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   `docs/internal/evidence/8873-eshu-mcp-destination-plan.md` in the source
   tree.
 
-Note: the served contract pins 208 tools (`census_count_constant = 208`,
+Note: the served contract pins 219 tools (`census_count_constant = 219`,
 combining the 176 tools at `21101490ed`, the three Wave 3 tools from
 `eshu#12224` and `eshu#12225`, the Wave 4 tool `trace_repo_to_infrastructure`
 from `eshu#12222`, `list_deployment_config_inventory` from `eshu#12308`,
@@ -73,8 +81,9 @@ Kubernetes tools from `eshu#12232`, the four DevSecOps tools from
 `eshu#12237`, `resolve_resource_owners` from `eshu#12463` / `#12459`, the
 seven Wave 3 security posture, remediation progress, Trusted Advisor, and SSM
 EOL tools from `eshu#12458` / `#12453`, `get_repo_working_context` from
-`eshu#12645` / `#12639`, and `get_ecosystem_dependency_graph` from
-`eshu#12675` / `#12639`).
+`eshu#12645` / `#12639`, `get_ecosystem_dependency_graph` from
+`eshu#12675` / `#12639`, and the eleven supply-chain parity tools from
+`eshu#12259`).
 The former appendix tools (`search_php_configuration`,
 `list_ssm_host_inventory` from `#9670`; `list_service_api_endpoints`
 from `#10477`; `list_service_downstream_consumers` from `#10535`) are
@@ -332,6 +341,39 @@ The source base commit (`21101490ed`), `CUTOVER_OWNERSHIP.md`, tool count
 (`208`), `tools.json`, and sweep resolutions stay unchanged; byte-for-byte
 re-render from pre-Wave C seed facts is pinned in
 `scripts/seed/test_render_wave_c.py`, imported by `scripts/seed/test_render.py`.
+
+Appendix (#12259): `eshu-hq/eshu#12259` (pre-merge branch at `e1135c5fca`)
+registers eleven MCP tools upstream, appended to `ReadOnlyTools` in this
+order: `list_container_images` (`GET /api/v0/images`),
+`list_package_dependency_chains`
+(`GET /api/v0/package-registry/dependency-chains`), `list_dependencies`
+(`GET /api/v0/dependencies`), `list_repository_manifest_dependencies`
+(`GET /api/v0/repository/manifest-dependencies`), `list_advisories`
+(`GET /api/v0/supply-chain/advisories`), `get_vulnerability_detail`
+(`GET /api/v0/supply-chain/vulnerabilities/{advisory_id}`),
+`list_sbom_components` (`GET /api/v0/supply-chain/sbom-components`),
+`list_code_scanning_alerts` (`GET /api/v0/supply-chain/code-scanning/alerts`),
+`list_secret_scanning_alerts`
+(`GET /api/v0/supply-chain/secret-scanning/alerts`, strictly metadata-only),
+`list_ci_cd_runs` (`GET /api/v0/ci-cd/runs`), and `list_ci_cd_deployments`
+(`GET /api/v0/ci-cd/deployments`). The first six wrap HTTP routes that
+already existed; the last five read the migration 497/498 current-state read
+models. `eshu-mcp` applies them via `apply_contract_parity_12259` and
+`apply_sweep_parity_12259` in `scripts/seed/parity_overlays_12259.py`, whose
+definitions, examples, router catalog rows, and default sweep rows are the
+verbatim output of the upstream seed emitter
+(`ESHU_SEED_OUT=<dir> go test ./internal/mcp -run TestZZEmitSeedFacts`) run at
+`e1135c5fca`. The tools occupy entries 209-219 (0-based 208-218, after
+`get_ecosystem_dependency_graph`). `tools.json` and `tool_definitions.json`
+serve 219 tools, and `CUTOVER_OWNERSHIP.md` is synced verbatim from
+`e1135c5fca` (it adds the five read-model rows plus the
+`GET /api/v0/ecosystem/dependency-graph` row the earlier sync missed; SHA-256
+`ee827fc00437accc02a055e5b78fdb0d34ceefbf78cff37bd4e51bf802a7766b`). The
+source base commit (`21101490ed`) is unchanged. Byte-for-byte re-render from
+pre-`#12259` (208-tool) seed facts is pinned in
+`scripts/seed/test_render_12259.py`, imported by `scripts/seed/test_render.py`;
+its `strip_12259_overlay` is chained into `strip_12675_overlay`, so every
+older reproduction test strips the eleven tools before it re-renders.
 
 ## File mapping
 

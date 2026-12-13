@@ -157,6 +157,17 @@ func TestSchemaVsHandlerContractParity(t *testing.T) {
 		{name: "list_supply_chain_impact_findings"},
 		{name: "count_supply_chain_impact_findings"},
 		{name: "get_supply_chain_impact_inventory"},
+		{name: "list_container_images"},
+		{name: "list_package_dependency_chains"},
+		{name: "list_dependencies"},
+		{name: "list_repository_manifest_dependencies"},
+		{name: "list_advisories"},
+		{name: "get_vulnerability_detail", pathParams: []string{"advisory_id"}},
+		{name: "list_sbom_components"},
+		{name: "list_code_scanning_alerts"},
+		{name: "list_secret_scanning_alerts"},
+		{name: "list_ci_cd_runs"},
+		{name: "list_ci_cd_deployments"},
 	}
 
 	for _, tc := range auditedRoutes {
