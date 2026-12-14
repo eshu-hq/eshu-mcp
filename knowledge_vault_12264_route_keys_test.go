@@ -11,8 +11,9 @@ import (
 
 // knowledgeVault12264Schemas pins the upstream eshu#12264 (dabf57564bb7)
 // censusToolSchemaSnapshot property sets and required lists (excluding the
-// core-side fields projection property not yet synced to eshu-mcp) for the
-// four new tools and seven filter-upgraded tools.
+// uniform core-side fields projection property and count_cloud_resources.offset
+// from intermediate eshu#12747/#12740, both deferred to the #12740 full core
+// reseed) for the four new tools and seven filter-upgraded tools.
 var knowledgeVault12264Schemas = []struct {
 	name       string
 	properties []string

@@ -262,10 +262,24 @@ func TestKnowledgeVault12264Summaries(t *testing.T) {
 					"status":                "In Progress",
 					"summary":               "Rotate Vault auth role",
 					"linked_repository_ids": []any{"repository:r_1", "repository:r_2"},
-					"subtasks":              []any{map[string]any{"work_item_key": "PLAT-43"}},
+					"subtask_keys":          []any{"PLAT-43"},
 				},
 			},
 			want: "Work item PLAT-42 (Story) [In Progress]: Rotate Vault auth role (2 linked repo(s), 1 subtask(s)).",
+		},
+		{
+			tool: "get_work_item_detail",
+			data: map[string]any{
+				"work_item": map[string]any{
+					"work_item_key":         "PLAT-50",
+					"issue_type":            "Epic",
+					"status":                "Open",
+					"summary":               "Migrate auth mounts",
+					"linked_repository_ids": []any{},
+					"subtask_keys":          []any{"PLAT-51", "PLAT-52"},
+				},
+			},
+			want: "Work item PLAT-50 (Epic) [Open]: Migrate auth mounts (0 linked repo(s), 2 subtask(s)).",
 		},
 		{
 			tool: "search_documentation",
@@ -276,6 +290,16 @@ func TestKnowledgeVault12264Summaries(t *testing.T) {
 				},
 			},
 			want: "Returned 3 documentation result(s) (first: Payments Failover Runbook).",
+		},
+		{
+			tool: "search_documentation",
+			data: map[string]any{
+				"truncated": true,
+				"results": []any{
+					map[string]any{"title": "", "heading_text": "Failover Checklist"},
+				},
+			},
+			want: "Returned 1 documentation result(s) (first: Failover Checklist); truncated.",
 		},
 	}
 

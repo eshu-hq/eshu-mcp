@@ -206,8 +206,9 @@ EDGE_CONTRACT_SENTENCES = {
     ],
     "list_secrets_iam_identity_trust_chains": [
         "Provide at least one of scope_id, chain_id, workload_object_id, "
-        "service_account_join_key, or iam_role_fingerprint; calls with none "
-        "are rejected.",
+        "service_account_join_key, iam_role_fingerprint, vault_role, "
+        "vault_mount, vault_policy, or kv_path; capability is filter-only; "
+        "calls with none are rejected.",
     ],
     "list_secrets_iam_posture_gaps": [
         "Provide at least one of scope_id, gap_id, or "
@@ -218,8 +219,9 @@ EDGE_CONTRACT_SENTENCES = {
         "rejected.",
     ],
     "list_secrets_iam_secret_access_paths": [
-        "Provide at least one of scope_id, path_id, chain_id, or "
-        "vault_mount_join_key; calls with none are rejected.",
+        "Provide at least one of scope_id, path_id, chain_id, "
+        "vault_mount_join_key, vault_role, vault_mount, vault_policy, or "
+        "kv_path; capability is filter-only; calls with none are rejected.",
     ],
     "list_security_alert_reconciliations": [
         "Provide at least one of repository_id, provider, package_id, "

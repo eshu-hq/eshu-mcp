@@ -491,8 +491,28 @@ EXISTING_TOOL_PROPERTY_ADDITIONS = {
 }
 
 
+EXISTING_TOOL_SELECTOR_SENTENCE_UPDATES = {
+    "list_secrets_iam_identity_trust_chains": (
+        "Provide at least one of scope_id, chain_id, workload_object_id, "
+        "service_account_join_key, or iam_role_fingerprint; calls with none "
+        "are rejected.",
+        "Provide at least one of scope_id, chain_id, workload_object_id, "
+        "service_account_join_key, iam_role_fingerprint, vault_role, "
+        "vault_mount, vault_policy, or kv_path; capability is filter-only; "
+        "calls with none are rejected.",
+    ),
+    "list_secrets_iam_secret_access_paths": (
+        "Provide at least one of scope_id, path_id, chain_id, or "
+        "vault_mount_join_key; calls with none are rejected.",
+        "Provide at least one of scope_id, path_id, chain_id, "
+        "vault_mount_join_key, vault_role, vault_mount, vault_policy, or "
+        "kv_path; capability is filter-only; calls with none are rejected.",
+    ),
+}
+
+
 def apply_contract_parity_12264(definitions):
-    """Apply #12264 new tools and existing-tool filter property additions when absent."""
+    """Apply #12264 new tools, filter property additions, and Vault selector sentences when absent."""
     applied = []
     registry_tools = definitions.get("registry_tools", [])
     by_name = {
@@ -518,6 +538,17 @@ def apply_contract_parity_12264(definitions):
                 continue
             props[prop_name] = copy.deepcopy(prop_schema)
             applied.append((tool_name, "property", prop_name))
+
+    for tool_name, (old_sentence, new_sentence) in EXISTING_TOOL_SELECTOR_SENTENCE_UPDATES.items():
+        tool = by_name.get(tool_name)
+        if not isinstance(tool, dict):
+            continue
+        desc = tool.get("description")
+        if not isinstance(desc, str):
+            continue
+        if old_sentence in desc and new_sentence not in desc:
+            tool["description"] = desc.replace(old_sentence, new_sentence, 1)
+            applied.append((tool_name, "description", "selector_sentence"))
 
     for name in TOOL_NAMES:
         if name in by_name:

@@ -143,7 +143,7 @@ class Render12259Test(unittest.TestCase):
             run = subprocess.run(cmd, check=True, capture_output=True, text=True)
             self.assertIn("contract parity (#12259) applications: 33", run.stdout)
             self.assertIn("sweep parity (#12259) applications: 11", run.stdout)
-            self.assertIn("contract parity (#12264) applications: 35", run.stdout)
+            self.assertIn("contract parity (#12264) applications: 37", run.stdout)
             self.assertIn("sweep parity (#12264) applications: 4", run.stdout)
             self.assertIn("contract parity (#110) applications: 15", run.stdout)
             for path, src in (

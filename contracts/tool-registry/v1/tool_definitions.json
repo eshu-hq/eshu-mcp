@@ -4270,7 +4270,7 @@
       "title": "List Kubernetes Correlations"
     },
     {
-      "description": "List reducer-owned secrets/IAM identity trust chains (workload to ServiceAccount to IAM role to Vault policy) by scope, chain, workload object, service account join key, or IAM role fingerprint. State is one of exact, partial, unresolved, stale, permission_hidden, or unsupported; only exact chains have every hop resolved with explicit evidence. Provide at least one of scope_id, chain_id, workload_object_id, service_account_join_key, or iam_role_fingerprint; calls with none are rejected.",
+      "description": "List reducer-owned secrets/IAM identity trust chains (workload to ServiceAccount to IAM role to Vault policy) by scope, chain, workload object, service account join key, or IAM role fingerprint. State is one of exact, partial, unresolved, stale, permission_hidden, or unsupported; only exact chains have every hop resolved with explicit evidence. Provide at least one of scope_id, chain_id, workload_object_id, service_account_join_key, iam_role_fingerprint, vault_role, vault_mount, vault_policy, or kv_path; capability is filter-only; calls with none are rejected.",
       "inputSchema": {
         "properties": {
           "after_chain_id": {
@@ -4389,7 +4389,7 @@
       "title": "List Secrets IAM Privilege Posture Observations"
     },
     {
-      "description": "List reducer-owned secrets/IAM secret access paths: Vault policy-to-KV metadata paths reported only as reachable from an exact identity chain, as fingerprints and capabilities, never as secret values. Filter by scope, path, parent chain, vault mount join key, or state. Provide at least one of scope_id, path_id, chain_id, or vault_mount_join_key; calls with none are rejected.",
+      "description": "List reducer-owned secrets/IAM secret access paths: Vault policy-to-KV metadata paths reported only as reachable from an exact identity chain, as fingerprints and capabilities, never as secret values. Filter by scope, path, parent chain, vault mount join key, or state. Provide at least one of scope_id, path_id, chain_id, vault_mount_join_key, vault_role, vault_mount, vault_policy, or kv_path; capability is filter-only; calls with none are rejected.",
       "inputSchema": {
         "properties": {
           "after_path_id": {

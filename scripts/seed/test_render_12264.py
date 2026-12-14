@@ -33,12 +33,15 @@ def strip_12264_overlay(defs_doc, sweep_doc):
     ]
     for tool in defs["registry_tools"]:
         added = overlay.EXISTING_TOOL_PROPERTY_ADDITIONS.get(tool.get("name"))
-        if not added:
-            continue
-        props = tool.get("inputSchema", {}).get("properties")
-        if isinstance(props, dict):
-            for prop_name in added:
-                props.pop(prop_name, None)
+        if added:
+            props = tool.get("inputSchema", {}).get("properties")
+            if isinstance(props, dict):
+                for prop_name in added:
+                    props.pop(prop_name, None)
+        sentence_update = overlay.EXISTING_TOOL_SELECTOR_SENTENCE_UPDATES.get(tool.get("name"))
+        if sentence_update and isinstance(tool.get("description"), str):
+            old_sentence, new_sentence = sentence_update
+            tool["description"] = tool["description"].replace(new_sentence, old_sentence, 1)
     for name in NEW_TOOLS:
         defs.get("examples", {}).pop(name, None)
         defs.get("router_catalog", {}).pop(name, None)
@@ -133,7 +136,7 @@ class Render12264Test(unittest.TestCase):
                 str(tmp_path),
             ]
             run = subprocess.run(cmd, check=True, capture_output=True, text=True)
-            self.assertIn("contract parity (#12264) applications: 35", run.stdout)
+            self.assertIn("contract parity (#12264) applications: 37", run.stdout)
             self.assertIn("sweep parity (#12264) applications: 4", run.stdout)
             self.assertIn("contract parity (#110) applications: 4", run.stdout)
             for path, src in (
@@ -230,6 +233,9 @@ class Render12264Test(unittest.TestCase):
             props = by_name[tool_name]["inputSchema"]["properties"]
             for prop_name in expected_props:
                 self.assertIn(prop_name, props, f"{tool_name}.{prop_name}")
+
+        for tool_name, (_, new_sentence) in overlay.EXISTING_TOOL_SELECTOR_SENTENCE_UPDATES.items():
+            self.assertIn(new_sentence, by_name[tool_name]["description"], tool_name)
 
 
 if __name__ == "__main__":

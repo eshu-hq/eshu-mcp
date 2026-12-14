@@ -1240,11 +1240,16 @@ Filter parity on existing tools:
 - **`list_secrets_iam_identity_trust_chains`** and
   **`list_secrets_iam_secret_access_paths`**: added optional `vault_role`,
   `vault_mount`, `vault_policy`, `kv_path`, and `capability` filters (omitted
-  when empty so existing default queries stay unchanged).
+  when empty so existing default queries stay unchanged) and updated both
+  required-selector edge-contract sentences to include the structural Vault
+  selectors (`vault_role`, `vault_mount`, `vault_policy`, `kv_path`;
+  `capability` remains filter-only).
 - **`list_cloud_resource_inventory`**: added optional `resource_type`,
   `region`, and `q` filters.
 - **`list_cloud_resources`** and **`count_cloud_resources`**: added optional
-  `project_id` and `subscription_id` filters.
+  `project_id` and `subscription_id` filters. (`count_cloud_resources.offset`
+  from intermediate `eshu#12747` / `#12740`, along with the uniform core-side
+  `fields` projection property, is deferred to the `#12740` full core reseed.)
 - **`list_documentation_facts`** and **`list_documentation_findings`**: added
   optional `source_system`, `space_key`, and `document_class` filters, and
   switched `limit` forwarding to `intString(args, "limit", 50)` so non-positive

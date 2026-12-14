@@ -117,7 +117,7 @@ func summarizeToolText(toolName string, envelope *ResponseEnvelope) string {
 	case "get_work_item_detail":
 		body = summarizeWorkItemDetail(data)
 	case "search_documentation":
-		body = summarizeFleetList(data, "results", "documentation result(s)", "title")
+		body = summarizeDocumentationSearch(data)
 	case "resolve_resource_owners":
 		body = summarizeOwnershipResolve(data)
 	case "count_compute_posture":
