@@ -271,6 +271,10 @@ func selectRoute(toolName string, args map[string]any) (*routecontract.Request, 
 			"after_fact_id":         str(args, "after_fact_id"),
 			"limit":                 intString(args, "limit", 25),
 		}}, nil
+	case "list_work_items":
+		return workItemsListRequest(args), nil
+	case "get_work_item_detail":
+		return workItemDetailRequest(args)
 
 	default:
 		if r, ok := incidentFleetRoute(toolName, args); ok {

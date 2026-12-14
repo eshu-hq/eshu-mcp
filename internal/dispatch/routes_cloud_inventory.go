@@ -45,6 +45,8 @@ var (
 		"resource_type",
 		"region",
 		"account_id",
+		"project_id",
+		"subscription_id",
 		"service_kind",
 		"state",
 		"management_origin",
@@ -59,6 +61,8 @@ var (
 		"resource_type",
 		"region",
 		"account_id",
+		"project_id",
+		"subscription_id",
 		"service_kind",
 		"state",
 		"management_origin",
@@ -187,6 +191,9 @@ func cloudInventoryQuery(args map[string]any) map[string]string {
 		"project_id",
 		"subscription_id",
 		"management_origin",
+		"resource_type",
+		"region",
+		"q",
 		"cursor",
 	} {
 		if value := str(args, key); value != "" {

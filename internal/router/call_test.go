@@ -263,8 +263,8 @@ func TestAdvertiseSurfaces(t *testing.T) {
 	t.Parallel()
 
 	all := registry.Definitions()
-	if got := Advertise(all, SurfaceFull); len(got) != 219 {
-		t.Errorf("Advertise(full) = %d tools, want 219", len(got))
+	if got := Advertise(all, SurfaceFull); len(got) != 223 {
+		t.Errorf("Advertise(full) = %d tools, want 223", len(got))
 	}
 	routerTools := Advertise(all, SurfaceRouter)
 	if len(routerTools) != 3 || routerTools[0].Name != "find_tool" || routerTools[1].Name != "call_tool" || routerTools[2].Name != "batch_call_tools" {

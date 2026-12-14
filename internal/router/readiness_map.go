@@ -211,6 +211,8 @@ var toolCollectorKinds = map[string][]string{
 	// Incident & work-item collectors.
 	"get_incident_context":    kindsPagerDuty,
 	"list_work_item_evidence": kindsJira,
+	"list_work_items":         kindsJira,
+	"get_work_item_detail":    kindsJira,
 
 	// Scanner worker & admission tools.
 	"get_vulnerability_scanner_read_contract": kindsScanner,
@@ -219,6 +221,7 @@ var toolCollectorKinds = map[string][]string{
 	// Documentation & semantic extraction collectors.
 	"list_documentation_findings":                   kindsDocumentation,
 	"list_documentation_facts":                      kindsDocumentation,
+	"search_documentation":                          kindsDocumentation,
 	"get_documentation_evidence_packet":             kindsDocumentation,
 	"check_documentation_evidence_packet_freshness": kindsDocumentation,
 	"count_documentation_findings":                  kindsDocumentation,
@@ -229,6 +232,7 @@ var toolCollectorKinds = map[string][]string{
 	"get_semantic_capability_status":                kindsSemantic,
 
 	// Secrets, Vault, and IAM posture tools.
+	"list_vault_inventory":                            kindsVault,
 	"list_secrets_iam_secret_access_paths":            kindsVault,
 	"list_secrets_iam_identity_trust_chains":          kindsSecretsIAM,
 	"list_secrets_iam_privilege_posture_observations": kindsSecretsIAM,

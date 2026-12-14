@@ -20,6 +20,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import parity_overlays_12259 as overlay  # noqa: E402
+from test_render_12264 import strip_12264_overlay  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 NEW_TOOLS = overlay.TOOL_NAMES
@@ -41,8 +42,8 @@ FORBIDDEN_SECRET_FIELDS = (
 
 
 def strip_12259_overlay(defs_doc, sweep_doc):
-    """Return copies of served docs with the #12259 overlay removed."""
-    defs = copy.deepcopy(defs_doc)
+    """Return copies of served docs with the #12264 and #12259 overlays removed."""
+    defs, sweep_doc = strip_12264_overlay(defs_doc, sweep_doc)
     defs["registry_tools"] = [
         tool for tool in defs.get("registry_tools", []) if tool.get("name") not in NEW_TOOLS
     ]
@@ -103,14 +104,14 @@ class Render12259Test(unittest.TestCase):
         """render.py reproduces committed contracts from pre-#12259 (208-tool) facts."""
         tools_src, defs_src, sweep_src, tools_doc, defs_doc, sweep_doc = self._load()
 
-        self.assertEqual(tools_doc["registry"]["tool_count"], 219)
-        self.assertEqual(tools_doc["registry"]["tool_order"][208:], list(NEW_TOOLS))
+        self.assertEqual(tools_doc["registry"]["tool_count"], 223)
+        self.assertEqual(tools_doc["registry"]["tool_order"][208:219], list(NEW_TOOLS))
 
         pre_defs, pre_sweep = strip_12259_overlay(defs_doc, sweep_doc)
         self.assertEqual(len(pre_defs["registry_tools"]), 208)
         pre_tools_doc = copy.deepcopy(tools_doc)
         pre_tools_doc["registry"]["tool_order"] = [
-            name for name in tools_doc["registry"]["tool_order"] if name not in NEW_TOOLS
+            tool["name"] for tool in pre_defs["registry_tools"]
         ]
         pre_tools_doc["registry"]["tool_count"] = len(pre_tools_doc["registry"]["tool_order"])
         pre_tools_doc["source"]["census_count_constant"] = pre_tools_doc["registry"]["tool_count"]
@@ -142,7 +143,9 @@ class Render12259Test(unittest.TestCase):
             run = subprocess.run(cmd, check=True, capture_output=True, text=True)
             self.assertIn("contract parity (#12259) applications: 33", run.stdout)
             self.assertIn("sweep parity (#12259) applications: 11", run.stdout)
-            self.assertIn("contract parity (#110) applications: 11", run.stdout)
+            self.assertIn("contract parity (#12264) applications: 35", run.stdout)
+            self.assertIn("sweep parity (#12264) applications: 4", run.stdout)
+            self.assertIn("contract parity (#110) applications: 15", run.stdout)
             for path, src in (
                 (contract_dir / "tools.json", tools_src),
                 (contract_dir / "tool_definitions.json", defs_src),

@@ -55,11 +55,16 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   `get_vulnerability_detail`, `list_sbom_components`,
   `list_code_scanning_alerts`, `list_secret_scanning_alerts`,
   `list_ci_cd_runs`, and `list_ci_cd_deployments`), bringing the served
-  registry from 208 to 219 tools. Landed ahead of a full core reseed so parity
-  stays isolated to `eshu-hq/eshu#12675`, `eshu-hq/eshu#12697`, Wave C, and
-  `eshu-hq/eshu#12259`; re-pin to the `eshu` `main` merge commit on the next
-  full reseed.
-  Prior seeds served 208 tools (`#12675`/Wave C), 207 tools (`#12645`/`#12631`), 206 tools (`#12458`), 199 tools (`#12459`), 198 tools (`#12237`), 191 tools (`#106`), 187 tools (`#12426`), 184 tools (`#12405`), 183 tools
+  registry from 208 to 219 tools, plus the `eshu-hq/eshu#12264` Goal 5 Wave 3B
+  appendix (PR `#12830`, `dabf57564bb7e3415a5b1db1487d9668d99fd208`, adding
+  four tools — `list_vault_inventory`, `list_work_items`,
+  `get_work_item_detail`, and `search_documentation` — plus Vault, cloud, and
+  documentation filter parity on seven existing tools), bringing the served
+  registry from 219 to 223 tools. Landed ahead of a full core reseed so parity
+  stays isolated to `eshu-hq/eshu#12675`, `eshu-hq/eshu#12697`, Wave C,
+  `eshu-hq/eshu#12259`, and `eshu-hq/eshu#12264`; re-pin to the `eshu` `main`
+  merge commit on the next full reseed.
+  Prior seeds served 219 tools (`#12259`), 208 tools (`#12675`/Wave C), 207 tools (`#12645`/`#12631`), 206 tools (`#12458`), 199 tools (`#12459`), 198 tools (`#12237`), 191 tools (`#106`), 187 tools (`#12426`), 184 tools (`#12405`), 183 tools
   (`#12306`), 181 tools (`#12308`), 180 tools (Wave 4 `#12222`), and 179 tools
   (Wave 3 `#12224`/`#12225`).
 - Ownership map: `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` (relocated from
@@ -70,7 +75,7 @@ Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
   `docs/internal/evidence/8873-eshu-mcp-destination-plan.md` in the source
   tree.
 
-Note: the served contract pins 219 tools (`census_count_constant = 219`,
+Note: the served contract pins 223 tools (`census_count_constant = 223`,
 combining the 176 tools at `21101490ed`, the three Wave 3 tools from
 `eshu#12224` and `eshu#12225`, the Wave 4 tool `trace_repo_to_infrastructure`
 from `eshu#12222`, `list_deployment_config_inventory` from `eshu#12308`,
@@ -82,8 +87,8 @@ Kubernetes tools from `eshu#12232`, the four DevSecOps tools from
 seven Wave 3 security posture, remediation progress, Trusted Advisor, and SSM
 EOL tools from `eshu#12458` / `#12453`, `get_repo_working_context` from
 `eshu#12645` / `#12639`, `get_ecosystem_dependency_graph` from
-`eshu#12675` / `#12639`, and the eleven supply-chain parity tools from
-`eshu#12259`).
+`eshu#12675` / `#12639`, the eleven supply-chain parity tools from
+`eshu#12259`, and the four Goal 5 Wave 3B tools from `eshu#12264`).
 The former appendix tools (`search_php_configuration`,
 `list_ssm_host_inventory` from `#9670`; `list_service_api_endpoints`
 from `#10477`; `list_service_downstream_consumers` from `#10535`) are
@@ -375,6 +380,35 @@ pre-`#12259` (208-tool) seed facts is pinned in
 its `strip_12259_overlay` is chained into `strip_12675_overlay`, so every
 older reproduction test strips the eleven tools before it re-renders.
 
+Appendix (#12264): `eshu-hq/eshu#12264` (PR `#12830`, merged `eshu/main` commit
+`dabf57564bb7e3415a5b1db1487d9668d99fd208`) registers four 1:1 MCP tools
+upstream, appended to `ReadOnlyTools` in this order: `list_vault_inventory`
+(`GET /api/v0/vault/inventory`), `list_work_items` (`GET /api/v0/work-items`),
+`get_work_item_detail` (`GET /api/v0/work-items/{work_item_key}`), and
+`search_documentation` (`GET /api/v0/documentation/search`), and adds filter
+parameters across seven existing tools (`list_secrets_iam_identity_trust_chains`
+and `list_secrets_iam_secret_access_paths`: `vault_role`, `vault_mount`,
+`vault_policy`, `kv_path`, `capability`; `list_cloud_resource_inventory`:
+`resource_type`, `region`, `q`; `list_cloud_resources` and
+`count_cloud_resources`: `project_id`, `subscription_id`;
+`list_documentation_facts` and `list_documentation_findings`: `source_system`,
+`space_key`, `document_class`). `eshu-mcp` applies them via
+`apply_contract_parity_12264` and `apply_sweep_parity_12264` in
+`scripts/seed/parity_overlays_12264.py` with definitions, examples, router
+catalog rows, and default sweep rows verbatim from `dabf57564bb7`. The four new
+tools occupy entries 220-223 (0-based 219-222, after `list_ci_cd_deployments`).
+`tools.json` and `tool_definitions.json` serve 223 tools, and
+`CUTOVER_OWNERSHIP.md` is synced verbatim from `dabf57564bb7` (adding the four
+`#12264` read routes plus intermediate core routes
+`GET /api/v0/repositories/by-language/count` and
+`POST /api/v0/auth/setup/complete`; SHA-256
+`945fd4b11eb68d85006585ceb06b31c51728c2e26a2385833a881bd89e97db78`). The source
+base commit (`21101490ed`) is unchanged. Byte-for-byte re-render from
+pre-`#12264` (219-tool) seed facts is pinned in
+`scripts/seed/test_render_12264.py`, imported by `scripts/seed/test_render.py`;
+its `strip_12264_overlay` is chained into `strip_12259_overlay`, so every
+older reproduction test strips `#12264` before re-rendering.
+
 ## File mapping
 
 | This file | Source | Class |
@@ -386,8 +420,10 @@ older reproduction test strips the eleven tools before it re-renders.
 ## Hashes (source commit)
 
 - `CUTOVER_OWNERSHIP.md`:
-  `422218043d28124697ef3248db517b35273bbf474eb165119c8f678266471233`
-  (prior seeds: `4dd83bd64e939728c639d9cd75f6669d14fcbff81f548028ad9efd3050674122`
+  `945fd4b11eb68d85006585ceb06b31c51728c2e26a2385833a881bd89e97db78`
+  (prior seeds: `ee827fc00437accc02a055e5b78fdb0d34ceefbf78cff37bd4e51bf802a7766b`
+  for `#12259`, `422218043d28124697ef3248db517b35273bbf474eb165119c8f678266471233`
+  for `#12675`/`#12645`, `4dd83bd64e939728c639d9cd75f6669d14fcbff81f548028ad9efd3050674122`
   for `#12458`, `2d5cb17e824d5e00b24064f2f8a377d6d915a45c40f59a522507dd121c1f1f0f`
   for `#12459`, `b5aea3c879be0fa52d2688e35f2c346e5eb3e9b8dbeb7e3e1932389929e7dc33`
   for `#12237`, `01aa2f1e6e7beb5fc2bc48f8b1ec6fba7c3d8c7c25d3900675a7f09e1044ac5c`

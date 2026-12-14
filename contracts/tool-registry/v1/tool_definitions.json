@@ -234,6 +234,9 @@
       "advisory_id": "<advisory_id>"
     },
     "get_vulnerability_scanner_read_contract": {},
+    "get_work_item_detail": {
+      "work_item_key": "<work_item_key>"
+    },
     "get_workload_context": {
       "workload_id": "<workload_id>"
     },
@@ -377,7 +380,9 @@
     "list_toxic_exposure_combinations": {},
     "list_trusted_advisor_checks": {},
     "list_trusted_advisor_resources": {},
+    "list_vault_inventory": {},
     "list_work_item_evidence": {},
+    "list_work_items": {},
     "plan_developer_change": {},
     "propose_terraform_import_plan": {},
     "rank_remediation_actions": {
@@ -401,6 +406,7 @@
     "search_dockerfile_installs": {
       "package": "<package>"
     },
+    "search_documentation": {},
     "search_entity_content": {
       "pattern": "<pattern>"
     },
@@ -3584,6 +3590,18 @@
             ],
             "type": "string"
           },
+          "q": {
+            "description": "Optional case-insensitive substring search over cloud_resource_uid, resource_type, provider, account_id, region/location, and name.",
+            "type": "string"
+          },
+          "region": {
+            "description": "Optional cloud region or GCP location filter (for example us-central1, us-east-1).",
+            "type": "string"
+          },
+          "resource_type": {
+            "description": "Optional canonical cloud resource type filter (for example gcp_cloud_run_service, aws_s3_bucket).",
+            "type": "string"
+          },
           "scope_id": {
             "description": "Exact canonical ingestion scope id filter (one collector partition, e.g. one AWS account+region+service claim -- not the whole account). Takes precedence over account_id/project_id/subscription_id.",
             "type": "string"
@@ -4259,12 +4277,20 @@
             "description": "Pagination cursor from a previous truncated page (next_cursor.after_chain_id).",
             "type": "string"
           },
+          "capability": {
+            "description": "Optional Vault ACL capability filter (for example read, list).",
+            "type": "string"
+          },
           "chain_id": {
             "description": "Identity trust-chain ID (the chain_id returned as a row identifier and next_cursor.after_chain_id) to anchor lookup.",
             "type": "string"
           },
           "iam_role_fingerprint": {
             "description": "IAM role fingerprint to anchor lookup.",
+            "type": "string"
+          },
+          "kv_path": {
+            "description": "Optional structural Vault KV metadata path filter.",
             "type": "string"
           },
           "limit": {
@@ -4291,6 +4317,18 @@
               "permission_hidden",
               "unsupported"
             ],
+            "type": "string"
+          },
+          "vault_mount": {
+            "description": "Optional structural Vault auth mount path filter.",
+            "type": "string"
+          },
+          "vault_policy": {
+            "description": "Optional structural Vault ACL policy name filter.",
+            "type": "string"
+          },
+          "vault_role": {
+            "description": "Optional structural Vault auth role name filter.",
             "type": "string"
           },
           "workload_object_id": {
@@ -4358,8 +4396,16 @@
             "description": "Pagination cursor from a previous truncated page.",
             "type": "string"
           },
+          "capability": {
+            "description": "Optional Vault ACL capability filter (for example read, list).",
+            "type": "string"
+          },
           "chain_id": {
             "description": "Parent identity trust-chain ID to anchor lookup.",
+            "type": "string"
+          },
+          "kv_path": {
+            "description": "Optional structural Vault KV metadata path filter.",
             "type": "string"
           },
           "limit": {
@@ -4387,8 +4433,20 @@
             ],
             "type": "string"
           },
+          "vault_mount": {
+            "description": "Optional structural Vault secret engine mount path filter.",
+            "type": "string"
+          },
           "vault_mount_join_key": {
             "description": "Vault mount join-key fingerprint to anchor lookup.",
+            "type": "string"
+          },
+          "vault_policy": {
+            "description": "Optional structural Vault ACL policy name filter.",
+            "type": "string"
+          },
+          "vault_role": {
+            "description": "Optional structural Vault auth role name filter.",
             "type": "string"
           }
         },
@@ -6640,6 +6698,10 @@
           "cursor": {
             "type": "string"
           },
+          "document_class": {
+            "description": "Optional document class filter (for example runbook, adr, architecture, general).",
+            "type": "string"
+          },
           "document_id": {
             "type": "string"
           },
@@ -6671,6 +6733,14 @@
           "source_id": {
             "type": "string"
           },
+          "source_system": {
+            "description": "Optional documentation source system filter (for example confluence or git).",
+            "type": "string"
+          },
+          "space_key": {
+            "description": "Optional Confluence space or documentation project key filter.",
+            "type": "string"
+          },
           "status": {
             "type": "string"
           },
@@ -6699,6 +6769,10 @@
       "inputSchema": {
         "properties": {
           "cursor": {
+            "type": "string"
+          },
+          "document_class": {
+            "description": "Optional document class filter (for example runbook, adr, architecture, general).",
             "type": "string"
           },
           "document_id": {
@@ -6735,6 +6809,14 @@
             "type": "string"
           },
           "source_id": {
+            "type": "string"
+          },
+          "source_system": {
+            "description": "Optional documentation source system filter (for example confluence or git).",
+            "type": "string"
+          },
+          "space_key": {
+            "description": "Optional Confluence space or documentation project key filter.",
             "type": "string"
           },
           "target_id": {
@@ -8199,6 +8281,10 @@
             "description": "Canonical owning repository id filter.",
             "type": "string"
           },
+          "project_id": {
+            "description": "GCP project ID filter (binds provider=gcp and account_id=project_id).",
+            "type": "string"
+          },
           "provider": {
             "description": "Cloud collector provider filter (for example aws, gcp, azure).",
             "type": "string"
@@ -8221,6 +8307,10 @@
           },
           "state": {
             "description": "Provider resource state filter (for example running, available, ACTIVE).",
+            "type": "string"
+          },
+          "subscription_id": {
+            "description": "Azure subscription ID filter (binds provider=azure and account_id=subscription_id).",
             "type": "string"
           }
         },
@@ -8270,6 +8360,10 @@
             "description": "Canonical owning repository id filter.",
             "type": "string"
           },
+          "project_id": {
+            "description": "GCP project ID filter (binds provider=gcp and account_id=project_id).",
+            "type": "string"
+          },
           "provider": {
             "description": "Cloud collector provider filter (for example aws, gcp, azure).",
             "type": "string"
@@ -8292,6 +8386,10 @@
           },
           "state": {
             "description": "Provider resource state filter.",
+            "type": "string"
+          },
+          "subscription_id": {
+            "description": "Azure subscription ID filter (binds provider=azure and account_id=subscription_id).",
             "type": "string"
           }
         },
@@ -10577,6 +10675,242 @@
       },
       "name": "list_ci_cd_deployments",
       "title": "List CI/CD Deployments"
+    },
+    {
+      "description": "List bounded, cursor-paged HashiCorp Vault structural inventory objects (auth mounts, auth roles, ACL policies, secret engine mounts, KV metadata paths, and identity entities/aliases/groups) from vault_inventory_current. Never exposes secret values, tokens, leases, credentials, raw IAM ARNs, or ServiceAccount names.",
+      "inputSchema": {
+        "properties": {
+          "capability": {
+            "description": "Optional Vault ACL capability filter (for example read, list).",
+            "type": "string"
+          },
+          "cursor": {
+            "description": "Opaque continuation cursor from the previous page's next_cursor.",
+            "type": "string"
+          },
+          "entity_kind": {
+            "description": "Optional Vault structural entity kind filter.",
+            "enum": [
+              "auth_mount",
+              "auth_role",
+              "acl_policy",
+              "secret_engine_mount",
+              "kv_metadata",
+              "identity_entity",
+              "identity_alias",
+              "identity_group"
+            ],
+            "type": "string"
+          },
+          "kv_path": {
+            "description": "Optional Vault KV metadata path filter.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum rows to return (1-200).",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "mount_path": {
+            "description": "Optional Vault mount path filter.",
+            "type": "string"
+          },
+          "namespace": {
+            "description": "Optional Vault namespace filter.",
+            "type": "string"
+          },
+          "policy_name": {
+            "description": "Optional Vault ACL policy name filter.",
+            "type": "string"
+          },
+          "role_name": {
+            "description": "Optional Vault auth role name filter.",
+            "type": "string"
+          },
+          "scope_id": {
+            "description": "Vault collector scope ID (required for scoped tokens).",
+            "type": "string"
+          },
+          "vault_cluster_id": {
+            "description": "Optional Vault cluster identifier filter.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_vault_inventory",
+      "title": "List Vault Inventory"
+    },
+    {
+      "description": "List bounded, cursor-paged Jira work items from the indexed work_items_current read model by project, status, issue type, priority, epic, sprint, label, component, linked repository, or full-text search query. Assignee and reporter identity are never returned.",
+      "inputSchema": {
+        "properties": {
+          "component": {
+            "description": "Optional exact component filter.",
+            "type": "string"
+          },
+          "cursor": {
+            "description": "Opaque continuation cursor from the previous page's next_cursor.",
+            "type": "string"
+          },
+          "epic_key": {
+            "description": "Optional parent epic work-item key filter.",
+            "type": "string"
+          },
+          "issue_type": {
+            "description": "Optional issue type filter (for example Epic, Story, Bug).",
+            "type": "string"
+          },
+          "label": {
+            "description": "Optional exact label filter.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum work items to return (1-200).",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "linked_repository_id": {
+            "description": "Optional canonical linked repository id filter.",
+            "type": "string"
+          },
+          "priority": {
+            "description": "Optional priority filter.",
+            "type": "string"
+          },
+          "project_key": {
+            "description": "Optional Jira project key filter.",
+            "type": "string"
+          },
+          "provider": {
+            "description": "Optional work-item provider filter (for example jira).",
+            "type": "string"
+          },
+          "q": {
+            "description": "Optional full-text search over summary and work_item_key.",
+            "type": "string"
+          },
+          "scope_id": {
+            "description": "Optional Jira collector scope id.",
+            "type": "string"
+          },
+          "sprint_name": {
+            "description": "Optional sprint name filter.",
+            "type": "string"
+          },
+          "sprint_state": {
+            "description": "Optional sprint state filter (for example active, closed).",
+            "type": "string"
+          },
+          "status": {
+            "description": "Optional workflow status filter.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_work_items",
+      "title": "List Work Items"
+    },
+    {
+      "description": "Get one Jira work item detail record from work_items_current by work_item_key (including linked repositories, sanitized external links, issue links, subtasks, labels, components, and epic/parent hierarchy). Assignee and reporter identity are never returned.",
+      "inputSchema": {
+        "properties": {
+          "provider": {
+            "description": "Optional provider qualifier (for example jira).",
+            "type": "string"
+          },
+          "scope_id": {
+            "description": "Optional scope qualifier when the same key exists in multiple scopes.",
+            "type": "string"
+          },
+          "work_item_key": {
+            "description": "Work-item key such as PLAT-101.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "work_item_key"
+        ],
+        "type": "object"
+      },
+      "name": "get_work_item_detail",
+      "title": "Get Work Item Detail"
+    },
+    {
+      "description": "Search collected documentation documents and sections (Confluence runbooks, ADRs, architecture docs, git docs) with bounded pagination and optional source_system, space_key, document_class, repository, or service filters.",
+      "inputSchema": {
+        "properties": {
+          "cursor": {
+            "type": "string"
+          },
+          "document_class": {
+            "description": "Optional document class filter (for example runbook, adr, architecture, general).",
+            "type": "string"
+          },
+          "document_id": {
+            "type": "string"
+          },
+          "fact_kind": {
+            "description": "Optional documentation fact kind or shorthand (source, document, section, link, entity_mention, claim_candidate).",
+            "type": "string"
+          },
+          "generation_id": {
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "q": {
+            "description": "Case-insensitive search text over document title, section heading, section content, source display name, and target URI.",
+            "type": "string"
+          },
+          "repo": {
+            "type": "string"
+          },
+          "scope_id": {
+            "type": "string"
+          },
+          "section_id": {
+            "type": "string"
+          },
+          "service_id": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "source_system": {
+            "description": "Optional documentation source system filter (for example confluence or git).",
+            "type": "string"
+          },
+          "space_key": {
+            "description": "Optional Confluence space or documentation project key filter.",
+            "type": "string"
+          },
+          "target_id": {
+            "type": "string"
+          },
+          "target_kind": {
+            "type": "string"
+          },
+          "updated_since": {
+            "description": "Only return documentation observed at or after this RFC3339 timestamp.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "search_documentation",
+      "title": "Search Documentation"
     }
   ],
   "router_catalog": {
@@ -11693,6 +12027,16 @@
         "scanner api contract"
       ]
     },
+    "get_work_item_detail": {
+      "canonical": false,
+      "cost": "low",
+      "intents": [
+        "get jira work item detail",
+        "inspect jira issue by key",
+        "jira ticket links and subtasks",
+        "work item hierarchy"
+      ]
+    },
     "get_workload_context": {
       "canonical": false,
       "cost": "moderate",
@@ -12608,6 +12952,16 @@
         "trusted advisor affected resources"
       ]
     },
+    "list_vault_inventory": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "vault inventory",
+        "vault auth roles and policies",
+        "vault kv metadata paths",
+        "vault mounts and capabilities"
+      ]
+    },
     "list_work_item_evidence": {
       "canonical": false,
       "cost": "moderate",
@@ -12616,6 +12970,16 @@
         "tickets for service",
         "work items by project",
         "issue evidence by key"
+      ]
+    },
+    "list_work_items": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "list jira work items",
+        "search jira tickets",
+        "work items by epic or sprint",
+        "issues linked to repository"
       ]
     },
     "plan_developer_change": {
@@ -12709,6 +13073,16 @@
         "dockerfile package install declarations",
         "find dockerfile downloads by name",
         "search source image build installs"
+      ]
+    },
+    "search_documentation": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "search documentation",
+        "find confluence runbook",
+        "search adr docs",
+        "documentation by space or class"
       ]
     },
     "search_entity_content": {
@@ -12972,7 +13346,7 @@
     },
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
     "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
-    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259 overlays; tools/list serves registry_tools in order.",
+    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264 overlays; tools/list serves registry_tools in order.",
     "repo": "github.com/eshu-hq/eshu",
     "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go"
   }

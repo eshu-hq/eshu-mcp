@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FAILURES = []
 
 SOURCE_COMMIT = "21101490edc904cc23f932a26ce32d2215a62ccd"
-OWNERSHIP_SHA256 = "ee827fc00437accc02a055e5b78fdb0d34ceefbf78cff37bd4e51bf802a7766b"
+OWNERSHIP_SHA256 = "945fd4b11eb68d85006585ceb06b31c51728c2e26a2385833a881bd89e97db78"
 COST_SET = {"low", "moderate", "high"}
 
 
@@ -102,8 +102,8 @@ def main():
     doc = json.loads(tools_path.read_text())
     order = doc["registry"]["tool_order"]
     check(doc["contract_version"] == "v1", "contract version is v1")
-    check(doc["registry"]["tool_count"] == 219, "registry count is 219")
-    check(len(order) == 219, "tool_order has 219 entries")
+    check(doc["registry"]["tool_count"] == 223, "registry count is 223")
+    check(len(order) == 223, "tool_order has 223 entries")
     check(len(set(order)) == len(order), "tool names are unique")
     check(order[0] == "find_code", "first tool is find_code")
     check(
@@ -179,7 +179,7 @@ def main():
         "#12675 get_ecosystem_dependency_graph stays at position 207",
     )
     check(
-        order[208:] == [
+        order[208:219] == [
             "list_container_images",
             "list_package_dependency_chains",
             "list_dependencies",
@@ -192,15 +192,24 @@ def main():
             "list_ci_cd_runs",
             "list_ci_cd_deployments",
         ],
-        "tail tools are the eleven #12259 supply-chain parity tools at positions 208-218",
+        "#12259 supply-chain parity tools stay at positions 208-218",
+    )
+    check(
+        order[219:] == [
+            "list_vault_inventory",
+            "list_work_items",
+            "get_work_item_detail",
+            "search_documentation",
+        ],
+        "tail tools are the four #12264 Goal 5 parity tools at positions 219-222",
     )
     check(
         order[117:119] == ["list_service_api_endpoints", "list_service_downstream_consumers"],
         "list_service_api_endpoints and list_service_downstream_consumers sit at positions 117-118 per the source census",
     )
     check(
-        doc["source"]["census_count_constant"] == 219,
-        "census count constant is 219",
+        doc["source"]["census_count_constant"] == 223,
+        "census count constant is 223",
     )
     check(
         doc["source"]["commit"] == SOURCE_COMMIT,
@@ -236,7 +245,7 @@ def main():
     )
     check(
         digest == OWNERSHIP_SHA256,
-        "verbatim ownership map matches #12259 reseed hash",
+        "verbatim ownership map matches #12264 reseed hash",
     )
 
     defs_path = ROOT / "contracts" / "tool-registry" / "v1" / "tool_definitions.json"

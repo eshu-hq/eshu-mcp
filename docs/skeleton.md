@@ -1,7 +1,7 @@
 # Walking skeleton (Refs `eshu-hq/eshu#9498`, part of `eshu-hq/eshu#6707`)
 
 The destination builds, tests, and ships as its own module. It serves the
-pinned 219-tool registry and reaches core truth only through versioned HTTP
+pinned 223-tool registry and reaches core truth only through versioned HTTP
 read contracts. Tool dispatch, the router, the Streamable HTTP and legacy
 HTTP/SSE transports, and edge
 credential handling are landed: this is the full read path, proven by the
@@ -47,11 +47,14 @@ independent build, test, and image steps.
 ## Proof (local, this increment)
 
 - `go build ./...`, `go test ./... -count=1`, and the race suite pass.
-- `GET /healthz` answers the contract version, 219 tools, and the
+- `GET /healthz` answers the contract version, 223 tools, and the
   core origin from the built binary; unknown paths answer 404.
-- `python3 scripts/check-parity.py` passes: 219 tools, first `find_code`,
-  tail the eleven supply-chain parity tools (`eshu-hq/eshu#12259`, from
-  `list_container_images` through `list_ci_cd_deployments`) appended after
+- `python3 scripts/check-parity.py` passes: 223 tools, first `find_code`,
+  tail the four Goal 5 Wave 3B parity tools (`eshu-hq/eshu#12264`:
+  `list_vault_inventory`, `list_work_items`, `get_work_item_detail`, and
+  `search_documentation`) appended after the eleven supply-chain parity tools
+  (`eshu-hq/eshu#12259`, from
+  `list_container_images` through `list_ci_cd_deployments`), which follow
   `get_ecosystem_dependency_graph` (`eshu-hq/eshu#12675` / `#12639`), which
   follows `get_repo_working_context` (`eshu-hq/eshu#12645`),
   Wave 3 security posture/Trusted Advisor/SSM EOL tools (`eshu-hq/eshu#12458`),
