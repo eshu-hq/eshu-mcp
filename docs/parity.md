@@ -677,7 +677,7 @@ Overlay, validation, and summary details:
 - `internal/router/testdata/catalog_seeding_goldens.json` adjusts slot 5 of
   `plan developer change` from `investigate_service` to `find_change_surface`
   under the 187 -> 191 BM25 corpus update; all other 13 goldens stay unchanged.
-- Pinned by `TestRegistryReseedSupplyChain12259`,
+- Pinned by `TestRegistryReseedKnowledgeVault12264`,
   `TestDevSecOps106NewToolsCoverRouteReadKeys`,
   `TestDevSecOps106ExistingToolFilterParity`,
   `internal/dispatch.TestSchemaVsHandlerContractParity`,
@@ -721,7 +721,7 @@ Overlay, validation, and golden details:
   for on-call and service-ownership triage), while `"search file content"` and
   `"search semantic context"` adjust slots 2-5 slightly under updated IDF
   weights; the remaining 11 goldens stay unchanged.
-- Pinned by `TestRegistryReseedSupplyChain12259`,
+- Pinned by `TestRegistryReseedKnowledgeVault12264`,
   `internal/dispatch/observability/assets.TestRouteSelectsExpectedPathsAndQueryFilters`,
   `internal/dispatch.TestIncidentFleetRouteAndSummaries`, and
   `internal/dispatch.TestResolveSweepMatchesSeed`.
@@ -764,7 +764,7 @@ Overlay, validation, and golden details:
   `list_codeowners_ownership`, and `"find owners of unmanaged resources"` ranks
   `resolve_resource_owners` at slot 5; all other 12 seeded goldens and all 14
   catalog-free goldens stay unchanged.
-- Pinned by `TestRegistryReseedSupplyChain12259`,
+- Pinned by `TestRegistryReseedKnowledgeVault12264`,
   `internal/dispatch/ownership.TestRouteMapsResolveResourceOwners`,
   `internal/dispatch/code/owners.TestRouteMapsBulkFiltersAndEmptySelectorSentinel`,
   `internal/dispatch.TestOwnership12459RoutesAndSummaries`,
@@ -825,7 +825,7 @@ Overlay, validation, and golden details:
   + `internal/dispatch/resolve_test.go`.
 - `internal/router/testdata/catalog_seeding_goldens.json`: all 14 seeded and 14
   catalog-free goldens remain unchanged under the `199 -> 206` BM25 corpus update.
-- Pinned by `TestRegistryReseedSupplyChain12259`,
+- Pinned by `TestRegistryReseedKnowledgeVault12264`,
   `internal/dispatch/security.TestRouteWave3SecurityPostureAndTrustedAdvisor`,
   `internal/dispatch.TestSecurityPosture12458DispatchAndSummaries`,
   `internal/dispatch.TestSchemaVsHandlerContractParity`,
@@ -872,7 +872,7 @@ Overlay, validation, and golden details:
   `"get repo story"` and slot 4 of catalog-free `"get repo story"`, and
   catalog-free `"search semantic context"` swaps slots 4 and 5; all other 13
   seeded and 12 catalog-free goldens remain unchanged.
-- Pinned by `TestRegistryReseedSupplyChain12259`,
+- Pinned by `TestRegistryReseedKnowledgeVault12264`,
   `TestRepoWorkingContextCoversRouteReadKeys`,
   `internal/dispatch.TestRepoWorkingContextRouteResolution`,
   `internal/dispatch.TestRepoWorkingContextDispatchAndSummary`,
@@ -984,7 +984,7 @@ Overlay, validation, and golden details:
   swaps slots 4 and 5 (`get_file_lines`, `search_file_content`); all 14 seeded
   goldens and all other 13 catalog-free goldens remain unchanged, and `#12697`
   leaves `catalog_seeding_goldens.json` unchanged.
-- Pinned by `TestRegistryReseedSupplyChain12259`,
+- Pinned by `TestRegistryReseedKnowledgeVault12264`,
   `TestEcosystemDependencyGraphCoversRouteReadKeys`,
   `internal/dispatch.TestEcosystemDependencyGraphRouteResolution`,
   `internal/dispatch.TestEcosystemDependencyGraphDispatchAndSummary`,
@@ -1182,7 +1182,7 @@ Overlay, validation, and golden details:
   `"get file content"` replaces slot 5 `resolve_entity` with `get_file_lines`,
   and catalog-free `"get file content"` swaps slots 4/5 (`search_file_content`
   <-> `get_file_lines`). No new tool enters any golden top 5.
-- Pinned by `TestRegistryReseedSupplyChain12259`,
+- Pinned by `TestRegistryReseedKnowledgeVault12264`,
   `TestSupplyChain12259SchemasMatchUpstreamCensus`,
   `TestSupplyChain12259TypedFilters`,
   `internal/dispatch.TestSupplyChain12259ResolveRoutes`,
@@ -1196,6 +1196,111 @@ Overlay, validation, and golden details:
   `internal/router.TestCallSupplyChain12259ValidAndInvalid`,
   `internal/router_test.TestFindToolDiscoversSupplyChain12259Tools`, and
   `Render12259Test`.
+
+## Goal 5 Wave 3B MCP Parity (`eshu-hq/eshu#12264`, PR `#12830`)
+
+Appendix overlay appending four tools at 0-based positions 219-222
+(`219 -> 223` tools) after `list_ci_cd_deployments`, in upstream
+`ReadOnlyTools` order (`eshu/main` merge commit
+`dabf57564bb7e3415a5b1db1487d9668d99fd208`), and adding filter parity across
+seven existing tools. Definitions, examples, router catalog rows (cost,
+canonical flag, intents), and default sweep rows are verbatim from
+`dabf57564bb7`; titles come from the `#110` humanizer.
+
+New 1:1 read-model and search tools:
+
+- **`list_vault_inventory`** -> `GET /api/v0/vault/inventory`
+  (`vault_inventory_current`): optional `scope_id` (required for scoped
+  tokens), `vault_cluster_id`, `namespace`, closed-enum `entity_kind`,
+  `mount_path`, `role_name`, `policy_name`, `kv_path`, `capability`, `cursor`,
+  and `limit` (`1..200`, default `50`; non-positive limits forwarded verbatim
+  so core rejects them with HTTP 400). Never exposes secret values, tokens,
+  leases, credentials, raw IAM ARNs, or ServiceAccount names; summary renders
+  structural `entity_key` only.
+- **`list_work_items`** -> `GET /api/v0/work-items` (`work_items_current`):
+  optional `scope_id`, `provider`, `project_key`, `status`, `issue_type`,
+  `priority`, `epic_key`, `sprint_name`, `sprint_state`, `label`, `component`,
+  `linked_repository_id`, `q`, `cursor`, and `limit` (`1..200`, default `50`;
+  non-positive limits forwarded verbatim). Never returns assignee or reporter
+  identity.
+- **`get_work_item_detail`** -> `GET /api/v0/work-items/{work_item_key}`
+  (`work_items_current`): required `work_item_key` (path-escaped), optional
+  `scope_id`, `provider`. Blank keys and reserved sibling route `"evidence"`
+  (case-insensitive) fail closed before dispatch with
+  `*routecontract.MissingSelectorError` (`mcp_router_invalid_arguments`)
+  keeping upstream's exact refusal text.
+- **`search_documentation`** -> `GET /api/v0/documentation/search`: optional
+  `q`, `source_system`, `space_key`, `document_class`, `fact_kind`, `scope_id`,
+  `generation_id`, `repo`, `target_kind`, `target_id`, `service_id`,
+  `source_id`, `document_id`, `section_id`, `updated_since`, `cursor`, and
+  `limit` (`1..200`, default `50`; non-positive limits forwarded verbatim).
+
+Filter parity on existing tools:
+
+- **`list_secrets_iam_identity_trust_chains`** and
+  **`list_secrets_iam_secret_access_paths`**: added optional `vault_role`,
+  `vault_mount`, `vault_policy`, `kv_path`, and `capability` filters (omitted
+  when empty so existing default queries stay unchanged) and updated both
+  required-selector edge-contract sentences to include the structural Vault
+  selectors (`vault_role`, `vault_mount`, `vault_policy`, `kv_path`;
+  `capability` remains filter-only).
+- **`list_cloud_resource_inventory`**: added optional `resource_type`,
+  `region`, and `q` filters.
+- **`list_cloud_resources`** and **`count_cloud_resources`**: added optional
+  `project_id` and `subscription_id` filters. (`count_cloud_resources.offset`
+  from intermediate `eshu#12747` / `#12740`, along with the uniform core-side
+  `fields` projection property, is deferred to the `#12740` full core reseed.)
+- **`list_documentation_facts`** and **`list_documentation_findings`**: added
+  optional `source_system`, `space_key`, and `document_class` filters, and
+  switched `limit` forwarding to `intString(args, "limit", 50)` so non-positive
+  limits are forwarded verbatim for HTTP 400 validation.
+- **`get_service_story`**, **`investigate_resource`**, and
+  **`trace_resource_to_code`**: upstream `#12264` wired Jira work items,
+  Confluence runbooks, Vault withholding, and Knowledge/Vault anchor types
+  purely in the core query layer with no MCP tool schema or route changes, so
+  the satellite passes them through untouched.
+
+Overlay, validation, and golden details:
+- `docs/source/CUTOVER_OWNERSHIP.md` synced verbatim from upstream
+  `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` at `dabf57564bb7` (SHA-256
+  `945fd4b11eb68d85006585ceb06b31c51728c2e26a2385833a881bd89e97db78`; adds the
+  four `#12264` routes plus intermediate core routes
+  `GET /api/v0/repositories/by-language/count` and
+  `POST /api/v0/auth/setup/complete`).
+- `scripts/seed/parity_overlays_12264.py` and `scripts/seed/render.py`
+  reproduce `tools.json`, `tool_definitions.json`, and
+  `sweep_resolutions.json` byte-for-byte from pre-`#12264` (219-tool) seed
+  facts (`scripts/seed/test_render_12264.py`); `strip_12264_overlay` is
+  chained into `strip_12259_overlay`, and the pre-`#12319` untouched-region
+  hashes are re-pinned.
+- Route dispatch: `internal/dispatch/access/posture/routes.go`,
+  `internal/dispatch/routes_cloud_inventory.go`,
+  `internal/dispatch/routes_documentation.go`,
+  `internal/dispatch/routes_work_item.go`, and `internal/dispatch/resolve.go`.
+  Summaries in `internal/dispatch/summaries.go` and
+  `internal/dispatch/summaries_knowledge_vault.go`. Collector readiness in
+  `internal/router/readiness_map.go` (`vault_live`, `jira`, `documentation`).
+- `internal/router/testdata/catalog_seeding_goldens.json`: under the
+  `219 -> 223` BM25 corpus update, `"how do BT leads work"` ranks
+  `get_work_item_detail` and `list_work_items` alongside
+  `list_work_item_evidence` in both seeded and catalog-free top 5, seeded
+  `"search file content"` moves `resolve_entity`/`list_repository_files` to
+  slots 4-5, catalog-free `"who owns this repository"` swaps slots 3-4, and
+  `"search semantic context"` surfaces `search_documentation` at slot 3
+  (catalog-free) and swaps slots 3-4 (seeded); all remaining goldens stay
+  unchanged.
+- Pinned by `TestRegistryReseedKnowledgeVault12264`,
+  `TestKnowledgeVault12264SchemasMatchUpstreamCensus`,
+  `TestKnowledgeVault12264EnumAndLimitBounds`,
+  `internal/dispatch/access/posture.TestRouteVaultInventoryAndVaultFilters`,
+  `internal/dispatch.TestKnowledgeVault12264RoutingAndFilterParity`,
+  `internal/dispatch.TestKnowledgeVault12264EdgeCasesF11`,
+  `internal/dispatch.TestKnowledgeVault12264Summaries`,
+  `internal/dispatch.TestSchemaVsHandlerContractParity`,
+  `internal/dispatch.TestResolveSweepMatchesSeed`,
+  `internal/router.TestCallKnowledgeVault12264ValidAndInvalid`,
+  `internal/router_test.TestFindToolDiscoversKnowledgeVault12264Tools`, and
+  `Render12264Test`.
 
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
 
@@ -1436,11 +1541,11 @@ pair (`find_tool`, `call_tool`), `trace_repo_to_infrastructure`,
 `get_security_remediation_progress`, `count_trusted_advisor_checks`,
 `list_trusted_advisor_checks`, `list_trusted_advisor_resources`,
 `get_repo_working_context`, and `get_ecosystem_dependency_graph` (17 of the
-219 target tools) declare `additionalProperties: false`, so undeclared argument
+223 target tools) declare `additionalProperties: false`, so undeclared argument
 keys on those tools fail edge schema validation before reaching dispatch or
 core. Following the declare-or-remove follow-ups (#76, #78, #79, #80) landed in
 the reseed above, the 3 whole-map pass-through tools declare
-`additionalProperties: true`, while the remaining 199 target tools keep
+`additionalProperties: true`, while the remaining 203 target tools keep
 open-world tolerance (`additionalProperties` omitted) until a follow-up adds
 `additionalProperties: false`, so a misspelled target selector such as
 `service` for `service_name` still reaches the route refusal for now. The per-tool route-read audit behind the eventual full close (the `resolve_entity`

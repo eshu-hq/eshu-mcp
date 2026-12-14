@@ -1845,6 +1845,18 @@
       }
     }
   ],
+  "get_work_item_detail": [
+    {
+      "arguments": {
+        "work_item_key": "PLAT-1"
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/work-items/PLAT-1",
+      "query": {}
+    }
+  ],
   "get_workload_context": [
     {
       "arguments": {
@@ -3499,6 +3511,22 @@
       }
     }
   ],
+  "list_vault_inventory": [
+    {
+      "arguments": {
+        "limit": 5,
+        "scope_id": "scope:vault:default"
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/vault/inventory",
+      "query": {
+        "limit": "5",
+        "scope_id": "scope:vault:default"
+      }
+    }
+  ],
   "list_work_item_evidence": [
     {
       "arguments": {
@@ -3519,6 +3547,20 @@
         "scope_id": "$SCOPE",
         "url_fingerprint": "",
         "work_item_key": ""
+      }
+    }
+  ],
+  "list_work_items": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/work-items",
+      "query": {
+        "limit": "5"
       }
     }
   ],
@@ -3690,6 +3732,22 @@
       "label": "default",
       "method": "POST",
       "path": "/api/v0/content/dockerfile-installs/search"
+    }
+  ],
+  "search_documentation": [
+    {
+      "arguments": {
+        "limit": 5,
+        "q": "runbook"
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/documentation/search",
+      "query": {
+        "limit": "5",
+        "q": "runbook"
+      }
     }
   ],
   "search_entity_content": [

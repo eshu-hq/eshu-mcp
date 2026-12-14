@@ -73,6 +73,10 @@ func TestSchemaVsHandlerContractParity(t *testing.T) {
 		args:   map[string]any{},
 		fields: []string{"cve_id"},
 	}
+	selectorTools["get_work_item_detail"] = selectorRefusalCase{
+		args:   map[string]any{},
+		fields: []string{"work_item_key"},
+	}
 
 	for toolName, tc := range selectorTools {
 		tool, ok := byName[toolName]
@@ -168,6 +172,16 @@ func TestSchemaVsHandlerContractParity(t *testing.T) {
 		{name: "list_secret_scanning_alerts"},
 		{name: "list_ci_cd_runs"},
 		{name: "list_ci_cd_deployments"},
+		{name: "list_vault_inventory"},
+		{name: "list_work_items"},
+		{name: "get_work_item_detail", pathParams: []string{"work_item_key"}},
+		{name: "search_documentation"},
+		{name: "list_secrets_iam_identity_trust_chains"},
+		{name: "list_secrets_iam_secret_access_paths"},
+		{name: "list_cloud_resource_inventory"},
+		{name: "list_cloud_resources"},
+		{name: "list_documentation_facts"},
+		{name: "list_documentation_findings"},
 	}
 
 	for _, tc := range auditedRoutes {

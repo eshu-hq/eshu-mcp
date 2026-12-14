@@ -21,7 +21,7 @@ whole argument map verbatim (a pass-through).
 
 `#86` honors `additionalProperties: false` in the validator and declares it on
 the router pair, so this claim is the compatibility proof that closing those
-schemas cannot refuse a key the route needs. Among the 219 target tools,
+schemas cannot refuse a key the route needs. Among the 223 target tools,
 `trace_repo_to_infrastructure` (`eshu-hq/eshu#12222`),
 `list_deployment_config_inventory` (`eshu-hq/eshu#12308`),
 `list_toxic_exposure_combinations` (`eshu-hq/eshu#12306`),
@@ -33,7 +33,7 @@ security posture, remediation progress, and Trusted Advisor tools,
 `get_ecosystem_dependency_graph` (`eshu-hq/eshu#12675`) also
 declare `additionalProperties: false` (so undeclared argument keys fail edge
 schema validation before reaching core), the 3 pass-through tools (`#80`) carry
-explicit `additionalProperties: true`, and the remaining 188 target tools
+explicit `additionalProperties: true`, and the remaining 203 target tools
 (including the three `eshu-hq/eshu#12232` live Kubernetes tools, the seven
 `eshu-hq/eshu#12237` observability & PagerDuty fleet tools,
 `resolve_resource_owners` from `eshu-hq/eshu#12463`, and
@@ -76,9 +76,9 @@ Pinned by `TestRouterPairCoversRouteReadKeys` in `closed_world_schema_test.go`,
 `internal/dispatch.TestToxicAndHostBlastRouteForwardedKeysDeclaredInSchema`, and
 `internal/dispatch.TestSecurityFindingsRouteForwardedKeysDeclaredInSchema`.
 
-## Route-read audit (219/219, from eshu-hq/eshu-mcp#73 + eshu-hq/eshu#12223 + #12224 + #12225 + #12222 + #12308 + #12306 + #12406 + #12232 + eshu-hq/eshu-mcp#106 + eshu-hq/eshu#12237 + eshu-hq/eshu#12459 + eshu-hq/eshu#12458 + eshu-hq/eshu#12645 + eshu-hq/eshu#12675 + eshu-hq/eshu#12259)
+## Route-read audit (223/223, from eshu-hq/eshu-mcp#73 + eshu-hq/eshu#12223 + #12224 + #12225 + #12222 + #12308 + #12306 + #12406 + #12232 + eshu-hq/eshu-mcp#106 + eshu-hq/eshu#12237 + eshu-hq/eshu#12459 + eshu-hq/eshu#12458 + eshu-hq/eshu#12645 + eshu-hq/eshu#12675 + eshu-hq/eshu#12259 + eshu-hq/eshu#12264)
 
-Every one of the 219 registered tools was read against its route (the 173
+Every one of the 223 registered tools was read against its route (the 173
 from the `#73` audit, the three cloud/IaC resource tools added in
 `eshu-hq/eshu#12223` at `21101490ed`, the three DNS/Terraform catalog
 tools added in `eshu-hq/eshu#12224` and `eshu-hq/eshu#12225`,
@@ -109,7 +109,14 @@ added in `eshu-hq/eshu#12645`, `get_ecosystem_dependency_graph` added in
 `get_vulnerability_detail`, `list_sbom_components`,
 `list_code_scanning_alerts`, `list_secret_scanning_alerts`,
 `list_ci_cd_runs`, and `list_ci_cd_deployments`, each forwarding exactly its
-declared keys, pinned by `internal/dispatch.TestSchemaVsHandlerContractParity`),
+declared keys), and the four Goal 5 Wave 3B tools added in
+`eshu-hq/eshu#12264` (`list_vault_inventory`, `list_work_items`,
+`get_work_item_detail`, and `search_documentation`) plus the `#12264` filter
+additions on seven existing tools (`list_secrets_iam_identity_trust_chains`,
+`list_secrets_iam_secret_access_paths`, `list_cloud_resource_inventory`,
+`list_cloud_resources`, `count_cloud_resources`, `list_documentation_facts`,
+and `list_documentation_findings`), each forwarding exactly its declared keys
+(pinned by `internal/dispatch.TestSchemaVsHandlerContractParity`),
 which
 introduce zero undeclared route reads — pinned directly against the dispatcher
 filter lists and resolved request maps by
@@ -159,7 +166,7 @@ and `#12314` `group_by`/`order` keys on `search_file_content`, pinned by
 `TestAdvisoryEvidenceDeclaresDetailAndLimit10` and
 `TestSearchFileContentDeclaresGroupByAndOrder`) and the 3 pass-through tools
 explicitly declare
-`additionalProperties: true`. Among the 219 target tools,
+`additionalProperties: true`. Among the 223 target tools,
 `trace_repo_to_infrastructure`, `list_deployment_config_inventory`,
 `list_toxic_exposure_combinations`, `investigate_host_blast_radius`,
 `list_security_findings`, `count_security_findings`,
@@ -170,7 +177,7 @@ explicitly declare
 `get_repo_working_context`, and `get_ecosystem_dependency_graph`
 already declare `additionalProperties: false`
 (rejecting undeclared keys at edge schema validation before reaching core),
-while the remaining 188 non-pass-through target tools still stay open-world
+while the remaining 203 non-pass-through target tools still stay open-world
 (`additionalProperties` omitted) until the follow-up closure adds
 `additionalProperties: false` to them, so a misspelled selector such as
 `service` for `service_name` still reaches the route refusal until then.

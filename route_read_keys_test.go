@@ -70,7 +70,7 @@ func TestContentSearchDeclaresQueryAndRepoID(t *testing.T) {
 	}
 }
 
-// TestCloudAndIaCResourceToolsCoverRouteReadKeys pins the audited 33 schema
+// TestCloudAndIaCResourceToolsCoverRouteReadKeys pins the audited 37 schema
 // properties, empty required lists, and absence of top-level anyOf for
 // list_cloud_resources, count_cloud_resources, and list_iac_resources;
 // live dispatcher-to-schema parity is enforced by
@@ -80,14 +80,14 @@ func TestCloudAndIaCResourceToolsCoverRouteReadKeys(t *testing.T) {
 
 	cases := map[string][]string{
 		"list_cloud_resources": {
-			"provider", "resource_type", "region", "account_id", "service_kind",
-			"state", "management_origin", "owning_repo_id", "q",
-			"after_resource_type", "after_id", "limit",
+			"provider", "resource_type", "region", "account_id", "project_id",
+			"subscription_id", "service_kind", "state", "management_origin",
+			"owning_repo_id", "q", "after_resource_type", "after_id", "limit",
 		},
 		"count_cloud_resources": {
 			"group_by", "provider", "resource_type", "region", "account_id",
-			"service_kind", "state", "management_origin", "owning_repo_id",
-			"q", "limit",
+			"project_id", "subscription_id", "service_kind", "state",
+			"management_origin", "owning_repo_id", "q", "limit",
 		},
 		"list_iac_resources": {
 			"kind", "q", "type", "provider", "module", "repository",

@@ -108,6 +108,16 @@ func summarizeToolText(toolName string, envelope *ResponseEnvelope) string {
 		body = summarizeFleetList(data, "runs", "CI/CD run(s)", "workflow_name")
 	case "list_ci_cd_deployments":
 		body = summarizeFleetList(data, "deployments", "CI/CD deployment(s)", "environment")
+	case "list_vault_inventory":
+		// entity_key is a structural Vault object identifier, never a secret
+		// value, token, lease, credential, raw IAM ARN, or ServiceAccount name.
+		body = summarizeFleetList(data, "items", "Vault inventory object(s)", "entity_key")
+	case "list_work_items":
+		body = summarizeFleetList(data, "items", "work item(s)", "work_item_key")
+	case "get_work_item_detail":
+		body = summarizeWorkItemDetail(data)
+	case "search_documentation":
+		body = summarizeDocumentationSearch(data)
 	case "resolve_resource_owners":
 		body = summarizeOwnershipResolve(data)
 	case "count_compute_posture":
