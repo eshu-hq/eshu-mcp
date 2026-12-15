@@ -16,26 +16,26 @@ func TestDeadlinePartialResult(t *testing.T) {
 	t.Parallel()
 
 	marked := partialBody(`{"deadline_truncated":true}`)
-	if _, ok := deadlinePartialResult(200, marked, "other_tool", resultshape.Mode(""), 1024, nil); ok {
+	if _, ok := deadlinePartialResult(200, marked, "other_tool", resultshape.Mode(""), 1024, nil, callShaping{}); ok {
 		t.Fatal("wrong tool accepted")
 	}
-	if _, ok := deadlinePartialResult(200, []byte("nope"), "investigate_code_topic", resultshape.Mode(""), 1024, nil); ok {
+	if _, ok := deadlinePartialResult(200, []byte("nope"), "investigate_code_topic", resultshape.Mode(""), 1024, nil, callShaping{}); ok {
 		t.Fatal("garbage body accepted")
 	}
-	if _, ok := deadlinePartialResult(200, partialBody(`[1,2]`), "investigate_code_topic", resultshape.Mode(""), 1024, nil); ok {
+	if _, ok := deadlinePartialResult(200, partialBody(`[1,2]`), "investigate_code_topic", resultshape.Mode(""), 1024, nil, callShaping{}); ok {
 		t.Fatal("non-map data accepted")
 	}
-	if _, ok := deadlinePartialResult(200, partialBody(`{"deadline_truncated":"yes"}`), "investigate_code_topic", resultshape.Mode(""), 1024, nil); ok {
+	if _, ok := deadlinePartialResult(200, partialBody(`{"deadline_truncated":"yes"}`), "investigate_code_topic", resultshape.Mode(""), 1024, nil, callShaping{}); ok {
 		t.Fatal("non-bool marker accepted")
 	}
-	if _, ok := deadlinePartialResult(200, partialBody(`{"deadline_truncated":false}`), "investigate_code_topic", resultshape.Mode(""), 1024, nil); ok {
+	if _, ok := deadlinePartialResult(200, partialBody(`{"deadline_truncated":false}`), "investigate_code_topic", resultshape.Mode(""), 1024, nil, callShaping{}); ok {
 		t.Fatal("unmarked envelope accepted")
 	}
-	res, ok := deadlinePartialResult(200, marked, "investigate_code_topic", resultshape.Mode(""), 1024, nil)
+	res, ok := deadlinePartialResult(200, marked, "investigate_code_topic", resultshape.Mode(""), 1024, nil, callShaping{})
 	if !ok || res == nil || res.IsError {
 		t.Fatalf("marked envelope rejected: %+v", res)
 	}
-	errRes, ok := deadlinePartialResult(503, marked, "investigate_code_topic", resultshape.Mode(""), 1024, nil)
+	errRes, ok := deadlinePartialResult(503, marked, "investigate_code_topic", resultshape.Mode(""), 1024, nil, callShaping{})
 	if !ok || errRes == nil || !errRes.IsError {
 		t.Fatal("5xx partial must keep IsError")
 	}

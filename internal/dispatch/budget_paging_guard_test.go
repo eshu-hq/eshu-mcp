@@ -255,7 +255,7 @@ func TestBudgetPagingFailClosedGuards(t *testing.T) {
 		env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
 		full := &Result{Value: env, Envelope: env, Shape: resultshape.Structured}
 
-		paged := applyResponseBudget(full, "list_custom_ordered_items", 4500, nil)
+		paged := applyResponseBudget(full, "list_collectors", 4500, nil)
 		if paged.IsError {
 			t.Fatalf("sole map slice without expectedCount = %+v, want budget page", paged.Envelope)
 		}
@@ -357,16 +357,17 @@ func TestBudgetPagingWireContractAlignment(t *testing.T) {
 		}
 	})
 
-	t.Run("maxOffset_caps_enforced_for_indexed_repos_security_and_toxic", func(t *testing.T) {
+	t.Run("maxOffset_caps_enforced_from_schema_maximum", func(t *testing.T) {
 		t.Parallel()
 		cases := []struct {
 			tool      string
 			arrayKey  string
+			args      map[string]any
 			maxOffset int
 		}{
-			{"list_indexed_repositories", "repositories", 10000},
-			{"list_security_findings", "findings", 100000},
-			{"list_toxic_exposure_combinations", "findings", 100000},
+			{"list_indexed_repositories", "repositories", nil, 10000},
+			{"list_repositories_by_language", "repositories", map[string]any{"language": "go"}, 10000},
+			{"count_security_findings", "buckets", nil, 10000},
 		}
 		for _, tc := range cases {
 			rows := make([]any, 0, 6)
@@ -380,7 +381,7 @@ func TestBudgetPagingWireContractAlignment(t *testing.T) {
 				"truncated": false,
 			}
 			env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
-			full := &Result{Value: env, Envelope: env, Shape: resultshape.Structured}
+			full := &Result{Value: env, Envelope: env, Shape: resultshape.Structured, callShaping: callShaping{Args: tc.args}}
 
 			paged := applyResponseBudget(full, tc.tool, 4500, nil)
 			if paged.IsError {

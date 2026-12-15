@@ -243,7 +243,7 @@ func TestSecurityPosture12458DispatchAndSummaries(t *testing.T) {
 		}
 	})
 
-	t.Run("non_paged_rollups_excluded_from_known_list_specs", func(t *testing.T) {
+	t.Run("non_offset_rollups_excluded_from_offset_paging", func(t *testing.T) {
 		t.Parallel()
 		for _, tool := range []string{
 			"count_compute_posture",
@@ -251,8 +251,8 @@ func TestSecurityPosture12458DispatchAndSummaries(t *testing.T) {
 			"count_trusted_advisor_checks",
 			"count_ssm_host_inventory",
 		} {
-			if _, paged := knownListToolSpecs[tool]; paged {
-				t.Errorf("%s must not be registered in knownListToolSpecs (non-paged rollup/progress)", tool)
+			if _, paged := offsetArgument(tool); paged {
+				t.Errorf("%s must not declare offset pagination in current schema", tool)
 			}
 		}
 	})

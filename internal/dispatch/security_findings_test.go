@@ -198,8 +198,11 @@ func TestSecurityFindingsRouteForwardedKeysDeclaredInSchema(t *testing.T) {
 		t.Fatalf("InputSchema properties is %T, want map[string]any", schema["properties"])
 	}
 
-	if len(securitytools.FindingsFilterKeys) != len(props) {
-		t.Errorf("FindingsFilterKeys has %d keys, want %d", len(securitytools.FindingsFilterKeys), len(props))
+	if _, declared := props["fields"]; !declared {
+		t.Errorf("schema missing universal dispatch property \"fields\"")
+	}
+	if len(securitytools.FindingsFilterKeys) != len(props)-1 {
+		t.Errorf("FindingsFilterKeys has %d keys, want %d (excluding dispatch-level fields)", len(securitytools.FindingsFilterKeys), len(props)-1)
 	}
 	for _, key := range securitytools.FindingsFilterKeys {
 		if _, declared := props[key]; !declared {
@@ -209,6 +212,9 @@ func TestSecurityFindingsRouteForwardedKeysDeclaredInSchema(t *testing.T) {
 
 	args := make(map[string]any, len(props))
 	for key := range props {
+		if key == "fields" {
+			continue
+		}
 		args[key] = "probe-" + key
 	}
 	route, err := ResolveRoute(securitytools.FindingsToolName, args)
@@ -221,6 +227,12 @@ func TestSecurityFindingsRouteForwardedKeysDeclaredInSchema(t *testing.T) {
 		}
 	}
 	for pk := range props {
+		if pk == "fields" {
+			if _, emitted := route.Query[pk]; emitted {
+				t.Errorf("ResolveRoute must not forward dispatch-level property %q", pk)
+			}
+			continue
+		}
 		if _, emitted := route.Query[pk]; !emitted {
 			t.Errorf("schema declares property %q that ResolveRoute did not emit", pk)
 		}

@@ -1,0 +1,186 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025-2026 eshu-hq
+
+package fields_test
+
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/eshu-hq/eshu-mcp/internal/fields"
+)
+
+func TestPropertySchema(t *testing.T) {
+	t.Parallel()
+
+	raw, err := json.Marshal(fields.Property())
+	if err != nil {
+		t.Fatalf("marshal Property(): %v", err)
+	}
+	want := `{"description":"Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).","items":{"type":"string"},"maxItems":64,"type":"array"}`
+	if string(raw) != want {
+		t.Errorf("Property() = %s, want %s", raw, want)
+	}
+}
+
+func TestSplitAndValidation(t *testing.T) {
+	t.Parallel()
+
+	args := map[string]any{"repo_id": "r", "fields": []any{"id", "nested.name"}}
+	clean, set, err := fields.Split(args)
+	if err != nil || set.Empty() {
+		t.Fatalf("Split() = (%v, %v), want non-empty set", set, err)
+	}
+	if _, present := clean["fields"]; present || clean["repo_id"] != "r" {
+		t.Errorf("clean args = %#v, want repo_id without fields", clean)
+	}
+	if _, present := args["fields"]; !present {
+		t.Error("Split mutated caller args")
+	}
+
+	for _, empty := range []map[string]any{
+		nil,
+		{"repo_id": "r"},
+		{"fields": nil},
+		{"fields": []any{}},
+		{"fields": []string{}},
+	} {
+		if _, set, err := fields.Split(empty); err != nil || !set.Empty() {
+			t.Errorf("Split(%v) = (%v, %v), want empty set", empty, set, err)
+		}
+	}
+
+	tooMany := make([]any, fields.MaxFields+1)
+	for i := range tooMany {
+		tooMany[i] = "a"
+	}
+	for name, bad := range map[string]any{
+		"string":        "id",
+		"number":        3,
+		"non-string":    []any{1},
+		"invalid chars": []any{"a b"},
+		"empty part":    []any{"a..b"},
+		"too deep":      []any{"a.b.c.d.e"},
+		"too long":      []any{strings.Repeat("a", 129)},
+		"too many":      tooMany,
+	} {
+		if _, _, err := fields.Split(map[string]any{"fields": bad}); err == nil {
+			t.Errorf("Split(%s) error = nil, want error", name)
+		}
+	}
+}
+
+func TestProjectRowsBucketsAndTopLevel(t *testing.T) {
+	t.Parallel()
+
+	t.Run("collection_rows_keep_control_keys_and_markers", func(t *testing.T) {
+		t.Parallel()
+
+		set, err := fields.Parse([]string{"id", "meta.kind"})
+		if err != nil {
+			t.Fatalf("Parse: %v", err)
+		}
+		data := map[string]any{
+			"findings": []any{
+				map[string]any{
+					"id":            "f-1",
+					"blob":          "huge",
+					"meta":          map[string]any{"kind": "cve", "drop": "x"},
+					"page_position": float64(0),
+				},
+			},
+			"count":      float64(1),
+			"limit":      float64(10),
+			"offset":     float64(0),
+			"pagination": map[string]any{"mode": "offset"},
+		}
+		projected := set.Project(data).(map[string]any)
+		if projected["count"] != float64(1) || projected["pagination"] == nil {
+			t.Fatalf("control keys lost: %#v", projected)
+		}
+		row := projected["findings"].([]any)[0].(map[string]any)
+		if row["id"] != "f-1" || row["page_position"] != float64(0) {
+			t.Errorf("projected row = %#v, want id and page_position", row)
+		}
+		if _, leaked := row["blob"]; leaked {
+			t.Errorf("projected row leaked blob: %#v", row)
+		}
+		meta := row["meta"].(map[string]any)
+		if len(meta) != 1 || meta["kind"] != "cve" {
+			t.Errorf("projected meta = %#v, want only kind", meta)
+		}
+	})
+
+	t.Run("bucket_collections_project_nested_rows", func(t *testing.T) {
+		t.Parallel()
+
+		set, err := fields.Parse([]string{"entity_id"})
+		if err != nil {
+			t.Fatalf("Parse: %v", err)
+		}
+		data := map[string]any{
+			"candidate_buckets": map[string]any{
+				"high": []any{
+					map[string]any{"entity_id": "e1", "docstring": "very long"},
+				},
+			},
+		}
+		projected := set.Project(data).(map[string]any)
+		bucket := projected["candidate_buckets"].(map[string]any)
+		row := bucket["high"].([]any)[0].(map[string]any)
+		if len(row) != 1 || row["entity_id"] != "e1" {
+			t.Errorf("projected bucket row = %#v, want only entity_id", row)
+		}
+	})
+
+	t.Run("unmatched_nested_path_omitted_and_rowless_unmatched_unchanged", func(t *testing.T) {
+		t.Parallel()
+
+		set, err := fields.Parse([]string{"missing.nested"})
+		if err != nil {
+			t.Fatalf("Parse: %v", err)
+		}
+		rowless := map[string]any{"name": "svc", "count": float64(1)}
+		got := set.Project(rowless).(map[string]any)
+		if got["name"] != "svc" {
+			t.Errorf("rowless unmatched changed: %#v", got)
+		}
+	})
+
+	t.Run("empty_collection_preserved_on_top_level_select", func(t *testing.T) {
+		t.Parallel()
+
+		set, err := fields.Parse([]string{"summary"})
+		if err != nil {
+			t.Fatalf("Parse: %v", err)
+		}
+		data := map[string]any{
+			"summary":  "ok",
+			"extra":    "drop-me",
+			"findings": []any{},
+			"count":    float64(0),
+		}
+		got := set.Project(data).(map[string]any)
+		if got["summary"] != "ok" || got["findings"] == nil {
+			t.Errorf("top-level projection = %#v, want summary and empty findings", got)
+		}
+		if _, leaked := got["extra"]; leaked {
+			t.Errorf("top-level projection leaked extra: %#v", got)
+		}
+	})
+
+	t.Run("project_raw_preserves_json_numbers", func(t *testing.T) {
+		t.Parallel()
+
+		set, err := fields.Parse([]string{"id"})
+		if err != nil {
+			t.Fatalf("Parse: %v", err)
+		}
+		raw := json.RawMessage(`{"items":[{"id":9007199254740993,"drop":"x"}],"count":1}`)
+		got := string(set.ProjectRaw(raw))
+		if !strings.Contains(got, "9007199254740993") || strings.Contains(got, "drop") {
+			t.Errorf("ProjectRaw() = %s", got)
+		}
+	})
+}

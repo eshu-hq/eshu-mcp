@@ -49,8 +49,11 @@ func TestEcosystemDependencyGraphCoversRouteReadKeys(t *testing.T) {
 		t.Errorf("Definition(%s) additionalProperties = %#v (present=%v), want false", name, extra, hasExtra)
 	}
 	props := schemaProperties(t, tool)
-	if len(props) != 10 {
-		t.Errorf("Definition(%s) declares %d properties, want 10 (scope, match, include_summaries, include_edges, limit, cursor, org, include_stubs, verbs, exclude_tools)", name, len(props))
+	if len(props) != 11 {
+		t.Errorf("Definition(%s) declares %d properties, want 11 (scope, match, include_summaries, include_edges, limit, cursor, org, include_stubs, verbs, exclude_tools, fields)", name, len(props))
+	}
+	if _, hasFields := props["fields"]; !hasFields {
+		t.Errorf("Definition(%s) missing universal fields property", name)
 	}
 
 	scopeProp, ok := props["scope"].(map[string]any)

@@ -200,7 +200,14 @@ func TestSchemaVsHandlerContractParity(t *testing.T) {
 		schemaKeys := make([]string, 0, len(props))
 		syntheticArgs := make(map[string]any, len(props))
 		wantWire := make(map[string]string, len(props))
+		if _, hasFields := props["fields"]; !hasFields {
+			t.Errorf("%s: inputSchema.properties missing universal dispatch property \"fields\"", tc.name)
+		}
 		for k, rawProp := range props {
+			if k == "fields" {
+				// fields is stripped by dispatch before ResolveRoute for projection.
+				continue
+			}
 			schemaKeys = append(schemaKeys, k)
 			argVal, wireVal := syntheticSentinelForProperty(t, tc.name, k, rawProp)
 			syntheticArgs[k] = argVal

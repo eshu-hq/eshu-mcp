@@ -20,13 +20,14 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
 import parity_overlays_110 as overlay  # noqa: E402
+from test_render_135 import strip_135_overlay  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def strip_110_overlay(defs_doc):
     """Return a copy of defs_doc with the #110 overlay stripped."""
-    defs = copy.deepcopy(defs_doc)
+    defs = strip_135_overlay(defs_doc)
     defs["router_tools"] = [
         tool
         for tool in defs.get("router_tools", [])

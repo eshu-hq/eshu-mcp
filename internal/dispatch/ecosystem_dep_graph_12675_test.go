@@ -394,6 +394,9 @@ func TestEcosystemDependencyGraphRouteForwardedKeysDeclaredInSchema(t *testing.T
 		}
 	}
 	for pk := range props {
+		if pk == "fields" {
+			continue
+		}
 		if _, emitted := route.Query[pk]; !emitted {
 			t.Errorf("%s schema declares property %q that ResolveRoute did not emit", tool, pk)
 		}

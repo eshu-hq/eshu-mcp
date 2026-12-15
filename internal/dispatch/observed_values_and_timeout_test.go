@@ -207,7 +207,7 @@ func TestTimeoutRecoveryHints(t *testing.T) {
 	t.Run("deadline_partial_result_attaches_structured_recovery_hint", func(t *testing.T) {
 		t.Parallel()
 		marked := partialBody(`{"deadline_truncated":true}`)
-		res, ok := deadlinePartialResult(200, marked, "investigate_code_topic", resultshape.Dual, 4096, nil)
+		res, ok := deadlinePartialResult(200, marked, "investigate_code_topic", resultshape.Dual, 4096, nil, callShaping{})
 		if !ok || res == nil || res.Envelope == nil {
 			t.Fatalf("deadlinePartialResult failed: %+v", res)
 		}

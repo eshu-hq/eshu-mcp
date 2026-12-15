@@ -89,6 +89,8 @@ func wireServer(args []string, getenv func(string) string, logOut *slog.Logger) 
 	if err != nil {
 		return "", nil, nil, err
 	}
+	responseByteBudget := dispatch.ResponseByteBudgetFromEnv(getenv(dispatch.ResponseByteBudgetEnv), logOut)
+	serverOpts := append([]mcpserver.ServerOption{mcpserver.WithResponseByteBudget(responseByteBudget)}, sseOpts...)
 
 	// No silent open mode over HTTP: refuse to start with no credential
 	// posture unless the operator explicitly opts into the loopback escape
@@ -110,7 +112,11 @@ func wireServer(args []string, getenv func(string) string, logOut *slog.Logger) 
 			"Every dispatch still forwards the caller credential to core for admission. Dev/loopback use only; " +
 			"never expose this port publicly with the escape hatch set.")
 	}
-	client, err := readcontract.NewClient(readcontract.DefaultConfig(*coreBaseURL, ""))
+	clientCfg := readcontract.DefaultConfig(*coreBaseURL, "")
+	if responseByteBudget > clientCfg.ResponseByteBudget {
+		clientCfg.ResponseByteBudget = responseByteBudget
+	}
+	client, err := readcontract.NewClient(clientCfg)
 	if err != nil {
 		return "", nil, nil, fmt.Errorf("eshu-mcp: invalid core client config: %w", err)
 	}
@@ -120,7 +126,7 @@ func wireServer(args []string, getenv func(string) string, logOut *slog.Logger) 
 			"resource", discovery.Resource,
 			"metadata_url", discovery.MetadataURL)
 	}
-	server, extra, summary := buildServer(logOut, client, *coreBaseURL, apiKey, discovery, credentialConfigured, surface, shape, profile, sseOpts...)
+	server, extra, summary := buildServerWithBudget(logOut, client, *coreBaseURL, apiKey, discovery, credentialConfigured, surface, shape, profile, responseByteBudget, serverOpts...)
 	logOut.Info("eshu-mcp serving",
 		"contract", eshuregistry.ContractVersion(),
 		"tools", summary.advertised,
@@ -189,6 +195,10 @@ type serverSummary struct {
 // whenever any credential knob is set, so a headerless request is denied;
 // only the escape-hatch-open deployment with no source serves open.
 func buildServer(logOut *slog.Logger, client *readcontract.Client, coreBaseURL, apiKey string, discovery mcpserver.DiscoveryConfig, authEnforced bool, surface router.Surface, shape resultshape.Mode, profile string, extraOpts ...mcpserver.ServerOption) (*mcpserver.Server, *http.ServeMux, serverSummary) {
+	return buildServerWithBudget(logOut, client, coreBaseURL, apiKey, discovery, authEnforced, surface, shape, profile, 0, extraOpts...)
+}
+
+func buildServerWithBudget(logOut *slog.Logger, client *readcontract.Client, coreBaseURL, apiKey string, discovery mcpserver.DiscoveryConfig, authEnforced bool, surface router.Surface, shape resultshape.Mode, profile string, responseByteBudget int, extraOpts ...mcpserver.ServerOption) (*mcpserver.Server, *http.ServeMux, serverSummary) {
 	tools := eshuregistry.Definitions()
 	catalog := eshuregistry.RouterCatalog()
 	if mcpserver.IsProductionProfile(profile) {
@@ -202,8 +212,12 @@ func buildServer(logOut *slog.Logger, client *readcontract.Client, coreBaseURL, 
 		tools = kept
 	}
 
+	dispatchOpts := dispatch.DefaultOptions()
+	if responseByteBudget > 0 {
+		dispatchOpts.ResponseByteBudget = responseByteBudget
+	}
 	dispatchFunc := func(ctx context.Context, name string, args map[string]any, authHeader string) (any, error) {
-		result, err := dispatch.Dispatch(ctx, client, name, args, authHeader, logOut, dispatch.DefaultOptions())
+		result, err := dispatch.Dispatch(ctx, client, name, args, authHeader, logOut, dispatchOpts)
 		if err != nil {
 			return nil, err
 		}

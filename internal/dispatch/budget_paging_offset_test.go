@@ -162,7 +162,12 @@ func TestBudgetPagingOffsetListTools(t *testing.T) {
 			"next_offset":          float64(24),
 		}
 		env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
-		full := &Result{Value: env, Envelope: env, Shape: resultshape.Structured}
+		full := &Result{
+			Value:       env,
+			Envelope:    env,
+			Shape:       resultshape.Structured,
+			callShaping: callShaping{Args: map[string]any{"account_id": "123456789012"}},
+		}
 
 		paged := applyResponseBudget(full, "find_unmanaged_resources", 6000, nil)
 		if paged.IsError {
@@ -299,6 +304,12 @@ func TestBudgetPagingOffsetListTools(t *testing.T) {
 				"count":     len(rows),
 				"limit":     8,
 				"truncated": true,
+				"pagination": map[string]any{
+					"mode":     "offset",
+					"returned": len(rows),
+					"limit":    8,
+					"has_more": true,
+				},
 			},
 			Truth: freshTruth(),
 		})
@@ -346,7 +357,7 @@ func TestBudgetPagingOffsetListTools(t *testing.T) {
 		env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
 		full := &Result{Value: env, Envelope: env, Shape: resultshape.Structured}
 
-		paged := applyResponseBudget(full, "list_custom_ordered_items", 6000, nil)
+		paged := applyResponseBudget(full, "list_collectors", 6000, nil)
 		if paged.IsError {
 			t.Fatalf("expected budget page, got error: %+v", paged.Envelope)
 		}
@@ -361,29 +372,6 @@ func TestBudgetPagingOffsetListTools(t *testing.T) {
 			t.Errorf("next_args.offset = %v, want %d", nextArgs["offset"], len(kept))
 		}
 	})
-}
-
-func TestResolveRequestOffsetFallbacks(t *testing.T) {
-	t.Parallel()
-
-	if got := resolveRequestOffset(map[string]any{
-		"pagination": map[string]any{"next_args": map[string]any{"offset": float64(50)}},
-	}, 0, 10); got != 40 {
-		t.Errorf("from pagination.next_args = %d, want 40", got)
-	}
-	if got := resolveRequestOffset(map[string]any{
-		"pagination": map[string]any{"current_page": float64(3), "limit": float64(25)},
-	}, 0, 10); got != 50 {
-		t.Errorf("from current_page/limit = %d, want 50", got)
-	}
-	if got := resolveRequestOffset(map[string]any{
-		"next_offset": float64(30),
-	}, 0, 10); got != 20 {
-		t.Errorf("from legacy next_offset = %d, want 20", got)
-	}
-	if got := resolveRequestOffset(map[string]any{}, 0, 10); got != 0 {
-		t.Errorf("empty = %d, want 0", got)
-	}
 }
 
 func TestBudgetPagingSingleRowOverBudgetFallback(t *testing.T) {

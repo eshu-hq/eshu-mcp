@@ -232,6 +232,10 @@ func overBudgetRecovery(toolName string) (string, map[string]any) {
 		clauses = append(clauses, "request a single relationship_type or direction")
 		actions = append(actions, "narrow_relationship_filter")
 	}
+	if _, ok := props["fields"]; ok {
+		clauses = append(clauses, "pass fields to return only the item fields you need")
+		actions = append(actions, "select_fields")
+	}
 	if hasAnyProp(props, overBudgetScopeFilterProps) {
 		clauses = append(clauses, "add narrower scope/filter arguments")
 		actions = append(actions, "narrow_scope_or_filters")

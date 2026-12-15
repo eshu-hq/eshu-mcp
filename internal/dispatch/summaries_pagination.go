@@ -5,8 +5,11 @@ package dispatch
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/eshu-hq/eshu-mcp/internal/fields"
 )
 
 // largePaginationPageThreshold is the inclusive page-count boundary separating
@@ -226,7 +229,14 @@ func legacyPrimaryRowSlice(data map[string]any) ([]any, bool) {
 	if data == nil {
 		return nil, false
 	}
-	for _, key := range candidateListArrayKeys {
+	keys := make([]string, 0, len(data))
+	for key := range data {
+		if fields.IsCollectionKey(key) {
+			keys = append(keys, key)
+		}
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
 		rows, ok := data[key].([]any)
 		if !ok || !allMapRows(rows) {
 			continue
@@ -234,6 +244,15 @@ func legacyPrimaryRowSlice(data map[string]any) ([]any, bool) {
 		return rows, true
 	}
 	return nil, false
+}
+
+func allMapRows(rows []any) bool {
+	for _, row := range rows {
+		if _, ok := row.(map[string]any); !ok {
+			return false
+		}
+	}
+	return true
 }
 
 func legacyContinuationName(hasNextCursor, hasNextOffset bool) string {

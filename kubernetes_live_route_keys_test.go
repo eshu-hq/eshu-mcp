@@ -103,8 +103,11 @@ func TestKubernetesLiveToolsMirrorSourceSchemas(t *testing.T) {
 				t.Errorf("RequiredArguments(%s) = %v, want %v", tc.name, got, tc.required)
 			}
 			props := schemaProperties(t, tool)
-			if len(props) != len(tc.props) {
-				t.Errorf("Definition(%s) declares %d properties, want %d", tc.name, len(props), len(tc.props))
+			if len(props) != len(tc.props)+1 {
+				t.Errorf("Definition(%s) declares %d properties, want %d (route properties plus universal fields)", tc.name, len(props), len(tc.props)+1)
+			}
+			if _, hasFields := props["fields"]; !hasFields {
+				t.Errorf("Definition(%s) missing universal fields property", tc.name)
 			}
 			assertPropertyDescriptions(t, tc.name, props, tc.props)
 			for key := range tc.props {

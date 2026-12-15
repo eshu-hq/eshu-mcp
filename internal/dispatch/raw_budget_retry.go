@@ -12,6 +12,7 @@ import (
 
 	registry "github.com/eshu-hq/eshu-mcp"
 	"github.com/eshu-hq/eshu-mcp/internal/readcontract"
+	"github.com/eshu-hq/eshu-mcp/internal/resultpage"
 )
 
 const (
@@ -90,10 +91,7 @@ func retryRawOverBudget(
 }
 
 func rawBudgetRetryStartLimit(toolName string, args map[string]any) (int, bool) {
-	if _, known := knownListToolSpec(toolName); !known {
-		return 0, false
-	}
-	if toolName == "search_file_content" && isUnpageableFileContentArgs(args) {
+	if !isRawBudgetRetryEligible(toolName, args) {
 		return 0, false
 	}
 	if raw, present := args["limit"]; present && raw != nil {
@@ -104,6 +102,19 @@ func rawBudgetRetryStartLimit(toolName string, args map[string]any) (int, bool) 
 		return limit, true
 	}
 	return schemaDefaultRetryLimit(toolName)
+}
+
+func isRawBudgetRetryEligible(toolName string, args map[string]any) bool {
+	if toolName == "search_file_content" && isUnpageableFileContentArgs(args) {
+		return false
+	}
+	if _, listed := legacySearchPagedTools[toolName]; listed {
+		return true
+	}
+	if _, declared := offsetArgument(toolName); declared && routeForwardsOffset(toolName, args) {
+		return true
+	}
+	return false
 }
 
 func isUnpageableFileContentArgs(args map[string]any) bool {
@@ -170,10 +181,10 @@ func annotateRawBudgetRetryEnvelope(toolName string, envelope *ResponseEnvelope,
 	}
 	out := *envelope
 	section := "results"
-	if spec, ok := knownListToolSpec(toolName); ok && spec.arrayKey != "" {
-		section = spec.arrayKey
-	}
 	if data, ok := envelope.Data.(map[string]any); ok {
+		if col, found := resultpage.Collection(data); found && col != "" {
+			section = col
+		}
 		dataCopy := make(map[string]any, len(data))
 		maps.Copy(dataCopy, data)
 		if existingPag, ok := dataCopy["pagination"].(map[string]any); ok {

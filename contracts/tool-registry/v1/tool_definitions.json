@@ -460,6 +460,14 @@
             "description": "Require a complete case-sensitive entity-name match",
             "type": "boolean"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "language": {
             "description": "Optional language filter applied before the bounded result limit",
             "type": "string"
@@ -519,6 +527,14 @@
             },
             "type": "array"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "language": {
             "description": "Optional language filter",
             "type": "string"
@@ -576,6 +592,14 @@
           "entity_kind": {
             "description": "Optional entity kind such as function, class, module, variable, component, type_alias, or sql_function. Must be function for function_count_by_file inventory.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "file_path": {
             "description": "Optional repo-relative file path anchor",
@@ -639,6 +663,14 @@
             "default": false,
             "description": "Exclude relative (./x, ../y) and absolute (/abs) specifiers, keeping bare package names; applies only to the module-matching reads",
             "type": "boolean"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "language": {
             "description": "Optional language filter. file_import_cycles supports python multi-node cycle detection, go package cycle detection, typescript/tsx/javascript package cycle detection, and java package cycle detection; other languages are rejected.",
@@ -712,6 +744,14 @@
       "description": "Inspect bounded call-graph metrics for recursive functions and highly connected hub functions within one repository. Requires repo_id and returns source handles, truncation, truth metadata, hub call-degree counts, and recursion evidence. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "language": {
             "description": "Optional language filter",
             "type": "string"
@@ -756,6 +796,14 @@
       "description": "Resolve an exact framework route handler from HANDLES_ROUTE truth, then return bounded CALLS callers/callees and impacted workloads/repositories. Dynamic or unsupported routes are reported without guessing handlers.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 25,
             "description": "Maximum combined caller/callee rows to return",
@@ -803,6 +851,14 @@
       "description": "Investigate a broad code topic or behavior with ranked files, symbols, coverage metadata, truncation, and exact next-call handles for source reads and relationship stories. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "intent": {
             "description": "Optional intent such as explain_flow, find_owners, or debug_issue",
             "type": "string"
@@ -844,6 +900,14 @@
       "description": "Investigate potential hardcoded passwords, API keys, tokens, private keys, and risky literals from indexed content with redacted findings, suppression metadata, paging, and coverage. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "finding_kinds": {
             "description": "Optional finding kinds to include",
             "items": {
@@ -907,6 +971,14 @@
           "entity_id": {
             "description": "Exact entity identifier to anchor the relationship query.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "include_transitive": {
             "default": false,
@@ -1019,6 +1091,14 @@
             "items": {
               "type": "string"
             },
+            "type": "array"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
             "type": "array"
           },
           "limit": {
@@ -1136,6 +1216,14 @@
             },
             "type": "array"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 25,
             "description": "Maximum dead-code candidates to return",
@@ -1167,6 +1255,14 @@
             "items": {
               "type": "string"
             },
+            "type": "array"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
             "type": "array"
           },
           "language": {
@@ -1224,6 +1320,14 @@
             },
             "type": "array"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "language": {
             "description": "Optional parser language filter such as go, python, typescript, javascript, java, rust, c, cpp, csharp, or sql",
             "type": "string"
@@ -1256,6 +1360,14 @@
             "items": {
               "type": "string"
             },
+            "type": "array"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
             "type": "array"
           },
           "include_ambiguous": {
@@ -1298,6 +1410,14 @@
           "account_id": {
             "description": "AWS account ID used to bound the active finding read",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "finding_kinds": {
             "description": "Optional finding kinds. When omitted, defaults to actionable existence findings: orphaned_cloud_resource, unmanaged_cloud_resource, unknown_cloud_resource, and ambiguous_cloud_resource. Explicitly select image_version_drift or value_comparison_inconclusive to include managed value drift or degraded comparison evidence.",
@@ -1343,6 +1463,14 @@
             "description": "Exact AWS ARN to inspect",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "finding_kinds": {
             "description": "Optional finding kinds. When omitted, defaults to actionable existence findings: orphaned_cloud_resource, unmanaged_cloud_resource, unknown_cloud_resource, and ambiguous_cloud_resource. Explicitly select image_version_drift or value_comparison_inconclusive to include managed value drift or degraded comparison evidence.",
             "items": {
@@ -1380,6 +1508,14 @@
             "description": "Exact AWS ARN to inspect",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "finding_kinds": {
             "description": "Optional finding kinds. When omitted, defaults to actionable existence findings: orphaned_cloud_resource, unmanaged_cloud_resource, unknown_cloud_resource, and ambiguous_cloud_resource. Explicitly select image_version_drift or value_comparison_inconclusive to include managed value drift or degraded comparison evidence.",
             "items": {
@@ -1416,6 +1552,14 @@
           "arn": {
             "description": "Optional exact AWS ARN to inspect",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "finding_kinds": {
             "description": "Optional finding kinds. When omitted, defaults to actionable existence findings: orphaned_cloud_resource, unmanaged_cloud_resource, unknown_cloud_resource, and ambiguous_cloud_resource. Explicitly select image_version_drift or value_comparison_inconclusive to include managed value drift or degraded comparison evidence.",
@@ -1467,6 +1611,14 @@
           "environment": {
             "description": "Optional environment that narrows the plan scope",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "finding_kinds": {
             "description": "Optional finding kinds. When omitted, defaults to actionable existence findings: orphaned_cloud_resource, unmanaged_cloud_resource, unknown_cloud_resource, and ambiguous_cloud_resource. Explicitly select image_version_drift or value_comparison_inconclusive to include managed value drift or degraded comparison evidence.",
@@ -1543,6 +1695,14 @@
             "description": "Optional exact AWS ARN to inspect",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "finding_kinds": {
             "description": "Optional finding kinds: orphaned_cloud_resource, unmanaged_cloud_resource, unknown_cloud_resource, ambiguous_cloud_resource, image_version_drift, or value_comparison_inconclusive",
             "items": {
@@ -1589,6 +1749,14 @@
             },
             "type": "array"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 100,
             "description": "Maximum drift findings to return",
@@ -1623,6 +1791,14 @@
           "account_id": {
             "description": "AWS account ID used to bound the active finding read",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "finding_kinds": {
             "description": "Optional finding kinds. When omitted, defaults to actionable existence findings: orphaned_cloud_resource, unmanaged_cloud_resource, unknown_cloud_resource, and ambiguous_cloud_resource. Explicitly select image_version_drift or value_comparison_inconclusive to include managed value drift or degraded comparison evidence.",
@@ -1663,6 +1839,14 @@
             "description": "AWS account ID used to bound the active finding read",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "finding_kinds": {
             "description": "Optional finding kinds. When omitted, defaults to actionable existence findings: orphaned_cloud_resource, unmanaged_cloud_resource, unknown_cloud_resource, and ambiguous_cloud_resource. Explicitly select image_version_drift or value_comparison_inconclusive to include managed value drift or degraded comparison evidence.",
             "items": {
@@ -1702,6 +1886,14 @@
             "description": "Exact entity identifier returned by an ambiguity response",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "function_name": {
             "description": "Name of the function to analyze when entity_id is unknown",
             "type": "string"
@@ -1730,6 +1922,14 @@
       "description": "Find the most complex functions in the codebase based on cyclomatic complexity. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 10,
             "description": "Maximum number of results to return",
@@ -1764,6 +1964,14 @@
           "entity_id": {
             "description": "Optional exact function entity identifier",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "function_name": {
             "description": "Optional exact function name",
@@ -1816,6 +2024,14 @@
       "description": "Find parallel implementations in one repository: functions with identical token streams (exact), identical streams up to renaming (renamed), reducer-verified near-duplicate pairs (drifted), targets fronted by a canonical wrapper with cross-package direct callers (wrapper_bypass), or cohort members missing a call the cohort majority makes (convention_outlier), ranked members x tokens with reasons that sum to the score. Suppressions are counted per rule, never silent; truth level is derived. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "include_tests": {
             "default": false,
             "description": "Opt test-file copies back into the member set for the exact, renamed, and convention_outlier families; test files suppress by default. Drifted pairs touching test files are dropped at write, so include_tests has no effect on drifted findings",
@@ -1864,6 +2080,14 @@
       "description": "Drill into one divergence finding addressed by kind and fingerprint: the same member shape as the findings report plus bounded follow-up calls with arguments filled in (call chain and file range per member). Truth level is derived. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "fingerprint": {
             "description": "Finding fingerprint from a findings report entry",
             "type": "string"
@@ -1908,6 +2132,14 @@
       "description": "One-call divergence rollup for one repository: counts of assembled post-suppression findings by kind, the total, and the top top_per_kind findings per kind in final score order, with per-rule suppression counts and per-kind truncation flags. A capped window marks its kind truncated so a quiet count is distinguishable from a complete one. A graph track the bounded read budget cuts short degrades to a counted graph-timeout suppression with its kind truncated instead of failing the call. Truth level is derived. Scoped tokens receive only granted repositories; an ungranted repository selector is rejected.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "include_tests": {
             "default": false,
             "description": "Opt test-file copies back into the member set for the exact, renamed, and convention_outlier families; test files suppress by default. Drifted pairs touching test files are dropped at write, so include_tests has no effect on drifted findings",
@@ -1941,6 +2173,14 @@
             "description": "Read-only Cypher query to execute",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 100,
             "description": "Maximum rows to return when the query does not already include a LIMIT",
@@ -1964,6 +2204,14 @@
           "cypher_query": {
             "description": "Read-only Cypher query whose returned graph nodes, relationships, and paths are projected into the visualization packet",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 100,
@@ -1990,6 +2238,14 @@
             "minLength": 1,
             "pattern": "\\S",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 50,
@@ -2020,6 +2276,14 @@
       "description": "List a bounded page of indexed repositories. Unindexed stub and empty-name placeholder nodes are excluded by default; set include_stubs=true only for diagnostic inspection. For an exact indexed-repository count, use the authoritative total field, which is independent of page size; count is only the number of rows in the current page. Omit the name and org filters for the full inventory count: with name or org present total counts the filtered set. This tool is discovery (finding candidates from a partial name or organization), not resolution: first hit is not identity, drill down with get_repository_stats. Full rows are for small limits; request compact (the default) for large pages such as limit=500. Cite list_indexed_repositories.total as the evidence source.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "include_stubs": {
             "default": false,
             "description": "When true, include unindexed stub and empty-name placeholder Repository nodes for diagnostic callers. Defaults to false (canonically indexed and retired named repositories only).",
@@ -2066,6 +2330,14 @@
       "description": "Get bounded read-model statistics about an indexed repository, scoped by repository selector.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "repo_id": {
             "description": "Optional repository selector: canonical ID, name, repo slug, or indexed path",
             "type": "string"
@@ -2097,6 +2369,14 @@
               "variable"
             ],
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "language": {
             "description": "Programming language to filter by (e.g., python, go, rust)",
@@ -2148,6 +2428,14 @@
             "description": "Optional ending repository selector for cross-repo call-chain resolution",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "max_depth": {
             "default": 5,
             "description": "Maximum chain depth (1-10)",
@@ -2188,6 +2476,14 @@
             "description": "Optional exact ending code entity ID; avoids ambiguous name resolution when provided",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "max_depth": {
             "default": 4,
             "description": "Maximum path depth (1-6, default 4)",
@@ -2223,6 +2519,14 @@
       "description": "Inspect bounded taint-path evidence for one repository, labeled as derived reducer evidence when present and partial when absent or ambiguous.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "file_path": {
             "description": "Optional repository-relative file path filter",
             "type": "string"
@@ -2264,6 +2568,14 @@
       "description": "Inspect bounded reaching-definition summaries for one repository from exact parser-emitted data-flow facts.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "file_path": {
             "description": "Optional repository-relative file path filter",
             "type": "string"
@@ -2305,6 +2617,14 @@
       "description": "Inspect bounded control-flow graph summaries for one repository from exact parser-emitted data-flow facts.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "file_path": {
             "description": "Optional repository-relative file path filter",
             "type": "string"
@@ -2346,6 +2666,14 @@
       "description": "Inspect bounded program-dependence summaries for one repository, labeled as partial derived summaries when control and def-use facts are combined.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "file_path": {
             "description": "Optional repository-relative file path filter",
             "type": "string"
@@ -2387,6 +2715,14 @@
       "description": "Count indexed repositories and files for one language family without fetching per-repository coverage.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "language": {
             "description": "Language family to count, such as typescript, javascript, terraform, go, python, java, or php.",
             "type": "string"
@@ -2404,6 +2740,14 @@
       "description": "List a bounded page of indexed repositories that contain files for one language family.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "language": {
             "description": "Language family to list, such as typescript, javascript, terraform, go, python, java, or php.",
             "type": "string"
@@ -2435,6 +2779,14 @@
       "description": "Return aggregate repository and file counts for indexed language buckets.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 100,
             "description": "Maximum language buckets to return.",
@@ -2459,7 +2811,16 @@
     {
       "description": "Get a high-level overview of the indexed ecosystem: repos, tiers, infrastructure counts, and cross-repo relationships.",
       "inputSchema": {
-        "properties": {},
+        "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          }
+        },
         "required": [],
         "type": "object"
       },
@@ -2470,6 +2831,14 @@
       "description": "Get a bounded, summary-first graph packet: hot entities (most-connected code functions by call degree), key relationship type counts, and a per-scope ecosystem map. Provide repo_id for the repo-scoped packet (hot entities, relationship counts, repo ecosystem map). Without repo_id only bounded ecosystem-wide label counts plus a note are returned; hot-entity ranking requires repo_id. Deterministic, truth-labeled, and never runs a whole-graph hot-entity scan.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 10,
             "description": "Maximum hot entities to return (repo-scoped only).",
@@ -2505,6 +2874,14 @@
               "grpc"
             ],
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 25,
@@ -2570,6 +2947,14 @@
             ],
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "include_related_module_usage": {
             "default": false,
             "description": "Whether to include related Terraform module usage",
@@ -2632,6 +3017,14 @@
             "description": "Optional environment scope such as platform-qa or prod.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 25,
             "description": "Maximum rows per response section.",
@@ -2658,6 +3051,14 @@
       "description": "Find all repos and resources affected by changing a target. target and target_type are both required.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 50,
             "description": "Maximum affected rows to return",
@@ -2711,6 +3112,14 @@
             "description": "Optional deployment environment filter.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "kind": {
             "description": "Optional infrastructure kind, resource_type, data_type, or service_kind filter.",
             "type": "string"
@@ -2752,6 +3161,14 @@
           "environment": {
             "description": "Optional environment scope.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 25,
@@ -2799,6 +3216,14 @@
       "description": "Analyze infrastructure relationships: what deploys what, what provisions what, what image a workload runs, what workloads run an image, or what image a Lambda function uses.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "query_type": {
             "description": "Type of infrastructure relationship to analyze",
             "enum": [
@@ -2829,6 +3254,14 @@
       "description": "Get a lightweight identity and coverage summary for a repository: file count, languages, entity count, entity types, and indexing coverage state. Use this for a quick overview before calling get_repo_context, which returns the full enriched context including entry points, infrastructure, relationships, API surface, and deployment evidence. Provide exactly one of repo_id (preferred) or repo_name; the call is rejected if neither is set. Choose by need: get_repo_summary for counts and languages, get_repo_context for relationships, consumers, and API surface, or get_repo_story for a narrative with sections and drilldowns.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "repo_id": {
             "description": "Repository selector: canonical ID, name, repo slug, or indexed path. Provide either repo_id (preferred) or the legacy repo_name; repo_id takes priority when both are set.",
             "type": "string"
@@ -2855,6 +3288,14 @@
             ],
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "repo_id": {
             "description": "Repository selector: canonical ID, name, repo slug, or indexed path",
             "type": "string"
@@ -2872,6 +3313,14 @@
       "description": "Dereference a relationship evidence pointer by resolved_id and return durable source/target metadata, confidence_basis, evidence kinds, rationale, and preview details. A resolved_id is readable only while retention keeps its relationship generation: an id from a removed generation, including one read from a graph edge, answers not found like an id that never existed, so re-read the repository or service context for a current pointer.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "resolved_id": {
             "description": "resolved_relationships.resolved_id returned by deployment evidence artifacts or evidence_index",
             "type": "string"
@@ -2931,6 +3380,14 @@
           "environment": {
             "description": "Optional environment filter for graph impact rows.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "head_ref": {
             "description": "Git head ref used to derive the diff.",
@@ -3057,6 +3514,14 @@
             "description": "Optional environment filter for graph impact rows.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "head_ref": {
             "description": "Git head ref used to derive the diff.",
             "type": "string"
@@ -3139,6 +3604,14 @@
             "description": "Package ecosystem scope such as npm, maven, pypi, go, cargo, hex, or nuget.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 50,
             "description": "Maximum packages to return.",
@@ -3167,6 +3640,14 @@
       "description": "List package registry version identities for one Package.uid without inferring repository ownership. Populated by the opt-in package_registry collector (off in a default deploy; enable with ESHU_COLLECTOR_INSTANCES_JSON plus registry credentials), so a default git-only deploy returns an empty page.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 50,
             "description": "Maximum versions to return.",
@@ -3200,6 +3681,14 @@
             ],
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "repo_id": {
             "description": "Repository selector: canonical ID, name, repo slug, or indexed path",
             "type": "string"
@@ -3217,6 +3706,14 @@
       "description": "Get repository-scoped durable coverage and completeness data for one repository selector.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "repo_id": {
             "description": "Repository selector: canonical ID, name, repo slug, or indexed path",
             "type": "string"
@@ -3237,6 +3734,14 @@
           "environment": {
             "description": "Optional environment to scope the trace",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 50,
@@ -3272,6 +3777,14 @@
             "description": "Optional environment context",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "source": {
             "description": "Source entity identifier",
             "type": "string"
@@ -3297,6 +3810,14 @@
           "environment": {
             "description": "Optional environment context",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 50,
@@ -3332,6 +3853,14 @@
           "environment": {
             "description": "Optional environment filter for graph impact rows.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 25,
@@ -3407,6 +3936,14 @@
       "description": "Compare the dependency surface for a workload across two environments with shared, dedicated, evidence, limitation, and next-call story fields.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "left": {
             "description": "First environment to compare",
             "type": "string"
@@ -3457,6 +3994,14 @@
             "description": "Optional environment filter (production / staging / development).",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "kind": {
             "description": "Optional resource kind / resource_type filter.",
             "type": "string"
@@ -3501,6 +4046,14 @@
           },
           "environment": {
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "group_by": {
             "default": "provider",
@@ -3560,6 +4113,14 @@
           "cursor": {
             "description": "Continuation cursor: non-negative integer offset from the previous page's next_cursor",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 50,
@@ -3629,6 +4190,14 @@
             "description": "Optional exact canonical resource uid to inspect",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "finding_kinds": {
             "description": "Optional finding kinds: orphaned_cloud_resource, unmanaged_cloud_resource, unknown_cloud_resource, ambiguous_cloud_resource, image_version_drift, or value_comparison_inconclusive",
             "items": {
@@ -3687,6 +4256,14 @@
             "description": "Source PackageVersion.uid from next_cursor when continuing a truncated dependency page.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 50,
             "description": "Maximum dependency edges to return.",
@@ -3715,6 +4292,14 @@
           "after_correlation_id": {
             "description": "Correlation ID from next_cursor when continuing a truncated page.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 50,
@@ -3761,6 +4346,14 @@
           "domain": {
             "description": "Reducer admission domain, such as deployable_unit, cloud_inventory, or package_source.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "generation_id": {
             "description": "Scope generation id that bounds the admission decision read.",
@@ -3815,6 +4408,14 @@
             "description": "Optional ecosystem identifier (such as `npm`, `pypi`, `maven`, or `hex`) to scope the totals.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "namespace": {
             "description": "Optional namespace / group to scope the totals.",
             "type": "string"
@@ -3849,6 +4450,14 @@
           "ecosystem": {
             "description": "Optional ecosystem identifier to scope the inventory.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "group_by": {
             "default": "ecosystem",
@@ -3923,6 +4532,14 @@
             "description": "Provider environment name to inspect environment observations without treating them as deployment truth.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "image_ref": {
             "description": "Image reference to anchor tag-or-reference based run correlation lookup.",
             "type": "string"
@@ -3987,6 +4604,14 @@
             "description": "Optional deployment environment filter applied before counting.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "image_ref": {
             "description": "Optional image reference to scope the totals.",
             "type": "string"
@@ -4035,6 +4660,14 @@
           "environment": {
             "description": "Optional environment filter applied before grouping.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "group_by": {
             "default": "outcome",
@@ -4110,6 +4743,14 @@
             "description": "Provider-native catalog entity reference.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 50,
             "description": "Maximum correlation rows to return.",
@@ -4179,6 +4820,14 @@
             "description": "Bulk-mode keyset cursor repository_id component from a prior next_cursor. Used only when repository_id is omitted.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 50,
             "description": "Maximum ownership rows (single-repository mode) or repository summaries (bulk mode) to return.",
@@ -4223,6 +4872,14 @@
           "drift_kind": {
             "description": "Optional drift kind filter such as in_sync, image_drift, missing_source, or stale_source.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "image_ref": {
             "description": "Live container image reference to anchor lookup.",
@@ -4284,6 +4941,14 @@
           "chain_id": {
             "description": "Identity trust-chain ID (the chain_id returned as a row identifier and next_cursor.after_chain_id) to anchor lookup.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "iam_role_fingerprint": {
             "description": "IAM role fingerprint to anchor lookup.",
@@ -4349,6 +5014,14 @@
             "description": "Pagination cursor from a previous truncated page.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "description": "Maximum rows to return (1-200).",
             "maximum": 200,
@@ -4403,6 +5076,14 @@
           "chain_id": {
             "description": "Parent identity trust-chain ID to anchor lookup.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "kv_path": {
             "description": "Optional structural Vault KV metadata path filter.",
@@ -4463,6 +5144,14 @@
             "description": "Pagination cursor from a previous truncated page.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "gap_id": {
             "description": "Posture gap ID to anchor lookup.",
             "type": "string"
@@ -4506,6 +5195,14 @@
       "description": "Summarize reducer-owned secrets/IAM posture for one scope as provenance-only grouped counts: identity trust chains by state, privilege posture observations by risk type and severity, secret access paths by state, and posture gaps by gap type, plus S3 external-principal grant posture (total, by grant outcome, by resolution mode, and public/cross-account/service-principal tallies) read from the canonical GRANTS_ACCESS_TO graph edges. Returns counts only \u2014 no fingerprints, principal identities, paths, or evidence. Requires scope_id.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "scope_id": {
             "description": "Reducer scope ID to summarize.",
             "type": "string"
@@ -4534,6 +5231,14 @@
           "coverage_status": {
             "description": "Optional coverage status filter such as covered or gap.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 50,
@@ -4600,6 +5305,14 @@
       "description": "Return the API/MCP vulnerability scanner read contract, including supported filters, unsupported filters, route consistency rules, backing read models, remediation packet schema, and missing-evidence semantics.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "route": {
             "description": "Optional route slice to inspect.",
             "enum": [
@@ -4631,6 +5344,14 @@
           "digest": {
             "description": "Image digest such as sha256:...",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "image_ref": {
             "description": "Original image reference observed in source or runtime evidence.",
@@ -4672,6 +5393,14 @@
           "cursor": {
             "description": "Continuation token from a truncated page's next_cursor. Pass it back verbatim: it is an authenticated-encryption envelope over a row key, so only a token this deployment issued for this image_ref opens. Edited, synthesized, truncated, foreign-image_ref, pre-rotation and foreign-grant tokens all get a 400 -- restart from page one. The last case covers your own token after your repository grants change mid-walk, not only another caller's. There is no row position inside it, so it is not bound to the limit it was issued for, and a key matching no current row is not an error. This is the only continuation a scoped (personal-token) caller may use, and on a server with no sealing key configured that caller gets a 503 naming the variable instead.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 50,
@@ -4737,6 +5466,14 @@
           "environment": {
             "description": "Reducer-admitted environment anchor. Environment names are not inferred from tags or repository names. Normalization follows the environment-alias contract.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "ghsa_id": {
             "description": "GHSA advisory identifier alias for advisory_id.",
@@ -4901,6 +5638,14 @@
             ],
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 10,
             "description": "Maximum canonical advisory rows to return.",
@@ -4945,6 +5690,14 @@
           "cve_id": {
             "description": "CVE identifier when advisory_id is not the canonical CVE field.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "finding_id": {
             "description": "Exact reducer-owned finding id. Preferred when known.",
@@ -4991,6 +5744,14 @@
           "cve_id": {
             "description": "CVE identifier reported by the provider alert.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "ghsa_id": {
             "description": "GHSA identifier reported by the provider alert.",
@@ -5086,6 +5847,14 @@
             "description": "SBOM document or attestation statement ID for exact document lookup.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 50,
             "description": "Maximum attachment rows to return.",
@@ -5134,6 +5903,14 @@
           "environment": {
             "description": "Optional reducer-admitted environment anchor.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "ghsa_id": {
             "description": "Optional GHSA advisory identifier alias for advisory_id.",
@@ -5274,6 +6051,14 @@
           "environment": {
             "description": "Optional reducer-admitted environment anchor.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "ghsa_id": {
             "description": "Optional GHSA advisory identifier alias for advisory_id.",
@@ -5434,6 +6219,14 @@
             "description": "Optional CVE identifier to scope the totals; matches any reconciliation whose cve_ids contain the value.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "ghsa_id": {
             "description": "Optional GHSA identifier to scope the totals; matches any reconciliation whose ghsa_ids contain the value.",
             "type": "string"
@@ -5471,6 +6264,14 @@
           "cve_id": {
             "description": "Optional CVE identifier to scope the inventory; matches any reconciliation whose cve_ids contain the value.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "ghsa_id": {
             "description": "Optional GHSA identifier to scope the inventory.",
@@ -5536,6 +6337,14 @@
             "description": "Optional image digest (such as `sha256:...`) to scope the totals.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "image_ref": {
             "description": "Optional original image reference observed in source or runtime evidence to scope the totals.",
             "type": "string"
@@ -5569,6 +6378,14 @@
           "digest": {
             "description": "Optional image digest to scope the inventory.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "group_by": {
             "default": "outcome",
@@ -5653,6 +6470,14 @@
             "description": "Optional SBOM document or attestation statement ID.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "repository_id": {
             "description": "Optional canonical source repository id or human repository selector applied before counting.",
             "type": "string"
@@ -5708,6 +6533,14 @@
             "description": "Optional SBOM document ID.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "group_by": {
             "default": "attachment_status",
             "description": "Grouping dimension. attachment_status (default) groups by reducer attachment status; artifact_kind groups by SBOM vs attestation; subject_digest groups by image subject.",
@@ -5758,6 +6591,14 @@
       "description": "Get a bounded incident context packet from collected incident evidence, including explicit missing slots plus intended/applied/live PagerDuty routing and deployable, runtime, image, build, commit, PR, and work-item slots only when provider or reducer evidence proves them.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "incident_id": {
             "description": "Older incident identifier spelling; the route falls back to it when provider_incident_id is absent, empty, or wrong-typed.",
             "type": "string"
@@ -5815,6 +6656,14 @@
             "description": "Optional external URL to fingerprint server-side after sensitive query keys are removed. Raw URL is not returned.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 25,
             "description": "Maximum evidence rows to return.",
@@ -5856,6 +6705,14 @@
       "description": "Derive a bounded visualization packet from an already-authorized answer response. Supports service_story, evidence_citation, and incident_context source responses without running a new query.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "source_response": {
             "description": "Source answer response payload the caller already received from an authorized API or MCP tool.",
             "type": "object"
@@ -5890,6 +6747,14 @@
           "collector_kind": {
             "description": "Optional collector kind filter, for example git, aws, or terraform_state.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "generation_id": {
             "description": "Optional exact generation id to drill into a single lifecycle row.",
@@ -5935,6 +6800,14 @@
       "description": "Summarize what changed in a repository scope since a prior generation or instant. Exactly one mutually exclusive scope selector is required: scope_id or repository. Diffs the prior generation's fact set against the current active generation's fact set, keyed by stable fact key, into per-category counts (files, content entities, facts) for added, updated, unchanged, retired, and superseded keys plus bounded sample handles. Supply since_generation_id for an exact prior generation or since_observed_at (RFC3339) for the generation observed at or before that instant. Unknown scope/repository returns not-found; a scope with no current active generation returns an explicit unavailable diff rather than zero deltas. Retired and superseded are never collapsed into unchanged. Scoped tokens receive only granted repositories and scopes; an ungranted selector returns not-found. An all-scope bearer token carries no grant for that filter to bind, so it is refused with a 403 under hosted_multi_tenant and under any unrecognized governance mode; local_no_policy, hosted_single_tenant, and an unset mode (which defaults to local_no_policy) admit it when it is bound to one tenant and workspace, and it then reads the whole corpus, as an admin credential does on every other route there.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "repository": {
             "description": "Canonical repository id matched to repository-kind scopes by source_key. Mutually exclusive with scope_id; exactly one selector is required.",
             "type": "string"
@@ -5972,6 +6845,14 @@
             "description": "Optional commit SHA the caller expects to be observed. A mismatch renders verdict=behind.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "repo_id": {
             "description": "Repository selector: canonical ID, name, repo slug, or indexed path",
             "type": "string"
@@ -5989,6 +6870,14 @@
       "description": "Summarize what changed for a service since a prior service materialization generation. Diffs the prior service generation's evidence snapshot set against the current active generation's set, keyed by a generation-independent service_evidence_key, into per-family counts (ownership, deployment, runtime, dependencies, docs, incidents, vulnerabilities) for added, updated, unchanged, retired, and superseded keys plus bounded sample handles. Supply service_id and since_generation_id. An unknown service_id returns service_not_found; a since reference that matches no service generation returns not_found; a service with no current active generation returns an explicit unavailable diff rather than zero deltas. Retired and superseded are never collapsed into unchanged. A service id is catalog-relative, so two tenants may both declare it; each ingestion scope that materialized it holds its own lineage (#6475). Pass scope_id to pick one. With no scope_id, the one readable lineage with an active generation is served; more than one admitted lineage with an active generation (or, when none is active, more than one attributed lineage) returns a 409 ambiguous error whose details.scope_ids lists only the scope ids the caller may read; re-ask with one of them. An unattributed legacy lineage is served only to an unscoped caller and only when no attributed lineage has an active generation (unattributed=true). After the service is re-materialized under a scope, a pre-upgrade baseline generation id from an unattributed row no longer resolves and returns not_found. Scoped tokens receive only lineages of granted scopes and repositories; an ungranted service_id or scope_id returns service_not_found, and another lineage's since_generation_id returns the same not_found as an unknown id. An all-scope bearer token carries no grant for that filter to bind, so it is refused with a 403 under hosted_multi_tenant and under any unrecognized governance mode; local_no_policy, hosted_single_tenant, and an unset mode (which defaults to local_no_policy) admit it when it is bound to one tenant and workspace, and it then reads every lineage, as an admin credential does on every other route there.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "sample_limit": {
             "default": 25,
             "description": "Maximum sample handles returned per classification per family.",
@@ -6022,6 +6911,14 @@
       "description": "Resolve an exact case-sensitive entity name (or exact/prefix cloud_resource identifier such as name, resource_id, ARN, or UID). Omitting type (and repo_id) runs a global search across every kind (repository, workload, package, cloud_resource, and content entity) and returns one ranked list where each match carries its kind, canonical id, and next selector; names under 3 characters are refused. A supplied type narrows the global lookup to that index (workload and cloud_resource use their authoritative graph paths). Use resolve_entity to turn a known name, ARN, or ID into a canonical handle; use find_infra_resources for broader free-text or filtered cloud/IaC inventory searches. Repository, directory, and file types require repo_id. Canonical content-entity IDs keep their dedicated exact path.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 10,
             "description": "Maximum number of results",
@@ -6072,6 +6969,14 @@
           "environment": {
             "description": "Optional environment context",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           }
         },
         "required": [
@@ -6098,6 +7003,14 @@
             ],
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "workload_id": {
             "description": "Canonical workload identifier",
             "type": "string"
@@ -6118,6 +7031,14 @@
           "environment": {
             "description": "Optional environment context",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "workload_id": {
             "description": "Canonical workload identifier",
@@ -6152,6 +7073,14 @@
             ],
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "workload_id": {
             "description": "Service workload identifier, or a service name passed through the workload_id field",
             "type": "string"
@@ -6184,6 +7113,14 @@
               "handles"
             ],
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "repo": {
             "description": "Optional repository selector that applies with every service selector (service_id, workload_id, or service_name). It separates only services in different repositories. Give at most one of repo, repository_id, or repo_id; conflicting values are rejected.",
@@ -6222,6 +7159,14 @@
           "environment": {
             "description": "Optional environment context",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 50,
@@ -6281,6 +7226,14 @@
             "description": "Optional environment context",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 50,
             "description": "Consumers per page. Defaults to 50 when absent; clamps into (0, 100].",
@@ -6325,6 +7278,14 @@
             "description": "Optional environment context",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "intent": {
             "description": "Optional investigation intent such as runbook, onboarding, or incident",
             "type": "string"
@@ -6367,6 +7328,14 @@
             "description": "Optional environment context",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "repo": {
             "description": "Optional repository selector that applies with every service selector (service_id, workload_id, or service_name). It separates only services in different repositories. Give at most one of repo, repository_id, or repo_id; conflicting values are rejected.",
             "type": "string"
@@ -6401,6 +7370,14 @@
       "description": "Return source for a repo-relative file using a repository selector plus relative path. A file is indexed only if it matched a parser-registry name, prefix, extension, or documentation format, or is a .gitmodules or CODEOWNERS file. Dotfiles are not hidden: .eslintrc.js and .github/workflows/ci.yml are indexed; extensionless names with no registry entry, such as .env, are not. A file not found may simply not be indexed, or may be gitignored, in .eshuignore, in a default-pruned directory (for example node_modules, vendor, dist, or build; the full set is under Default skips in the .eshuignore reference, eshuignore.md#default-skips), have an ignored extension, be generated, or be a symlink whose target fails admission (it leaves the repository, sits in a skipped path, dangles or loops, or is a different file kind).",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "relative_path": {
             "description": "Repository-relative path to the file",
             "type": "string"
@@ -6427,6 +7404,14 @@
           "end_line": {
             "description": "Ending line number (1-indexed)",
             "type": "integer"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "relative_path": {
             "description": "Repository-relative path to the file",
@@ -6459,6 +7444,14 @@
           "entity_id": {
             "description": "Canonical entity identifier",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           }
         },
         "required": [
@@ -6473,6 +7466,14 @@
       "description": "Hydrate a bounded set of file and entity handles into ranked source, docs, manifest, and deployment citations.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "handles": {
             "description": "Evidence handles returned by story, investigation, search, or drilldown tools.",
             "items": {
@@ -6565,6 +7566,14 @@
             },
             "type": "object"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "group_by": {
             "description": "Optional aggregation mode. Use \"repo_id\" to prefilter matching repositories ordered by match_count DESC, repo_id ASC (default limit 50) without returning file rows. Refused with cursor, order=\"unordered\", or unscoped non-trigram patterns.",
             "enum": [
@@ -6645,6 +7654,14 @@
             },
             "type": "object"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 10,
             "description": "Maximum search results to return; the 262,144-byte reply cap can return fewer rows with next_offset",
@@ -6704,6 +7721,14 @@
           },
           "document_id": {
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "finding_type": {
             "type": "string"
@@ -6782,6 +7807,14 @@
             "description": "Collected documentation fact kind or shorthand such as source, document, section, link, entity_mention, or claim_candidate",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "generation_id": {
             "description": "Optional. Omit to read the scope's active generation (each scope's active generation for anchor-only calls); superseded generations are not returned as current facts. Set to read that exact generation, even if superseded; data.generation_binding and truth.freshness label it.",
             "type": "string"
@@ -6840,6 +7873,14 @@
       "description": "Return the bounded evidence packet for one documentation finding.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "finding_id": {
             "description": "Documentation finding identifier",
             "type": "string"
@@ -6857,6 +7898,14 @@
       "description": "Check whether a saved documentation evidence packet version is current.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "packet_id": {
             "description": "Documentation evidence packet identifier",
             "type": "string"
@@ -6878,6 +7927,14 @@
       "description": "List deterministic query playbooks. Default (compact) view returns id/name/version/prompt_family/description with bounded paging; view=full returns the complete shape (required inputs, ordered steps, expected truth, evidence, and failure modes).",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 20,
             "description": "Maximum number of playbooks to return (1-200).",
@@ -6909,6 +7966,14 @@
       "description": "Resolve one query playbook and declared inputs into an ordered, bounded call sequence without executing the calls.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "inputs": {
             "additionalProperties": {
               "type": "string"
@@ -6933,6 +7998,14 @@
       "description": "List guided investigation workflows. Default (compact) view returns id/name/version/domain/description with bounded paging; view=full returns the complete shape (input shape, required and optional evidence, expected output packet, grouped atomic tools, starter prompts, and missing-evidence routing).",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 20,
             "description": "Maximum number of workflows to return (1-200).",
@@ -6964,6 +8037,14 @@
       "description": "Resolve one guided investigation workflow and observed missing-evidence state into bounded recommended next calls without executing the calls.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "inputs": {
             "additionalProperties": {
               "type": "string"
@@ -7002,6 +8083,14 @@
           "cve_id": {
             "description": "CVE identifier when advisory_id is not the canonical CVE field.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "finding_id": {
             "description": "Exact reducer-owned finding id. Preferred when known.",
@@ -7046,6 +8135,14 @@
       "description": "Export an investigation_evidence_packet.v2 artifact for deployable-unit admission truth. The packet carries reducer admission decisions, graph/query answers, missing evidence, reproduce handles, and refusal state without synthesizing unproven deployment correlation.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "generation_id": {
             "description": "Scope generation id that bounds the admission-decision read.",
             "type": "string"
@@ -7088,6 +8185,14 @@
           "cloud_resource_uid": {
             "description": "Optional exact canonical resource uid to inspect.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "max_source_facts": {
             "description": "Optional lower cap for the packet source_facts layer.",
@@ -7139,6 +8244,14 @@
           },
           "fact_id": {
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "freshness_state": {
             "type": "string"
@@ -7229,6 +8342,14 @@
           "fact_id": {
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "freshness_state": {
             "type": "string"
           },
@@ -7309,6 +8430,14 @@
           "environment": {
             "description": "Optional environment anchor inside the repository corpus.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "languages": {
             "description": "Optional language filter. Documents are included only when their Labels array contains language:<lang> for one of the listed values. Values are lowercased; the index is the source of truth for which ones exist (e.g. go, python, typescript). An empty array means no filter, and an unmatched value returns an empty result set rather than an error.",
@@ -7391,6 +8520,14 @@
             "description": "Optional document identifier.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "finding_type": {
             "description": "Optional finding_type filter.",
             "type": "string"
@@ -7428,6 +8565,14 @@
           "document_id": {
             "description": "Optional document identifier.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "finding_type": {
             "description": "Optional finding_type filter.",
@@ -7489,6 +8634,14 @@
       "description": "Return component extension inventory with installed, enabled, claim-capable, failed, revoked, and incompatible states from API registry readback.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "description": "Maximum number of component rows to return",
             "type": "number"
@@ -7507,6 +8660,14 @@
           "component_id": {
             "description": "Component package ID",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           }
         },
         "required": [
@@ -7521,6 +8682,14 @@
       "description": "Return the advisory collector extraction readiness catalog: each tracked collector family's classification (keep_in_tree, extraction_candidate, blocked, or external_ready), per-criterion checklist, and blockers. Advisory static policy data; it does not move code.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "description": "Maximum number of collector family rows to return",
             "type": "number"
@@ -7539,6 +8708,14 @@
           "family": {
             "description": "Canonical collector family kind, such as git, pagerduty, or jira",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           }
         },
         "required": [
@@ -7553,6 +8730,14 @@
       "description": "Return the core fact-kind to supported schema-version registry: the schema version a core reducer or query consumer currently supports for each core fact kind. Static in-binary registry data; it does not move code.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "description": "Maximum number of fact-kind rows to return",
             "type": "number"
@@ -7575,6 +8760,14 @@
           "fact_kind": {
             "description": "Core fact kind, such as terraform_state_resource or documentation_section",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           }
         },
         "required": [
@@ -7588,7 +8781,29 @@
     {
       "description": "Return collector runtime status including coordinator-managed, direct-mode, disabled, and unregistered evidence categories. An instance with a failed_terminal work item updated inside its window (3 x scan_interval, 30 minute floor) and no later completed work item of the same instance for that scope reports health degraded plus a bounded last_failure_class (the per-collector-kind enum in the OpenAPI contract, extension_defined for a class an extension collector defines, or unknown), last_failure_operation, last_failure_terminal, and last_failure_at. An operator-acknowledged failure reads health at least partial (never healthy; a stale vulnerability source or a degraded failure on the same instance keeps the higher health) with an acknowledged_failure object (bounded failure_class, failure_operation, failed_at, acknowledged_at; the operator's reason is admin-only) instead of degraded. Scoped callers receive only the per-kind health aggregate; last_failure_* and acknowledged_failure are withheld from them. A later completed work item of the same instance for that scope clears a failure, or an operator acknowledgement (POST /api/v0/admin/collector-failures/acknowledge) replaces degraded with partial; a later pending or retrying item does not clear it, and a failure no later run revisits ages out after the window. Failure messages and provider status codes are never returned.",
       "inputSchema": {
-        "properties": {},
+        "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Maximum number of collector rows to return (1-500).",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Number of collector rows to skip for paging.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
         "required": [],
         "type": "object"
       },
@@ -7598,7 +8813,16 @@
     {
       "description": "Return the current status for the configured ingesters.",
       "inputSchema": {
-        "properties": {},
+        "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          }
+        },
         "required": [],
         "type": "object"
       },
@@ -7609,6 +8833,14 @@
       "description": "Return the current status for one ingester.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "ingester": {
             "default": "repository",
             "description": "Ingester identifier",
@@ -7624,7 +8856,16 @@
     {
       "description": "Return the latest checkpointed index status. Shared-key callers get the full deployment-wide report. Scoped (personal-token) callers get only repository_count, counted over their granted repositories, plus scoped=true, completeness_state=scoped_repository_count_only, and a withheld_sections list naming the deployment-wide sections they do not receive (status, reasons, queue, queue_blockages, coordinator, scope_activity, aws_materialization, semantic_extraction, terraform_state): those are process-global and cannot be attributed to a grant. A scoped caller with no granted repositories gets a count of 0. Use the shared ESHU_API_KEY for the full report.",
       "inputSchema": {
-        "properties": {},
+        "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          }
+        },
         "required": [],
         "type": "object"
       },
@@ -7634,7 +8875,16 @@
     {
       "description": "Return the hosted operator readiness report across status snapshot loading, queue drain, collector completion, shared projection backlog, and API/MCP query readback.",
       "inputSchema": {
-        "properties": {},
+        "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          }
+        },
         "required": [],
         "type": "object"
       },
@@ -7644,7 +8894,16 @@
     {
       "description": "Return per-collector-family promotion readiness: promotion state (implemented, partial, failed, stale, gated, disabled, permission_hidden, unsupported), reducer readback status, evidence counts, last proof time, blockers, and a recommended next action. An instance with a failed_terminal work item updated inside its window (3 x scan_interval, 30 minute floor) and no later completed work item of the same instance for that scope makes the instance promotion_state failed with the blocker \"terminal fetch failure: <class> (<operation>)\" and adds a bounded last_failure_class (the per-collector-kind enum in the OpenAPI contract, extension_defined for a class an extension collector defines, or unknown), last_failure_operation, and last_failure_at. An operator-acknowledged failure reads promotion_state partial with the blocker \"terminal fetch failure acknowledged: <class> (<operation>)\" and an acknowledged_failure object (bounded failure_class, failure_operation, failed_at, acknowledged_at; the operator's reason is admin-only), never implemented. Scoped callers keep these fields and the blocker; only instance_id is withheld. A later completed work item of the same instance for that scope clears a failure, or an operator acknowledgement (POST /api/v0/admin/collector-failures/acknowledge) replaces failed with partial; a later pending or retrying item does not clear it, and a failure no later run revisits ages out after the window. Redacts credentials and raw provider payloads.",
       "inputSchema": {
-        "properties": {},
+        "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          }
+        },
         "required": [],
         "type": "object"
       },
@@ -7654,7 +8913,16 @@
     {
       "description": "Return the unified operator read model in one call: queue depth with claim-latency and stuck-work signals, reducer-domain backlogs, collector-family promotion verdicts with the newest proof artifact (an instance with an unresolved terminal fetch failure makes its family promotion_state failed with the blocker \"terminal fetch failure: <class> (<operation>)\", the same rule as get_collector_readiness), and dead-letter state classed by reducer domain and collector-generation commit. Scoped tokens receive the same aggregate counts with raw correlation IDs and instance labels redacted.",
       "inputSchema": {
-        "properties": {},
+        "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          }
+        },
         "required": [],
         "type": "object"
       },
@@ -7676,6 +8944,14 @@
           "failure_class": {
             "description": "Optional failure_class filter such as projection_bug or resource_exhausted.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "description": "Required maximum rows to return (1-500).",
@@ -7721,6 +8997,14 @@
             "description": "Optional fact_kind filter.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "generation_id": {
             "description": "Required scope generation id.",
             "type": "string"
@@ -7757,6 +9041,14 @@
             "description": "Optional forward-pagination cursor: the last scope_id of a prior page's items.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "description": "Required maximum rows to return (1-500).",
             "type": "integer"
@@ -7786,7 +9078,16 @@
     {
       "description": "Return the freshness causality read model: why answers are stale by closed cause (pending generation, reducer backlog, dead-lettered domain, missing collector completion, plus per-answer content-coverage, unsupported-profile, and retention-expired classes), the generation lifecycle including retired generations, and pending projection work. Scoped tokens receive the same aggregate counts with raw scope/generation identifiers withheld.",
       "inputSchema": {
-        "properties": {},
+        "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          }
+        },
         "required": [],
         "type": "object"
       },
@@ -7796,7 +9097,16 @@
     {
       "description": "Return redacted hosted governance status across policy mode, shared-token posture, tenancy, egress, semantic, extension, redaction, retention, audit, and aggregate decision readbacks.",
       "inputSchema": {
-        "properties": {},
+        "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          }
+        },
         "required": [],
         "type": "object"
       },
@@ -7806,7 +9116,16 @@
     {
       "description": "Return semantic extraction capability status, including no-provider unavailable state, redacted provider profiles, queue, budget, audit readbacks, and whether deterministic paths are affected.",
       "inputSchema": {
-        "properties": {},
+        "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          }
+        },
         "required": [],
         "type": "object"
       },
@@ -7816,7 +9135,16 @@
     {
       "description": "Return optional governed answer narration status, including disabled-by-default posture, deterministic fallback availability, retention posture, and validator reason codes.",
       "inputSchema": {
-        "properties": {},
+        "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          }
+        },
         "required": [],
         "type": "object"
       },
@@ -7827,6 +9155,14 @@
       "description": "Return the reconciled Eshu capability catalog: per-capability maturity, public surfaces, owner package, known gaps, linked issues, and per-capability authorization metadata, with optional maturity and owner filters and bounded paging. Default (compact) view omits per-capability runtime profiles and proof signals and the top-level role/grant/data-class authorization catalog; pass view=full and/or include_authorization=true to opt into that detail.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "include_authorization": {
             "default": false,
             "description": "When true, includes the full top-level role/grant/data-class authorization catalog (default false: the field is present but empty).",
@@ -7876,6 +9212,14 @@
             "description": "Optional surface category filter (command, collector, reducer_domain, api_route, mcp_tool, console_page).",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 200,
             "description": "Maximum number of surfaces to return (1-1000).",
@@ -7901,6 +9245,14 @@
       "description": "Trace bounded reachability from an internet-exposed handler through CALLS edges to a cloud sink (privileged IAM action, readable secret, SQL table, or internet-exposed endpoint) from the curated catalog. Findings are derived (symbol-level reachability, not value-flow) and use the conservative truth-state vocabulary (exact/partial/ambiguous/unresolved). Never fabricates a path: when a code-to-cloud bridge edge is not materialized, the cloud-sink segment is reported unresolved. Provide source (handler name) with repo_id, or source_entity_id. Scoped (personal-token) callers see only paths whose source, chain, and sink their grant owns: a foreign source looks not found, a path crossing another tenant's code is dropped whole, and SecretsIAMSecretMetadataPath and CidrBlock sinks are always withheld, as coverage.unresolved_reason states (#5167).",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "max_depth": {
             "default": 5,
             "description": "Maximum CALLS traversal depth (1-10).",
@@ -7930,6 +9282,14 @@
       "description": "Ask Eshu a free-form natural-language question about your repositories, services, dependencies, infrastructure, or runtime environment. The engine plans the most efficient retrieval path, assembles evidence-backed AnswerPackets, and returns the answer with truth metadata. This tool is default-off: it requires ESHU_ASK_ENABLED=true and a configured agent_reasoning provider profile. When unavailable, it returns state='unavailable'.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "format": {
             "default": "auto",
             "description": "Requested output format. 'auto' infers from the question.",
@@ -7963,6 +9323,14 @@
           "cursor": {
             "description": "Opaque next_cursor token from the preceding page to continue keyset pagination for the same verb and source_tool.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 50,
@@ -8021,6 +9389,14 @@
       "description": "List indexed files for a repository, reconstructed from the content-index file store. Returns a bounded directory tree with file names, paths, types (file/dir), sizes (line counts), and languages. language filters entries to a single language family (e.g. go, typescript, python, terraform). path scopes the listing to a subdirectory; recursive expands the full subtree. truncated is set when the repository has more than 50 000 indexed files. A file is indexed only if it matched a parser-registry name, prefix, extension, or documentation format, or is a .gitmodules or CODEOWNERS file. Dotfiles are not hidden: .eslintrc.js and .github/workflows/ci.yml are indexed; extensionless names with no registry entry, such as .env, are not. A file not found may simply not be indexed, or may be gitignored, in .eshuignore, in a default-pruned directory (for example node_modules, vendor, dist, or build; the full set is under Default skips in the .eshuignore reference, eshuignore.md#default-skips), have an ignored extension, be generated, or be a symlink whose target fails admission (it leaves the repository, sits in a skipped path, dangles or loops, or is a different file kind).",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "language": {
             "description": "Optional language filter. Restricts file entries to those whose stored language matches this value. Uses the same alias expansion as the by-language inventory (e.g. typescript also matches tsx). An unrecognised token yields an empty listing.",
             "type": "string"
@@ -8059,6 +9435,14 @@
           "cursor": {
             "description": "next_cursor from a prior truncated page.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 50,
@@ -8124,6 +9508,14 @@
             },
             "type": "object"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 10,
             "maximum": 50,
@@ -8166,6 +9558,14 @@
             "description": "PHP directive name, for example memory_limit",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 50,
             "maximum": 200,
@@ -8205,6 +9605,14 @@
           "eol_only": {
             "description": "When true, return only hosts classified end-of-life. Evaluated before host paging over the bounded host scan window.",
             "type": "boolean"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "instance_id": {
             "description": "Exact EC2 managed node instance id filter.",
@@ -8260,6 +9668,14 @@
           "after_resource_type": {
             "description": "Keyset continuation cursor: resource_type from the previous page's next_cursor. Must be paired with after_id.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 50,
@@ -8327,6 +9743,14 @@
           "account_id": {
             "description": "Cloud account, project, or subscription identifier filter.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "group_by": {
             "default": "resource_type",
@@ -8411,6 +9835,14 @@
             "description": "Keyset continuation cursor: name from the previous page's next_cursor.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "include_facets": {
             "default": false,
             "description": "When true, include caller-authorized totals and bounded kind, type, provider, module, and repository facets.",
@@ -8474,6 +9906,14 @@
             "description": "Opaque continuation cursor returned in next_cursor of the previous truncated page.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "hosted_zone_id": {
             "description": "Filter by exact provider hosted or managed zone id.",
             "type": "string"
@@ -8528,6 +9968,14 @@
           "cursor": {
             "description": "Opaque keyset pagination cursor from a prior next_cursor response.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "group_by": {
             "default": "none",
@@ -8586,6 +10034,14 @@
           "cursor": {
             "description": "Opaque keyset pagination cursor from a prior next_cursor response.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "group_by": {
             "default": "none",
@@ -8649,6 +10105,14 @@
             "description": "Optional deployment environment filter.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "include_dns": {
             "default": true,
             "description": "Whether to include linked DNSRecord nodes via ROUTES_TO, IN_ZONE, or owning_repo_id. Defaults to true.",
@@ -8710,6 +10174,14 @@
             "description": "Opaque next_cursor from a prior truncated page.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "host": {
             "description": "Optional exact datasource or resource hostname filter.",
             "type": "string"
@@ -8760,6 +10232,14 @@
             "description": "Optional deployment environment filter.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 25,
             "description": "Maximum findings returned per page (1..100, default 25).",
@@ -8805,6 +10285,14 @@
             "description": "AWS EC2 host ARN.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "hostname": {
             "description": "Host display name (CloudResource.name).",
             "type": "string"
@@ -8832,7 +10320,7 @@
       "title": "Investigate Host Blast Radius"
     },
     {
-      "description": "List materialized cloud security findings coalesced across GuardDuty, Security Hub, Inspector2, and AWS Config via GET /api/v0/security/findings. Supports optional filters account_id, region, source_service, category (threat|posture|vulnerability|health), severity (CRITICAL|HIGH|MEDIUM|LOW|INFORMATIONAL), status (ACTIVE|ARCHIVED|ALL, default ACTIVE), exploit_available, fix_available, deduped_only, resource (linked CloudResource ARN, resource ID, or UID), limit (1..200, default 50), and offset pagination. Returns deterministic findings sorted by severity rank, recency, and UID with linked affected_resources and truth.omissions for absent or truncated results. Performs warning-backed active-generation AWS aws_warning coverage inspection for GuardDuty, Security Hub, and Inspector v2 only (not AWS Config), scoped by caller grants and account_id, region, and source_service filters: truth.omissions includes source-service-scoped coverage.unread (active scopes that did not read a finding service, e.g. ClaimBudgetExhausted with empty effect or Load, loader-failed, whole-service service_skipped, *-findings-unavailable, or *-account-status-unavailable; also downgrades truth.freshness.state from fresh to stale with cause missing_collector_completion), coverage.capped (configured finding caps or finding-list pagination caps/cycles: pagination-cap-truncated or pagination-token-cycle, emission-stream-gated for Inspector v2; counts are lower bounds), coverage.not_subscribed (source service not subscribed on active scopes, distinguishing unsubscribed from zero findings), coverage.scopes_truncated and coverage.warnings_truncated (inspection bounds hit), and coverage (non-fatal coverage store error, downgrading fresh to stale). Because coverage omissions are warning-backed, scopes without an active generation or without matching aws_warning facts emit no coverage omission, Inspector v2 DISABLED accounts and zero-detector GuardDuty regions emit no warning and are not reported as coverage.not_subscribed, count-aggregation metadata warnings (ListFindingAggregations) are excluded, and with Security Hub cross-region aggregation enabled, warnings are recorded on the aggregator region scope, so filtering only by a linked region does not surface them.",
+      "description": "List materialized cloud security findings coalesced across GuardDuty, Security Hub, Inspector2, and AWS Config via GET /api/v0/security/findings. Supports optional filters account_id, region, source_service, category (threat|posture|vulnerability|health), finding_type, since (RFC 3339 on last_seen_at), q, sort (severity|last_seen_desc|event_count_desc, default severity), severity (CRITICAL|HIGH|MEDIUM|LOW|INFORMATIONAL), status (ACTIVE|ARCHIVED|ALL, default ACTIVE), exploit_available, fix_available, deduped_only, resource (linked CloudResource ARN, resource ID, or UID), limit (1..200, default 50), and offset pagination. Returns deterministic findings sorted by severity rank, recency, and UID with linked affected_resources and truth.omissions for absent or truncated results. Performs warning-backed active-generation AWS aws_warning coverage inspection for GuardDuty, Security Hub, and Inspector v2 only (not AWS Config), scoped by caller grants and account_id, region, and source_service filters: truth.omissions includes source-service-scoped coverage.unread (active scopes that did not read a finding service, e.g. ClaimBudgetExhausted with empty effect or Load, loader-failed, whole-service service_skipped, *-findings-unavailable, or *-account-status-unavailable; also downgrades truth.freshness.state from fresh to stale with cause missing_collector_completion), coverage.capped (configured finding caps or finding-list pagination caps/cycles: pagination-cap-truncated or pagination-token-cycle, emission-stream-gated for Inspector v2; counts are lower bounds), coverage.not_subscribed (source service not subscribed on active scopes, distinguishing unsubscribed from zero findings), coverage.scopes_truncated and coverage.warnings_truncated (inspection bounds hit), and coverage (non-fatal coverage store error, downgrading fresh to stale). Because coverage omissions are warning-backed, scopes without an active generation or without matching aws_warning facts emit no coverage omission, Inspector v2 DISABLED accounts and zero-detector GuardDuty regions emit no warning and are not reported as coverage.not_subscribed, count-aggregation metadata warnings (ListFindingAggregations) are excluded, and with Security Hub cross-region aggregation enabled, warnings are recorded on the aggregator region scope, so filtering only by a linked region does not surface them.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -8852,6 +10340,18 @@
             "description": "Optional filter matching explicit exploit_available boolean equality (unpopulated findings are excluded).",
             "type": "boolean"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "finding_type": {
+            "description": "Optional exact finding_type filter.",
+            "type": "string"
+          },
           "fix_available": {
             "description": "Optional filter matching explicit fix_available boolean equality (unpopulated findings are excluded).",
             "type": "boolean"
@@ -8869,6 +10369,10 @@
             "minimum": 0,
             "type": "integer"
           },
+          "q": {
+            "description": "Optional case-insensitive substring filter across title, finding_type, cve_id, and finding_id.",
+            "type": "string"
+          },
           "region": {
             "description": "Optional AWS region filter (e.g. us-east-1).",
             "type": "string"
@@ -8885,6 +10389,21 @@
               "MEDIUM",
               "LOW",
               "INFORMATIONAL"
+            ],
+            "type": "string"
+          },
+          "since": {
+            "description": "Optional RFC 3339 lower bound matching findings with last_seen_at >= since.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "sort": {
+            "default": "severity",
+            "description": "Deterministic sort order (severity, last_seen_desc, event_count_desc).",
+            "enum": [
+              "severity",
+              "last_seen_desc",
+              "event_count_desc"
             ],
             "type": "string"
           },
@@ -8924,6 +10443,14 @@
           "environment": {
             "description": "Environment the cluster belongs to.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "image_ref": {
             "description": "Container image reference the object runs.",
@@ -8985,6 +10512,14 @@
           "environment": {
             "description": "Environment the cluster belongs to.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "group_by": {
             "description": "Column to count live objects by.",
@@ -9057,6 +10592,14 @@
             "description": "Cluster ID; required when the object ID exists in more than one cluster.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "object_id": {
             "description": "Live object ID emitted by the Kubernetes live collector.",
             "type": "string"
@@ -9071,7 +10614,7 @@
       "title": "Get Kubernetes Topology"
     },
     {
-      "description": "Summarize materialized cloud security findings grouped by account_id (default), source_service, severity, finding_type, resource_type, or category via GET /api/v0/security/findings/summary without paging individual rows. Supports full filter parity with list_security_findings (account_id, region, source_service, category, severity, status, exploit_available, fix_available, deduped_only) and returns per-group severity breakdowns plus exploit_available, fix_available, and cross_tool_deduped totals with honest truth.omissions. Performs warning-backed active-generation AWS aws_warning coverage inspection for GuardDuty, Security Hub, and Inspector v2 only (not AWS Config), scoped by caller grants and account_id, region, and source_service filters: truth.omissions includes source-service-scoped coverage.unread (active scopes that did not read a finding service, e.g. ClaimBudgetExhausted with empty effect or Load, loader-failed, whole-service service_skipped, *-findings-unavailable, or *-account-status-unavailable; also downgrades truth.freshness.state from fresh to stale with cause missing_collector_completion), coverage.capped (configured finding caps or finding-list pagination caps/cycles: pagination-cap-truncated or pagination-token-cycle, emission-stream-gated for Inspector v2; counts are lower bounds), coverage.not_subscribed (source service not subscribed on active scopes, distinguishing unsubscribed from zero findings even when total_findings is zero), coverage.scopes_truncated and coverage.warnings_truncated (inspection bounds hit), and coverage (non-fatal coverage store error, downgrading fresh to stale). Because coverage omissions are warning-backed, scopes without an active generation or without matching aws_warning facts emit no coverage omission, Inspector v2 DISABLED accounts and zero-detector GuardDuty regions emit no warning and are not reported as coverage.not_subscribed, count-aggregation metadata warnings (ListFindingAggregations) are excluded, and with Security Hub cross-region aggregation enabled, warnings are recorded on the aggregator region scope, so filtering only by a linked region does not surface them.",
+      "description": "Summarize materialized cloud security findings grouped by account_id (default), source_service, severity, finding_type, resource_type, or category via GET /api/v0/security/findings/summary without paging individual rows. Supports full filter parity with list_security_findings (account_id, region, source_service, category, finding_type, since, severity, status, exploit_available, fix_available, deduped_only) with bounded limit (1..200, default 50) and offset (0..10000) group pagination and returns per-group severity breakdowns plus exploit_available, fix_available, and cross_tool_deduped totals with honest truth.omissions. Performs warning-backed active-generation AWS aws_warning coverage inspection for GuardDuty, Security Hub, and Inspector v2 only (not AWS Config), scoped by caller grants and account_id, region, and source_service filters: truth.omissions includes source-service-scoped coverage.unread (active scopes that did not read a finding service, e.g. ClaimBudgetExhausted with empty effect or Load, loader-failed, whole-service service_skipped, *-findings-unavailable, or *-account-status-unavailable; also downgrades truth.freshness.state from fresh to stale with cause missing_collector_completion), coverage.capped (configured finding caps or finding-list pagination caps/cycles: pagination-cap-truncated or pagination-token-cycle, emission-stream-gated for Inspector v2; counts are lower bounds), coverage.not_subscribed (source service not subscribed on active scopes, distinguishing unsubscribed from zero findings even when total_findings is zero), coverage.scopes_truncated and coverage.warnings_truncated (inspection bounds hit), and coverage (non-fatal coverage store error, downgrading fresh to stale). Because coverage omissions are warning-backed, scopes without an active generation or without matching aws_warning facts emit no coverage omission, Inspector v2 DISABLED accounts and zero-detector GuardDuty regions emit no warning and are not reported as coverage.not_subscribed, count-aggregation metadata warnings (ListFindingAggregations) are excluded, and with Security Hub cross-region aggregation enabled, warnings are recorded on the aggregator region scope, so filtering only by a linked region does not surface them.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -9091,6 +10634,18 @@
             "description": "Optional filter matching explicit exploit_available boolean equality (unpopulated findings are excluded).",
             "type": "boolean"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "finding_type": {
+            "description": "Optional exact finding_type filter.",
+            "type": "string"
+          },
           "fix_available": {
             "description": "Optional filter matching explicit fix_available boolean equality (unpopulated findings are excluded).",
             "type": "boolean"
@@ -9108,6 +10663,20 @@
             ],
             "type": "string"
           },
+          "limit": {
+            "default": 50,
+            "description": "Maximum grouped buckets returned per page (1..200, default 50).",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based group pagination offset (0..10000, default 0).",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
           "region": {
             "description": "Optional cloud region filter (e.g. us-east-1).",
             "type": "string"
@@ -9121,6 +10690,11 @@
               "LOW",
               "INFORMATIONAL"
             ],
+            "type": "string"
+          },
+          "since": {
+            "description": "Optional RFC 3339 lower bound matching findings with last_seen_at >= since.",
+            "format": "date-time",
             "type": "string"
           },
           "source_service": {
@@ -9153,6 +10727,14 @@
             "description": "CVE identifier to correlate (for example CVE-2024-3094; case-insensitive, normalized uppercase).",
             "pattern": "^[Cc][Vv][Ee]-[0-9]{4}-[0-9]{4,}$",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           }
         },
         "required": [
@@ -9175,6 +10757,14 @@
           "environment": {
             "description": "Optional deployment environment filter.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           }
         },
         "required": [],
@@ -9195,6 +10785,14 @@
           "environment": {
             "description": "Optional deployment environment filter.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 10,
@@ -9224,6 +10822,14 @@
           "cursor": {
             "description": "Opaque next_cursor from a truncated page; only valid with the same filters.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 50,
@@ -9294,6 +10900,14 @@
           "cursor": {
             "description": "Opaque next_cursor from a truncated page; only valid with the same filters.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 50,
@@ -9366,6 +10980,14 @@
             "description": "Opaque next_cursor from a truncated page; only valid with the same filters.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 50,
             "description": "Maximum observability assets to return.",
@@ -9430,6 +11052,14 @@
           "escalation_policy_id": {
             "description": "PagerDuty escalation policy identifier.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 50,
@@ -9500,6 +11130,14 @@
             "description": "PagerDuty escalation policy identifier.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 50,
             "description": "Maximum PagerDuty services to return.",
@@ -9540,6 +11178,14 @@
           "cursor": {
             "description": "next_cursor from a truncated page; only valid with the same filters.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 50,
@@ -9582,6 +11228,14 @@
             "description": "PagerDuty escalation policy identifier.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 50,
             "description": "Maximum on-call schedules to return.",
@@ -9619,6 +11273,14 @@
       "description": "Resolve 1 to 100 cloud resources (ARNs, CloudResource or OciRegistryRepository UIDs, ECR repository names, Lambda function names) or repository selectors (canonical IDs, names, or org/repo slugs) to their owning Git repositories and CODEOWNERS defaults/overrides in one bounded batch call. Strictly prefers exact provenance (Terraform state match/backend, owning_repo_id, BUILT_FROM, exact service catalog, direct repository match) over derived ownership (DERIVED_OWNED_BY, derived service catalog), fails closed as ambiguous with sorted bounded candidates on ties, and enforces scoped repository grants without cross-tenant leakage.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "resources": {
             "description": "1 to 100 resource selectors (AWS ARN, CloudResource/OciRegistryRepository UID, ECR repository name, Lambda function name, or repository ID/name/org-repo slug) to resolve in input order.",
             "items": {
@@ -9661,6 +11323,14 @@
           "exposure_tier": {
             "description": "Optional internet exposure tier filter.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "fix_available": {
             "description": "When set, filter by whether resources have available patches/fixes.",
@@ -9750,6 +11420,14 @@
             "description": "Optional internet exposure tier filter.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "fix_available": {
             "description": "When set, filter by whether resources have available patches/fixes.",
             "type": "boolean"
@@ -9833,6 +11511,14 @@
             "description": "Optional CVE identifier filter.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "max_deltas": {
             "default": 100,
             "description": "Maximum finding delta rows returned (1..500, default 100).",
@@ -9886,6 +11572,14 @@
           "check_id": {
             "description": "Optional Trusted Advisor check ID filter.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "group_by": {
             "description": "Optional grouping dimension (status, source, account_id, aws_service, category).",
@@ -9955,6 +11649,14 @@
             "description": "Optional Trusted Advisor check ID filter.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 25,
             "description": "Maximum checks returned per page (1..100, default 25).",
@@ -10010,6 +11712,14 @@
             "description": "Optional Trusted Advisor check ID filter.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "include_excluded": {
             "default": false,
             "description": "When true, include resources marked excluded in Trusted Advisor.",
@@ -10063,6 +11773,14 @@
           "eol_only": {
             "description": "When true, restrict counts to end-of-life OS hosts.",
             "type": "boolean"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "group_by": {
             "description": "Optional rollup grouping dimension.",
@@ -10125,6 +11843,14 @@
             "description": "Optional environment filter (at most 128 characters), resolved through the canonical environment alias contract (for example production -> prod). Narrows only the environments section; relationship sections, reverse_dependents_count, and risk_signals stay repository-wide.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "repo_id": {
             "description": "Repository selector: canonical ID, name, repo slug, or indexed path.",
             "type": "string"
@@ -10153,6 +11879,14 @@
               "type": "string"
             },
             "maxItems": 32,
+            "type": "array"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
             "type": "array"
           },
           "include_edges": {
@@ -10231,6 +11965,14 @@
             "description": "Optional image digest filter such as sha256:...",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 50,
             "description": "Maximum container images to return per page.",
@@ -10265,6 +12007,14 @@
           "after_correlation_id": {
             "description": "Correlation ID from next_cursor when continuing a truncated page.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 50,
@@ -10311,6 +12061,14 @@
             "description": "Optional package ecosystem filter such as npm, pypi, maven, cargo, or golang.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 50,
             "description": "Maximum dependency edges to return per page.",
@@ -10339,6 +12097,14 @@
           "after_observed_at": {
             "description": "RFC 3339 timestamp from next_cursor; must be paired with after_fact_id.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "include_dev_dependencies": {
             "default": false,
@@ -10381,6 +12147,14 @@
             "description": "Optional affected-package ecosystem filter (case-insensitive), e.g. npm, pypi, maven.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "kev": {
             "description": "When true, limits results to advisories in the CISA KEV catalog.",
             "type": "boolean"
@@ -10413,6 +12187,14 @@
           "advisory_id": {
             "description": "Canonical advisory ID, GHSA ID, or CVE ID (e.g. CVE-2026-1234 or GHSA-xxxx-yyyy-zzzz). Required.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           }
         },
         "required": [
@@ -10434,6 +12216,14 @@
           "ecosystem": {
             "description": "Optional package ecosystem filter such as npm, pypi, maven, golang, or cargo.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "license": {
             "description": "Optional SPDX license identifier filter matched against component licenses.",
@@ -10488,6 +12278,14 @@
             "description": "Opaque pagination cursor returned as next_cursor from a previous truncated page.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 50,
             "description": "Maximum code scanning alerts to return per page.",
@@ -10532,6 +12330,14 @@
           "cursor": {
             "description": "Opaque pagination cursor returned as next_cursor from a previous truncated page.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 50,
@@ -10594,6 +12400,14 @@
             "description": "Optional declared CI environment filter.",
             "type": "string"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "limit": {
             "default": 50,
             "description": "Maximum CI/CD runs to return per page.",
@@ -10646,6 +12460,14 @@
           "environment": {
             "description": "Optional target deployment environment filter.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "limit": {
             "default": 50,
@@ -10701,6 +12523,14 @@
               "identity_group"
             ],
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "kv_path": {
             "description": "Optional Vault KV metadata path filter.",
@@ -10758,6 +12588,14 @@
           "epic_key": {
             "description": "Optional parent epic work-item key filter.",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "issue_type": {
             "description": "Optional issue type filter (for example Epic, Story, Bug).",
@@ -10820,6 +12658,14 @@
       "description": "Get one Jira work item detail record from work_items_current by work_item_key (including linked repositories, sanitized external links, issue links, subtasks, labels, components, and epic/parent hierarchy). Assignee and reporter identity are never returned.",
       "inputSchema": {
         "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "provider": {
             "description": "Optional provider qualifier (for example jira).",
             "type": "string"
@@ -10858,6 +12704,14 @@
           "fact_kind": {
             "description": "Optional documentation fact kind or shorthand (source, document, section, link, entity_mention, claim_candidate).",
             "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "generation_id": {
             "type": "string"
@@ -13253,6 +15107,14 @@
             },
             "type": "object"
           },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
           "intent": {
             "description": "What you want to learn or do, in plain words.",
             "type": "string"
@@ -13283,6 +15145,14 @@
           "arguments": {
             "description": "Arguments for the named tool, matching its input schema.",
             "type": "object"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           },
           "name": {
             "description": "Registered tool name from a find_tool candidate.",
@@ -13325,6 +15195,14 @@
             "maxItems": 5,
             "minItems": 1,
             "type": "array"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
           }
         },
         "required": [
@@ -13346,7 +15224,7 @@
     },
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
     "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
-    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264 overlays; tools/list serves registry_tools in order.",
+    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135 overlays; tools/list serves registry_tools in order.",
     "repo": "github.com/eshu-hq/eshu",
     "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go"
   }

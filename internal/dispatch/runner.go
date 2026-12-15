@@ -15,8 +15,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"time"
 
+	"github.com/eshu-hq/eshu-mcp/internal/fields"
 	"github.com/eshu-hq/eshu-mcp/internal/readcontract"
 	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
 )
@@ -31,11 +33,12 @@ type Options struct {
 }
 
 // DefaultOptions seeds a dispatch with the pinned census bounds: the 30s
-// timeout and the 256 KiB response budget every tool runs under.
+// timeout and the 64 KiB response budget (overridable via
+// ESHU_MCP_RESPONSE_BYTE_BUDGET).
 func DefaultOptions() Options {
 	return Options{
 		Timeout:            defaultToolDispatchTimeout,
-		ResponseByteBudget: defaultToolResponseByteBudget,
+		ResponseByteBudget: ResponseByteBudgetFromEnv(os.Getenv(ResponseByteBudgetEnv), nil),
 	}
 }
 
@@ -122,16 +125,28 @@ func runDispatch(
 	logger *slog.Logger,
 	options Options,
 ) (*Result, error) {
-	route, err := ResolveRoute(toolName, args)
+	mode, _ := resultshape.FromContext(ctx)
+	mode = resultshape.OrDual(mode)
+
+	// fields is split off before routing: no HTTP route receives it.
+	routeArgs, fieldSet, err := fields.Split(args)
+	if err != nil {
+		return InvalidFieldsResult(mode, toolName, err, logger, options.ResponseByteBudget), nil
+	}
+	shaping := callShaping{Fields: fieldSet, Args: routeArgs}
+	bound := func(result *Result) *Result {
+		result.Shape = mode
+		result.callShaping = shaping
+		return applyResponseBudget(result, toolName, options.ResponseByteBudget, logger)
+	}
+
+	route, err := ResolveRoute(toolName, routeArgs)
 	if err != nil {
 		if errors.Is(err, errUnknownTool) {
 			return nil, err
 		}
 		return nil, &routeRefusedError{err: err}
 	}
-
-	mode, _ := resultshape.FromContext(ctx)
-	mode = resultshape.OrDual(mode)
 
 	timeout := options.Timeout
 	if timeout <= 0 {
@@ -155,11 +170,11 @@ func runDispatch(
 	}, authHeader)
 	var retryInfo rawBudgetRetryInfo
 	if err != nil && dispatchCtx.Err() == nil && errors.Is(err, readcontract.ErrOverBudget) {
-		status, raw, retryInfo, err = retryRawOverBudget(dispatchCtx, client, toolName, args, authHeader, err)
+		status, raw, retryInfo, err = retryRawOverBudget(dispatchCtx, client, toolName, routeArgs, authHeader, err)
 	}
 	if err != nil {
 		if ctxErr := dispatchCtx.Err(); ctxErr != nil {
-			if partial, ok := deadlinePartialResult(status, raw, toolName, mode, options.ResponseByteBudget, logger); ok {
+			if partial, ok := deadlinePartialResult(status, raw, toolName, mode, options.ResponseByteBudget, logger, shaping); ok {
 				return partial, nil
 			}
 			return nil, dispatchContextError(toolName, timeout, ctxErr, logger)
@@ -172,7 +187,7 @@ func runDispatch(
 		// surface it instead of the data-nil timeout error. Anything else
 		// keeps the error-only verdict.
 		if errors.Is(err, context.DeadlineExceeded) {
-			if partial, ok := deadlinePartialResult(status, raw, toolName, mode, options.ResponseByteBudget, logger); ok {
+			if partial, ok := deadlinePartialResult(status, raw, toolName, mode, options.ResponseByteBudget, logger, shaping); ok {
 				return partial, nil
 			}
 		}
@@ -204,15 +219,14 @@ func runDispatch(
 					)
 				}
 			}
-			attachObservedValuesHints(toolName, args, envelope)
+			attachObservedValuesHints(toolName, routeArgs, envelope)
 		}
-		return applyResponseBudget(&Result{
+		return bound(&Result{
 			Value:         envelope,
 			Envelope:      envelope,
 			IsError:       isErr,
-			Shape:         mode,
-			RequestOffset: requestOffsetFromArgs(args),
-		}, toolName, options.ResponseByteBudget, logger), nil
+			RequestOffset: requestOffsetFromArgs(routeArgs),
+		}), nil
 	}
 
 	if !dispatchStatusSucceeded(status) {
@@ -228,13 +242,9 @@ func runDispatch(
 		// Validate only non-object candidates before retaining raw JSON.
 		if len(body) == 0 || body[0] != '{' {
 			if !json.Valid(body) {
-				return applyResponseBudget(&Result{
-					Value: string(raw), NonObjectEncoding: "text", Shape: mode,
-				}, toolName, options.ResponseByteBudget, logger), nil
+				return bound(&Result{Value: string(raw), NonObjectEncoding: "text"}), nil
 			}
-			return applyResponseBudget(&Result{
-				Value: json.RawMessage(bytes.Clone(body)), NonObjectEncoding: "json", Shape: mode,
-			}, toolName, options.ResponseByteBudget, logger), nil
+			return bound(&Result{Value: json.RawMessage(bytes.Clone(body)), NonObjectEncoding: "json"}), nil
 		}
 	}
 
@@ -244,9 +254,7 @@ func runDispatch(
 		if mode == resultshape.Structured {
 			encoding = "text"
 		}
-		return applyResponseBudget(&Result{
-			Value: string(raw), NonObjectEncoding: encoding, Shape: mode,
-		}, toolName, options.ResponseByteBudget, logger), nil
+		return bound(&Result{Value: string(raw), NonObjectEncoding: encoding}), nil
 	}
-	return applyResponseBudget(&Result{Value: result, Shape: mode}, toolName, options.ResponseByteBudget, logger), nil
+	return bound(&Result{Value: result}), nil
 }

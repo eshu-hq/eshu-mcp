@@ -39,8 +39,11 @@ func TestRelationshipEdgesDeclaresCursorAndVerbParity(t *testing.T) {
 		t.Errorf("Definition(%s) declares top-level oneOf, want none", name)
 	}
 	props := schemaProperties(t, tool)
-	if len(props) != 4 {
-		t.Errorf("Definition(%s) declares %d properties, want 4 (verb, source_tool, limit, cursor)", name, len(props))
+	if len(props) != 5 {
+		t.Errorf("Definition(%s) declares %d properties, want 5 (verb, source_tool, limit, cursor, fields)", name, len(props))
+	}
+	if _, hasFields := props["fields"]; !hasFields {
+		t.Errorf("Definition(%s) missing universal fields property", name)
 	}
 	for _, fragment := range []string{
 		"truncated and has_more are set",
@@ -111,8 +114,11 @@ func TestIndexedRepositoriesDeclaresOrgAndIncludeStubs(t *testing.T) {
 		t.Errorf("Definition(%s) declares top-level oneOf, want none", name)
 	}
 	props := schemaProperties(t, tool)
-	if len(props) != 6 {
-		t.Errorf("Definition(%s) declares %d properties, want 6 (limit, name, offset, projection, org, include_stubs)", name, len(props))
+	if len(props) != 7 {
+		t.Errorf("Definition(%s) declares %d properties, want 7 (limit, name, offset, projection, org, include_stubs, fields)", name, len(props))
+	}
+	if _, hasFields := props["fields"]; !hasFields {
+		t.Errorf("Definition(%s) missing universal fields property", name)
 	}
 	for _, fragment := range []string{
 		"Unindexed stub and empty-name placeholder nodes are excluded by default",

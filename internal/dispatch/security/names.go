@@ -65,6 +65,10 @@ var FindingsFilterKeys = []string{
 	"region",
 	"source_service",
 	"category",
+	"finding_type",
+	"since",
+	"q",
+	"sort",
 	"severity",
 	"status",
 	"exploit_available",
@@ -83,11 +87,15 @@ var FindingsSummaryFilterKeys = []string{
 	"region",
 	"source_service",
 	"category",
+	"finding_type",
+	"since",
 	"severity",
 	"status",
 	"exploit_available",
 	"fix_available",
 	"deduped_only",
+	"limit",
+	"offset",
 }
 
 // PostureFilterKeys lists the exact query parameter keys declared for

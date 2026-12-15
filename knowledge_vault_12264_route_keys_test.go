@@ -134,13 +134,19 @@ func TestKnowledgeVault12264SchemasMatchUpstreamCensus(t *testing.T) {
 		}
 		assertNoAnyOf(t, tool)
 		props := schemaProperties(t, tool)
+		if _, hasFields := props["fields"]; !hasFields {
+			t.Errorf("Definition(%s) missing universal fields property", want.name)
+		}
 		got := make([]string, 0, len(props))
 		for key := range props {
+			if key == "fields" {
+				continue
+			}
 			got = append(got, key)
 		}
 		sort.Strings(got)
 		if !reflect.DeepEqual(got, want.properties) {
-			t.Errorf("Definition(%s) properties = %v, want upstream census %v", want.name, got, want.properties)
+			t.Errorf("Definition(%s) properties (excluding fields) = %v, want upstream census %v", want.name, got, want.properties)
 		}
 		if req := RequiredArguments(want.name); len(req) != len(want.required) || (len(req) > 0 && !reflect.DeepEqual(req, want.required)) {
 			t.Errorf("RequiredArguments(%s) = %v, want %v", want.name, req, want.required)

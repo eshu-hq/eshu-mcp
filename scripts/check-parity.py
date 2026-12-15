@@ -97,6 +97,30 @@ def check_titles(doc, label, sink=None):
             print(f"    missing titles in {section}: {missing_titles[:5]}")
 
 
+def check_fields(doc, label, sink=None):
+    """Universal fields-projection invariants: every tool declares the fields array property."""
+    for section in ("registry_tools", "router_tools"):
+        tools = doc.get(section)
+        if not isinstance(tools, list):
+            continue
+        missing_fields = sorted(
+            tool.get("name", "<unnamed>")
+            for tool in tools
+            if not isinstance(tool, dict)
+            or not isinstance(tool.get("inputSchema"), dict)
+            or not isinstance(tool["inputSchema"].get("properties"), dict)
+            or not isinstance(tool["inputSchema"]["properties"].get("fields"), dict)
+            or tool["inputSchema"]["properties"]["fields"].get("type") != "array"
+        )
+        check(
+            not missing_fields,
+            f"{label}: every tool in {section} declares universal fields property",
+            sink,
+        )
+        if missing_fields and sink is None:
+            print(f"    missing fields in {section}: {missing_fields[:5]}")
+
+
 def main():
     tools_path = ROOT / "contracts" / "tool-registry" / "v1" / "tools.json"
     doc = json.loads(tools_path.read_text())
@@ -228,8 +252,8 @@ def main():
         "dispatch timeout is 30s",
     )
     check(
-        doc["dispatch_bounds"]["default_response_byte_budget"] == 262144,
-        "response budget is 262144",
+        doc["dispatch_bounds"]["default_response_byte_budget"] == 65536,
+        "response budget is 65536",
     )
     check(
         doc["router_surface"]["default_limit"] == 5
@@ -253,6 +277,7 @@ def main():
     check(defs["contract_version"] == "v1", "definitions contract is v1")
     check_catalog(defs, order, "seeded contract")
     check_titles(defs, "seeded contract")
+    check_fields(defs, "seeded contract")
 
     # Seeded-violation negative controls: the same validators must FAIL on
     # a temp copy with one row deleted, one corrupted cost, and one missing title.
@@ -279,12 +304,17 @@ def main():
     untitled_router["router_tools"][0]["title"] = "   "
     untitled_router_failures = []
     check_titles(untitled_router, "untitled-router control", untitled_router_failures)
+    unfielded_reg = copy.deepcopy(defs)
+    unfielded_reg["registry_tools"][0]["inputSchema"]["properties"].pop("fields", None)
+    unfielded_reg_failures = []
+    check_fields(unfielded_reg, "unfielded-registry control", unfielded_reg_failures)
     check(
         bool(doomed_failures)
         and bool(spoiled_failures)
         and bool(untitled_reg_failures)
-        and bool(untitled_router_failures),
-        "seeded-violation controls trip (deleted row, corrupt cost, missing titles)",
+        and bool(untitled_router_failures)
+        and bool(unfielded_reg_failures),
+        "seeded-violation controls trip (deleted row, corrupt cost, missing titles, missing fields)",
     )
     if not doomed_failures:
         print("    control broken: deleted row stayed green")

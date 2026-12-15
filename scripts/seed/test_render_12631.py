@@ -19,13 +19,14 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
 import parity_overlays_12631 as overlay  # noqa: E402
+from test_render_135 import strip_135_overlay  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def strip_12631_overlay(defs_doc):
     """Return a copy of defs_doc with the #12631 description overlay removed."""
-    defs = copy.deepcopy(defs_doc)
+    defs = strip_135_overlay(defs_doc)
     for tool in defs.get("registry_tools", []):
         name = tool.get("name")
         if name == overlay.LIST_SECURITY_FINDINGS_TOOL:

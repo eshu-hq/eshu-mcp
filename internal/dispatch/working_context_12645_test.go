@@ -308,6 +308,9 @@ func TestRepoWorkingContextRouteForwardedKeysDeclaredInSchema(t *testing.T) {
 		}
 	}
 	for pk := range props {
+		if pk == "fields" {
+			continue
+		}
 		if pk == "repo_id" {
 			if !strings.Contains(route.Path, "/probe-repo/") {
 				t.Errorf("%s ResolveRoute path %q did not embed repo_id", tool, route.Path)

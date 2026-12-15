@@ -101,6 +101,14 @@
                   },
                   "type": "object"
                 },
+                "fields": {
+                  "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 64,
+                  "type": "array"
+                },
                 "intent": {
                   "description": "What you want to learn or do, in plain words.",
                   "type": "string"
@@ -151,6 +159,14 @@
                 "arguments": {
                   "description": "Arguments for the named tool, matching its input schema.",
                   "type": "object"
+                },
+                "fields": {
+                  "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 64,
+                  "type": "array"
                 },
                 "name": {
                   "description": "Registered tool name from a find_tool candidate.",
@@ -221,6 +237,14 @@
                   },
                   "maxItems": 5,
                   "minItems": 1,
+                  "type": "array"
+                },
+                "fields": {
+                  "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 64,
                   "type": "array"
                 }
               },
@@ -318,6 +342,14 @@
                   },
                   "type": "object"
                 },
+                "fields": {
+                  "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 64,
+                  "type": "array"
+                },
                 "intent": {
                   "description": "What you want to learn or do, in plain words.",
                   "type": "string"
@@ -354,6 +386,14 @@
                 "arguments": {
                   "description": "Arguments for the named tool, matching its input schema.",
                   "type": "object"
+                },
+                "fields": {
+                  "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 64,
+                  "type": "array"
                 },
                 "name": {
                   "description": "Registered tool name from a find_tool candidate.",
@@ -401,6 +441,14 @@
                   },
                   "maxItems": 5,
                   "minItems": 1,
+                  "type": "array"
+                },
+                "fields": {
+                  "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 64,
                   "type": "array"
                 }
               },

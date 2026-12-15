@@ -1,40 +1,75 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025-2026 eshu-hq
+
 package dispatch
 
-// Response-budget guard, ported from go/internal/mcp/dispatch_budget.go at
-// 9922b49. The OTEL instruments (per-tool histogram, over-budget/fallback/
-// page counters) stay in core: the destination has no telemetry bootstrap
-// yet (NOT_CHECKED under #9498), so the record calls are dropped and the
-// operator-visible slog lines are kept. Every sizing, paging, and envelope
-// decision is unchanged. See docs/parity.md.
+// Response-budget guard, ported from go/internal/mcp/dispatch_budget.go
+// (eshu#12758): enforces the 64 KiB default MCP wire byte budget (overridable
+// via ESHU_MCP_RESPONSE_BYTE_BUDGET), applies universal fields projection and
+// truncation response_hints before sizing, and auto-pages any provably
+// offset-paged list response to whole rows via internal/resultpage.
 
 import (
+	"bytes"
 	"encoding/json"
 	"log/slog"
+	"strconv"
+	"strings"
 	"sync"
 
 	registry "github.com/eshu-hq/eshu-mcp"
-	"github.com/eshu-hq/eshu-mcp/internal/rankwalk"
+	"github.com/eshu-hq/eshu-mcp/internal/fields"
+	"github.com/eshu-hq/eshu-mcp/internal/resultpage"
 	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
 )
 
-// defaultToolResponseByteBudget caps the serialized mcpToolResult, excluding
-// the enclosing JSON-RPC response and transport newline. It matches the
-// source census pin: TestToolRegistryCensusDispatchBounds fails the source
-// build when this is not 256 KiB, and the dest parity script locks the same
-// value from this side.
-const defaultToolResponseByteBudget = 256 * 1024
+// defaultToolResponseByteBudget caps the serialized ToolResult, excluding the
+// enclosing JSON-RPC response and transport newline. 64 KiB matches core
+// #12758 (roughly 16k tokens at the repo's ~4-bytes-per-token heuristic) and
+// is overridable via ESHU_MCP_RESPONSE_BYTE_BUDGET.
+const defaultToolResponseByteBudget = 64 * 1024
+
+// ResponseByteBudgetEnv overrides defaultToolResponseByteBudget for a server
+// or direct dispatch call.
+const ResponseByteBudgetEnv = "ESHU_MCP_RESPONSE_BYTE_BUDGET"
 
 // errorCodeResponseOverBudget is the canonical error code returned when a
 // tool response exceeds the dispatch response-size budget.
 const errorCodeResponseOverBudget ErrorCode = "mcp_response_over_budget"
 
-// pagePositionKey is the row field a re-ranked page carries with each row's
-// place in the page's offset order.
-const pagePositionKey = "page_position"
-
 // budgetPageReason is the reason string a budget page reports in
 // data.budget_page.reason and in the truth.omissions detail.
-const budgetPageReason = "response_byte_budget"
+const budgetPageReason = resultpage.Reason
+
+// ResponseByteBudgetFromEnv parses the environment override. An unset value
+// selects the 64 KiB default; anything that is not a positive integer logs an
+// error and also selects the default.
+func ResponseByteBudgetFromEnv(raw string, logger *slog.Logger) int {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return defaultToolResponseByteBudget
+	}
+	budget, err := strconv.Atoi(raw)
+	if err != nil || budget <= 0 {
+		if logger != nil {
+			logger.Error("invalid mcp response byte budget, using the default",
+				"variable", ResponseByteBudgetEnv,
+				"value", truncateForLog(raw),
+				"budget_bytes", defaultToolResponseByteBudget,
+			)
+		}
+		return defaultToolResponseByteBudget
+	}
+	return budget
+}
+
+func truncateForLog(value string) string {
+	const limit = 64
+	if len(value) <= limit {
+		return value
+	}
+	return value[:limit] + "..."
+}
 
 // budgetPage is the outcome of trimming an over-budget success envelope to
 // a page of whole rows.
@@ -46,15 +81,20 @@ type budgetPage struct {
 }
 
 var boundedToolLabels = sync.OnceValue(func() map[string]bool {
-	labels := map[string]bool{"unknown": true}
+	labels := map[string]bool{
+		"unknown":          true,
+		"find_tool":        true,
+		"call_tool":        true,
+		"batch_call_tools": true,
+	}
 	for _, name := range registry.ToolNames() {
 		labels[name] = true
 	}
 	return labels
 })
 
-// boundedToolLabel returns a registered tool name or the one unknown bucket,
-// so an unregistered name cannot grow an operator log label without bound.
+// boundedToolLabel returns a registered or router tool name or the one unknown
+// bucket, so an unregistered name cannot grow an operator log label without bound.
 func boundedToolLabel(requested string) string {
 	if boundedToolLabels()[requested] {
 		return requested
@@ -62,22 +102,15 @@ func boundedToolLabel(requested string) string {
 	return "unknown"
 }
 
-// applyResponseBudget enforces a serialized response-size budget on a
-// dispatch result. When budget <= 0 the guard is disabled and the result is
-// returned unchanged. The budget counts the serialized result as sent in
-// result.Shape. Under the dual shape, if both complete copies exceed the
-// budget but the full embedded resource fits, the structured copy is
-// omitted. The structured shape sends one copy, so it skips that step. If
-// the result still exceeds the budget and resolveListPagingSpec classifies
-// the response as safely auto-pageable, trimToBudgetPage trims it to the
-// largest page of whole rows that fits, marked truncated with synchronized
-// continuation metadata (next_offset, next_cursor, rank_walk.next_cursor,
-// and pagination.next_args). Otherwise, or when the first row alone is over
-// budget, a bounded error envelope replaces the result.
-//
-// The replacement is itself an error envelope (IsError=true) so MCP clients
-// and summarizers treat it as a structured failure, not partial data. A
-// structured log event records every budget hit for 3 AM operability.
+// applyResponseBudget applies the call's fields projection and truncation
+// hints, then enforces a serialized response-size budget on a dispatch result.
+// When budget <= 0 the guard is disabled and the shaped result is returned.
+// Under the dual shape (or a prebuilt two-copy result), if both copies exceed
+// the budget but a single copy fits, the duplicate copy is omitted. If the
+// result still exceeds the budget and pagingPlan proves the response is safely
+// offset-pageable, trimToBudgetPage trims it to the largest page of whole rows
+// that fits. Otherwise a bounded mcp_response_over_budget error envelope
+// replaces the result.
 func applyResponseBudget(result *Result, toolName string, budget int, logger *slog.Logger) *Result {
 	if result == nil {
 		return result
@@ -85,6 +118,7 @@ func applyResponseBudget(result *Result, toolName string, budget int, logger *sl
 	result.ToolName = toolName
 	result.Shape = resultshape.OrDual(result.Shape)
 	mode := result.Shape
+	shapeResultData(result)
 	if budget <= 0 {
 		return result
 	}
@@ -95,8 +129,10 @@ func applyResponseBudget(result *Result, toolName string, budget int, logger *sl
 	}
 	// The resource fallback exists because the dual shape sends the payload
 	// twice. The structured shape sends it once, so size is already the
-	// emitted size and goes straight to a page or the error envelope.
-	singleCopy := mode == resultshape.Structured
+	// emitted size and goes straight to a page or the error envelope. A
+	// prebuilt result (router answer or dispatch error) may carry two copies
+	// whatever the shape.
+	singleCopy := mode == resultshape.Structured && result.Prebuilt == nil
 	emittedSize := size
 	if !singleCopy {
 		result.ResourceOnly = true
@@ -129,9 +165,6 @@ func applyResponseBudget(result *Result, toolName string, budget int, logger *sl
 		return page.result
 	}
 	if logger != nil {
-		// resource_bytes is the size of the resource-only copy, so it exists
-		// only where that copy was measured. The structured shape has no such
-		// copy: response_bytes is already the single emitted size.
 		attrs := []any{
 			"tool", label,
 			"shape", string(mode),
@@ -148,10 +181,8 @@ func applyResponseBudget(result *Result, toolName string, budget int, logger *sl
 	return overBudget
 }
 
-// estimateResponseBytes returns the exact serialized size of mcpToolResult,
-// including the summary, embedded resource, and optional structured copy. It
-// excludes the JSON-RPC wrapper and transport newline, as the old guard did.
-// A marshal failure yields 0 so the guard does not refuse an unsized response.
+// estimateResponseBytes returns the exact serialized size of ToolResult,
+// excluding the JSON-RPC wrapper and transport newline.
 func estimateResponseBytes(result *Result) int {
 	if result == nil {
 		return 0
@@ -163,184 +194,51 @@ func estimateResponseBytes(result *Result) int {
 	return len(encoded)
 }
 
-// trimToBudgetPage trims an over-budget success envelope to the largest page
-// of whole rows that fits budget in its single-copy form. It reports false
-// when the tool does not safely page, the response is not an ordered row list,
-// a cursor cannot be safely re-minted from the last kept row, or even the
-// first row alone is over budget; the caller then keeps the over-budget error
-// envelope.
-//
-// The trim runs on the serialized-size measure the budget itself uses
-// (estimateResponseBytes), not on an estimate, so a returned page is within
-// budget by construction. Offset tools preserve offset order (or page_position
-// order when re-ranked) and advance next_offset / pagination.next_args.offset
-// to requestOffset + kept. Keyset-cursor tools re-mint next_cursor and
-// pagination.next_args from rows[keep-1]. Rank-walk pages cut in walk order
-// and re-mint rank_walk.next_cursor through rankwalk.TrimWalk. The cut is a
-// binary search over whole rows; a row is never split.
-func trimToBudgetPage(result *Result, toolName string, budget int) (budgetPage, bool) {
-	if result == nil || result.IsError {
-		return budgetPage{}, false
-	}
-	// A dual page is a single-copy resource-only result; a structured page
-	// is already single-copy, so it never sets ResourceOnly.
-	mode := resultshape.OrDual(result.Shape)
-	envelope := result.Envelope
-	if envelope == nil || envelope.Error != nil {
-		return budgetPage{}, false
-	}
-	data, ok := envelope.Data.(map[string]any)
-	if !ok {
-		return budgetPage{}, false
-	}
-	spec, rows, ok := resolveListPagingSpec(toolName, data)
-	if !ok || len(rows) < 2 {
-		return budgetPage{}, false
-	}
-
-	var positions []int
-	if spec.mode == pagingModeOffset {
-		positions, ok = rowPagePositions(rows)
-		if !ok {
-			return budgetPage{}, false
-		}
-	}
-	offset := 0
-	if spec.mode == pagingModeOffset {
-		offset = resolveRequestOffset(data, result.RequestOffset, len(rows))
-	}
-
-	candidate := func(keep int) (*Result, bool) {
-		var kept []any
-		var cursor map[string]any
-		var walk any
-
-		switch spec.mode {
-		case pagingModeOffset:
-			kept = offsetPrefix(rows, positions, keep)
-		case pagingModeCursor:
-			kept = rows[:keep]
-			lastRow, rowOK := kept[len(kept)-1].(map[string]any)
-			if !rowOK {
-				return nil, false
-			}
-			var cursorOK bool
-			cursor, cursorOK = mintCursorFromRow(lastRow, spec.cursorBindings)
-			if !cursorOK {
-				return nil, false
-			}
-		case pagingModeRankWalk:
-			kept = rows[:keep]
-			var walkOK bool
-			walk, walkOK = rankwalk.TrimWalk(data[rankwalk.BlockKey], kept)
-			if !walkOK {
-				return nil, false
-			}
-		default:
-			return nil, false
-		}
-
-		page := buildBudgetPagedEnvelope(envelope, data, spec, kept, len(rows), keep, offset, budget, cursor, walk)
-		return &Result{
-			Value:        page,
-			Envelope:     page,
-			ToolName:     toolName,
-			Shape:        mode,
-			ResourceOnly: mode == resultshape.Dual,
-		}, true
-	}
-
-	first, firstOK := candidate(1)
-	if !firstOK {
-		return budgetPage{}, false
-	}
-	if size := estimateResponseBytes(first); size <= 0 || size > budget {
-		return budgetPage{}, false
-	}
-	// The full row set is known to be over budget in this form, so the answer
-	// lies in [1, len(rows)-1]; keep is the largest count known to fit.
-	keep, over := 1, len(rows)
-	for over-keep > 1 {
-		middle := keep + (over-keep)/2
-		midResult, midOK := candidate(middle)
-		if !midOK {
-			return budgetPage{}, false
-		}
-		if size := estimateResponseBytes(midResult); size > 0 && size <= budget {
-			keep = middle
-		} else {
-			over = middle
-		}
-	}
-	page, ok := candidate(keep)
-	if !ok {
-		return budgetPage{}, false
-	}
-	return budgetPage{
-		result:       page,
-		rowsReturned: keep,
-		rowsAvail:    len(rows),
-		bytes:        estimateResponseBytes(page),
-	}, true
-}
-
-// rowPagePositions returns each row's position in the page's offset order. A
-// page the handler did not re-rank carries no page_position key, so row i
-// sits at position i. A re-ranked page must give every row a distinct
-// integer position in [0, len(rows)); anything else reports false, and the
-// caller keeps the over-budget error envelope rather than cut at a position
-// it cannot prove.
-func rowPagePositions(rows []any) ([]int, bool) {
-	positions := make([]int, len(rows))
-	seen := make([]bool, len(rows))
-	keyed := 0
-	for index, row := range rows {
-		fields, ok := row.(map[string]any)
-		if !ok {
-			return nil, false
-		}
-		raw, present := fields[pagePositionKey]
-		if !present {
-			positions[index] = index
-			continue
-		}
-		keyed++
-		number, isNumber := raw.(float64)
-		position := int(number)
-		if !isNumber || float64(position) != number || position < 0 || position >= len(rows) || seen[position] {
-			return nil, false
-		}
-		seen[position] = true
-		positions[index] = position
-	}
-	return positions, keyed == 0 || keyed == len(rows)
-}
-
-// offsetPrefix returns the rows whose offset position is below keep, in the
-// order the handler displayed them. For a page that was not re-ranked this
-// is rows[:keep].
-func offsetPrefix(rows []any, positions []int, keep int) []any {
-	kept := make([]any, 0, keep)
-	for index, row := range rows {
-		if positions[index] < keep {
-			kept = append(kept, row)
-		}
-	}
-	return kept
-}
-
-// recountClipped rewrites a response-level clipped-row count over the kept
-// rows. It does nothing when the response never carried the count.
-func recountClipped(page map[string]any, countKey, rowKey string, rows []any) {
-	if _, present := page[countKey]; !present {
+// shapeResultData applies the call's fields projection to a success payload
+// and annotates a truncated one with narrowing hints, before it is sized.
+func shapeResultData(result *Result) {
+	if result.IsError || result.Prebuilt != nil {
 		return
 	}
-	clipped := 0
-	for _, row := range rows {
-		fields, ok := row.(map[string]any)
-		if ok && fields[rowKey] == true {
-			clipped++
+	if result.Envelope == nil {
+		result.Value = projectValue(result.Fields, result.Value)
+		return
+	}
+	if result.Envelope.Error != nil {
+		return
+	}
+	data := result.Fields.Project(result.Envelope.Data)
+	annotated := false
+	if object, ok := data.(map[string]any); ok {
+		if hinted, added := resultpage.Annotate(object); added {
+			data, annotated = hinted, true
 		}
 	}
-	page[countKey] = clipped
+	if result.Fields.Empty() && !annotated {
+		return
+	}
+	envelope := *result.Envelope
+	envelope.Data = data
+	result.Envelope = &envelope
+	result.Value = &envelope
+}
+
+// projectValue projects a non-envelope payload, including raw JSON, keeping
+// JSON numbers exact.
+func projectValue(set fields.Set, value any) any {
+	raw, ok := value.(json.RawMessage)
+	if !ok || set.Empty() {
+		return set.Project(value)
+	}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	var decoded any
+	if err := decoder.Decode(&decoded); err != nil {
+		return value
+	}
+	encoded, err := json.Marshal(set.Project(decoded))
+	if err != nil {
+		return value
+	}
+	return json.RawMessage(encoded)
 }

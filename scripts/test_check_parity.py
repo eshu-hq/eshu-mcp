@@ -121,6 +121,20 @@ class CheckParityTest(unittest.TestCase):
         mod.check_titles(blank_router, "blank-router", blank_router_failures)
         self.assertTrue(blank_router_failures)
 
+    def test_check_fields_negative_controls(self):
+        mod = load_check_parity()
+        defs_doc = json.loads((REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tool_definitions.json").read_text(encoding="utf-8"))
+
+        ok_failures = []
+        mod.check_fields(defs_doc, "valid", ok_failures)
+        self.assertEqual(ok_failures, [])
+
+        missing_fields = copy.deepcopy(defs_doc)
+        missing_fields["registry_tools"][0]["inputSchema"]["properties"].pop("fields", None)
+        missing_failures = []
+        mod.check_fields(missing_fields, "missing-fields", missing_failures)
+        self.assertTrue(missing_failures)
+
 
 if __name__ == "__main__":
     unittest.main()

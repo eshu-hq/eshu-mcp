@@ -71,7 +71,7 @@ const partialCapableToolName = "investigate_code_topic"
 // one — so those keep the data-nil timeout verdict. A parent cancellation
 // (not a deadline) never takes this path: the client is gone, so there is
 // no one to read the partial.
-func deadlinePartialResult(status int, body []byte, toolName string, mode resultshape.Mode, responseByteBudget int, logger *slog.Logger) (*Result, bool) {
+func deadlinePartialResult(status int, body []byte, toolName string, mode resultshape.Mode, responseByteBudget int, logger *slog.Logger, shaping callShaping) (*Result, bool) {
 	if toolName != partialCapableToolName {
 		return nil, false
 	}
@@ -97,10 +97,11 @@ func deadlinePartialResult(status int, body []byte, toolName string, mode result
 		data["recovery_hint"] = timeoutRecoveryHint(toolName)
 	}
 	return applyResponseBudget(&Result{
-		Value:    envelope,
-		Envelope: envelope,
-		IsError:  status >= 400,
-		Shape:    mode,
+		Value:       envelope,
+		Envelope:    envelope,
+		IsError:     status >= 400,
+		Shape:       mode,
+		callShaping: shaping,
 	}, toolName, responseByteBudget, logger), true
 }
 

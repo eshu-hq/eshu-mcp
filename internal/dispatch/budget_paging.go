@@ -4,11 +4,59 @@
 package dispatch
 
 import (
+	"encoding/json"
 	"maps"
+	"strconv"
 	"strings"
+	"sync"
 
+	registry "github.com/eshu-hq/eshu-mcp"
 	"github.com/eshu-hq/eshu-mcp/internal/rankwalk"
+	"github.com/eshu-hq/eshu-mcp/internal/resultpage"
+	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
 )
+
+// legacySearchPagedTools names the three code/content search tools whose
+// over-budget data.results page is cut without the generic offset proof (their
+// rows are in offset order or a rank walk, and they were paged before generic
+// offset auto-paging existed). A value of -1 selects the ContentSearchMaxOffset
+// source bound.
+var legacySearchPagedTools = map[string]int{
+	"find_code":             0,
+	"search_entity_content": -1,
+	"search_file_content":   -1,
+}
+
+// offsetProbe is a sentinel integer no route produces as a default.
+const offsetProbe = 7919
+
+// offsetArguments caches, per registered tool that declares an offset
+// property, the schema's maximum (0 when it has none).
+var offsetArguments = sync.OnceValue(func() map[string]int {
+	out := map[string]int{}
+	for _, tool := range registry.Definitions() {
+		schema, _ := tool.InputSchema.(map[string]any)
+		properties, _ := schema["properties"].(map[string]any)
+		offset, ok := properties["offset"].(map[string]any)
+		if !ok {
+			continue
+		}
+		switch maximum := offset["maximum"].(type) {
+		case int:
+			out[tool.Name] = maximum
+		case float64:
+			out[tool.Name] = int(maximum)
+		default:
+			out[tool.Name] = 0
+		}
+	}
+	return out
+})
+
+func offsetArgument(toolName string) (int, bool) {
+	maximum, ok := offsetArguments()[toolName]
+	return maximum, ok
+}
 
 // requestOffsetFromArgs extracts a non-negative integer offset from tool args.
 func requestOffsetFromArgs(args map[string]any) int {
@@ -18,202 +66,141 @@ func requestOffsetFromArgs(args map[string]any) int {
 	return 0
 }
 
-// resolveRequestOffset determines the starting offset of the current page from
-// data["offset"], the dispatched request offset, pre-trim next_args/next_offset,
-// or current_page/limit.
-func resolveRequestOffset(data map[string]any, requestOffset, rowCount int) int {
-	if n, ok := optionalIntVal(data, "offset"); ok && n >= 0 {
-		return n
+// trimToBudgetPage trims an over-budget success envelope to the largest page
+// of whole rows that fits budget in its single-copy form via internal/resultpage.
+// It reports false when the response cannot be proven safely offset-pageable
+// (or rank-walkable for legacy search tools), or when even the first row alone
+// is over budget; the caller then returns mcp_response_over_budget.
+func trimToBudgetPage(result *Result, toolName string, budget int) (budgetPage, bool) {
+	if result == nil || result.IsError || result.Envelope == nil || result.Envelope.Error != nil {
+		return budgetPage{}, false
 	}
-	if requestOffset > 0 {
-		return requestOffset
+	data, ok := result.Envelope.Data.(map[string]any)
+	if !ok {
+		return budgetPage{}, false
 	}
-	if pag, ok := data["pagination"].(map[string]any); ok {
-		if nextArgs, ok := pag["next_args"].(map[string]any); ok {
-			if nextOff, has := optionalIntVal(nextArgs, "offset"); has && nextOff >= rowCount {
-				return nextOff - rowCount
-			}
+	collection, maxOffset, ok := pagingPlan(toolName, data, result.Args)
+	if !ok {
+		return budgetPage{}, false
+	}
+	// A dual page is a single-copy resource-only result; a structured page is
+	// already single-copy, so it never sets ResourceOnly.
+	mode := resultshape.OrDual(result.Shape)
+	wrap := func(pageData map[string]any, available int) *Result {
+		env := wrapPagedEnvelope(result.Envelope, pageData, collection, available)
+		return &Result{
+			Value:        env,
+			Envelope:     env,
+			ToolName:     toolName,
+			Shape:        mode,
+			ResourceOnly: mode == resultshape.Dual,
 		}
-		curPage := intVal(pag, "current_page")
-		limit := intVal(pag, "limit")
-		if curPage > 1 && limit > 0 {
-			return (curPage - 1) * limit
-		}
 	}
-	if nextOff, ok := optionalIntVal(data, "next_offset"); ok && nextOff >= rowCount {
-		return nextOff - rowCount
+	out, ok := resultpage.Trim(resultpage.Input{
+		Tool:          toolName,
+		Args:          result.Args,
+		Data:          data,
+		Collection:    collection,
+		MaxOffset:     maxOffset,
+		RequestOffset: result.RequestOffset,
+		Budget:        budget,
+		Size: func(candidateData map[string]any, available int) int {
+			return estimateResponseBytes(wrap(candidateData, available))
+		},
+	})
+	if !ok {
+		return budgetPage{}, false
 	}
-	return 0
+	page := wrap(out.Data, out.Available)
+	return budgetPage{
+		result:       page,
+		rowsReturned: out.Returned,
+		rowsAvail:    out.Available,
+		bytes:        estimateResponseBytes(page),
+	}, true
 }
 
-// buildBudgetPagedEnvelope returns a copy-on-write envelope carrying only kept
-// rows, synchronized legacy fields, and an updated canonical pagination block.
-func buildBudgetPagedEnvelope(
-	envelope *ResponseEnvelope,
-	data map[string]any,
-	spec listPagingSpec,
-	kept []any,
-	available, keep, offset, budget int,
-	cursor map[string]any,
-	walk any,
-) *ResponseEnvelope {
-	page := make(map[string]any, len(data)+3)
-	maps.Copy(page, data)
-
-	page[spec.arrayKey] = kept
-	if spec.countKey != "" {
-		if _, present := data[spec.countKey]; present {
-			page[spec.countKey] = keep
-		}
-	}
-	if _, hasCount := data["count"]; hasCount {
-		page["count"] = keep
-	}
-	if _, hasFindingsCount := data["findings_count"]; hasFindingsCount {
-		page["findings_count"] = keep
-	}
-	if cov, ok := data["coverage"].(map[string]any); ok {
-		if _, hasRet := cov["returned_count"]; hasRet {
-			covCopy := make(map[string]any, len(cov))
-			maps.Copy(covCopy, cov)
-			covCopy["returned_count"] = keep
-			if _, hasTrunc := covCopy["truncated"]; hasTrunc {
-				covCopy["truncated"] = true
-			}
-			page["coverage"] = covCopy
-		}
-	}
-
-	page["truncated"] = true
-	page["budget_page"] = map[string]any{
-		"reason":         budgetPageReason,
-		"budget_bytes":   budget,
-		"rows_returned":  keep,
-		"rows_available": available,
-	}
-
-	var nextArgs map[string]any
-	switch spec.mode {
-	case pagingModeOffset:
-		delete(page, "next_cursor")
-		if spec.maxOffset == 0 || offset+keep <= spec.maxOffset {
-			nextOffset := offset + keep
-			page["next_offset"] = nextOffset
-			nextArgs = map[string]any{"offset": nextOffset}
-		} else {
-			delete(page, "next_offset")
-		}
-	case pagingModeCursor:
-		delete(page, "next_offset")
-		cursorCopy := make(map[string]any, len(cursor))
-		maps.Copy(cursorCopy, cursor)
-		page["next_cursor"] = cursorCopy
-		nextArgs = make(map[string]any, len(cursor))
-		maps.Copy(nextArgs, cursor)
-	case pagingModeRankWalk:
-		delete(page, "next_offset")
-		page[rankwalk.BlockKey] = walk
-		if walkMap, ok := walk.(map[string]any); ok {
-			if nextCursor := strings.TrimSpace(stringVal(walkMap, "next_cursor")); nextCursor != "" {
-				nextArgs = map[string]any{"rank_cursor": nextCursor}
-			}
-		}
-	}
-
-	page["pagination"] = buildTrimmedPagination(data, spec, available, keep, offset, nextArgs)
-	recountClipped(page, "source_cache_clipped_rows", "source_cache_clipped", kept)
-	recountClipped(page, "docstring_clipped_rows", "docstring_clipped", kept)
-
+func wrapPagedEnvelope(orig *ResponseEnvelope, pageData map[string]any, collection string, available int) *ResponseEnvelope {
 	var truth *TruthEnvelope
-	if envelope.Truth != nil {
-		copied := *envelope.Truth
+	if orig.Truth != nil {
+		copied := *orig.Truth
 		copied.Truncated = true
 		copied.Omissions = append(append([]TruthOmission(nil), copied.Omissions...), TruthOmission{
-			Section: spec.arrayKey,
+			Section: collection,
 			Detail:  budgetPageReason,
 			Total:   available,
 		})
 		truth = &copied
 	}
-	return &ResponseEnvelope{Data: page, Truth: truth, Error: envelope.Error}
+	return &ResponseEnvelope{Data: pageData, Truth: truth, Error: orig.Error}
 }
 
-func buildTrimmedPagination(
-	data map[string]any,
-	spec listPagingSpec,
-	available, keep, offset int,
-	nextArgs map[string]any,
-) map[string]any {
-	pag := make(map[string]any, 11)
-	if existing, ok := data["pagination"].(map[string]any); ok {
-		maps.Copy(pag, existing)
+// pagingPlan returns the collection key to cut and the offset ceiling.
+// Legacy search tools preserve their pre-generic behavior (including rank_walk
+// and fail-closed guards for unordered/partial/group_by modes). Every other
+// tool pages generically only when its schema declares offset, the route its
+// arguments select forwards offset, and resultpage.Collection proves which
+// array offset addresses.
+func pagingPlan(toolName string, data, args map[string]any) (string, int, bool) {
+	if maxOffset, listed := legacySearchPagedTools[toolName]; listed {
+		if toolName == "search_file_content" && isUnpageableFileContentSearch(data) {
+			return "", 0, false
+		}
+		if _, hasRankWalk := data[rankwalk.BlockKey]; hasRankWalk && (toolName == "find_code" || toolName == "search_entity_content") {
+			return "results", 0, true
+		}
+		if toolName == "search_entity_content" && data["partial"] != nil {
+			return "", 0, false
+		}
+		if maxOffset < 0 {
+			bound, _, _ := registry.SourceBounds()
+			maxOffset = bound
+		}
+		return "results", maxOffset, true
 	}
+	maxOffset, declared := offsetArgument(toolName)
+	if !declared || !routeForwardsOffset(toolName, args) {
+		return "", 0, false
+	}
+	collection, ok := resultpage.Collection(data)
+	return collection, maxOffset, ok
+}
 
-	modeName := "offset"
-	if spec.mode == pagingModeCursor || spec.mode == pagingModeRankWalk {
-		modeName = "cursor"
+func isUnpageableFileContentSearch(data map[string]any) bool {
+	if strings.EqualFold(strings.TrimSpace(stringVal(data, "order")), "unordered") {
+		return true
 	}
-	pag["mode"] = modeName
-	pag["returned"] = keep
-	pag["has_more"] = true
-	pag["budget_trimmed"] = true
+	if data["partial"] != nil {
+		return true
+	}
+	if data["group_by"] != nil {
+		return true
+	}
+	return false
+}
 
-	pageLimit, hasLimit := optionalIntVal(pag, "limit")
-	if !hasLimit || pageLimit <= 0 {
-		if limit, ok := optionalIntVal(data, "limit"); ok && limit > 0 {
-			pag["limit"] = limit
-			pageLimit = limit
-			hasLimit = true
-		}
+// routeForwardsOffset reports whether the route args select carries the offset
+// argument. Some tools declare offset in their schema but route some modes to
+// a handler without it, where a next_offset would repeat the same page forever.
+func routeForwardsOffset(toolName string, args map[string]any) bool {
+	probe := maps.Clone(args)
+	if probe == nil {
+		probe = map[string]any{}
 	}
-
-	accuracy := strings.TrimSpace(stringVal(pag, "total_count_accuracy"))
-	totalCount, hasTotal := optionalIntVal(pag, "total_count")
-	if !hasTotal {
-		if legacyTotal, ok := optionalIntVal(data, "total_findings_count"); ok {
-			totalCount = legacyTotal
-			hasTotal = true
-			accuracy = "exact"
-		}
+	probe["offset"] = float64(offsetProbe)
+	route, err := ResolveRoute(toolName, probe)
+	if err != nil {
+		return false
 	}
-
-	if hasTotal && totalCount > 0 && accuracy != "lower_bound" {
-		pag["total_count"] = totalCount
-		if accuracy == "" {
-			accuracy = "exact"
-		}
-		pag["total_count_accuracy"] = accuracy
-		pageSize := pageLimit
-		if !hasLimit || pageSize <= 0 {
-			pageSize = keep
-		}
-		pag["total_pages"] = ceilDiv(totalCount, pageSize)
-		if spec.mode == pagingModeOffset {
-			if existingPage, ok := optionalIntVal(pag, "current_page"); ok && existingPage > 0 {
-				pag["current_page"] = existingPage
-			} else if pageSize > 0 {
-				pag["current_page"] = (offset / pageSize) + 1
-			}
-		} else if spec.mode == pagingModeCursor && intVal(pag, "current_page") == 1 {
-			pag["current_page"] = 1
-		} else {
-			delete(pag, "current_page")
-		}
-	} else {
-		minTotal := max(totalCount, available)
-		if spec.mode == pagingModeOffset {
-			minTotal = max(minTotal, offset+available)
-		}
-		pag["total_count"] = minTotal
-		pag["total_count_accuracy"] = "lower_bound"
-		delete(pag, "total_pages")
-		delete(pag, "current_page")
+	if route.Query["offset"] == strconv.Itoa(offsetProbe) {
+		return true
 	}
-
-	if len(nextArgs) > 0 {
-		pag["next_args"] = nextArgs
-	} else {
-		delete(pag, "next_args")
+	encoded, err := json.Marshal(route.Body)
+	if err != nil {
+		return false
 	}
-	return pag
+	var body struct {
+		Offset *int `json:"offset"`
+	}
+	return json.Unmarshal(encoded, &body) == nil && body.Offset != nil && *body.Offset == offsetProbe
 }

@@ -78,18 +78,18 @@ func dispatchAgainstStub(t *testing.T, stub *stubCore, tool string, args map[str
 }
 
 // TestDispatchPinsBounds locks the census bounds from the dispatch side:
-// the 30s default timeout and the 256 KiB default response budget.
+// the 30s default timeout and the 64 KiB default MCP response budget.
 func TestDispatchPinsBounds(t *testing.T) {
 	t.Parallel()
 
 	if defaultToolDispatchTimeout != 30*time.Second {
 		t.Errorf("defaultToolDispatchTimeout = %v, want 30s", defaultToolDispatchTimeout)
 	}
-	if defaultToolResponseByteBudget != 256*1024 {
-		t.Errorf("defaultToolResponseByteBudget = %d, want %d", defaultToolResponseByteBudget, 256*1024)
+	if defaultToolResponseByteBudget != 64*1024 {
+		t.Errorf("defaultToolResponseByteBudget = %d, want %d", defaultToolResponseByteBudget, 64*1024)
 	}
 	got := DefaultOptions()
-	if got.Timeout != 30*time.Second || got.ResponseByteBudget != 256*1024 {
+	if got.Timeout != 30*time.Second || got.ResponseByteBudget != 64*1024 {
 		t.Errorf("DefaultOptions() = %+v, want the pinned bounds", got)
 	}
 }
