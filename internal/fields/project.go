@@ -22,7 +22,7 @@ var collectionKeys = map[string]bool{
 	"playbooks": true, "policies": true, "providers": true, "reconciliations": true,
 	"records": true, "repositories": true, "resources": true, "results": true, "roles": true,
 	"rows": true, "rules": true, "runs": true, "schedules": true, "scopes": true,
-	"services": true, "sessions": true, "signals": true, "tags": true, "tokens": true,
+	"services": true, "sessions": true, "signals": true, "summaries": true, "tags": true, "tokens": true,
 	"versions": true, "work_items": true, "workflows": true,
 }
 

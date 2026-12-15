@@ -20,6 +20,12 @@ const FindingsToolName = "list_security_findings"
 // FindingsSummaryToolName is the read-only MCP tool for grouped cloud security finding counts.
 const FindingsSummaryToolName = "count_security_findings"
 
+// FindingsCoverageToolName is the read-only MCP tool for the per-(account, region, service) scan coverage matrix.
+const FindingsCoverageToolName = "get_security_findings_coverage"
+
+// CloudTrailActivityToolName is the read-only MCP tool for stored finding-anchored CloudTrail activity summaries.
+const CloudTrailActivityToolName = "get_security_cloudtrail_activity"
+
 // CVECorrelationToolName is the read-only MCP tool for end-to-end CVE correlation.
 const CVECorrelationToolName = "correlate_cve_end_to_end"
 
@@ -67,6 +73,14 @@ var FindingsFilterKeys = []string{
 	"category",
 	"finding_type",
 	"since",
+	"until",
+	"first_seen_since",
+	"first_seen_until",
+	"remote_ip",
+	"principal_arn",
+	"access_key_id",
+	"role_session_name",
+	"include_samples",
 	"q",
 	"sort",
 	"severity",
@@ -74,7 +88,9 @@ var FindingsFilterKeys = []string{
 	"exploit_available",
 	"fix_available",
 	"deduped_only",
+	"view",
 	"resource",
+	"paged",
 	"limit",
 	"offset",
 }
@@ -83,17 +99,49 @@ var FindingsFilterKeys = []string{
 // count_security_findings.
 var FindingsSummaryFilterKeys = []string{
 	"group_by",
+	"sort",
 	"account_id",
 	"region",
 	"source_service",
 	"category",
 	"finding_type",
 	"since",
+	"until",
+	"first_seen_since",
+	"first_seen_until",
+	"remote_ip",
+	"principal_arn",
+	"access_key_id",
+	"role_session_name",
+	"include_samples",
 	"severity",
 	"status",
 	"exploit_available",
 	"fix_available",
 	"deduped_only",
+	"limit",
+	"offset",
+}
+
+// FindingsCoverageFilterKeys lists the exact query parameter keys declared for
+// get_security_findings_coverage.
+var FindingsCoverageFilterKeys = []string{
+	"account_id",
+	"region",
+	"source_service",
+	"status",
+	"limit",
+	"offset",
+}
+
+// CloudTrailActivityFilterKeys lists the exact query parameter keys declared
+// for get_security_cloudtrail_activity.
+var CloudTrailActivityFilterKeys = []string{
+	"finding_uid",
+	"account_id",
+	"region",
+	"anchor_kind",
+	"anchor_value",
 	"limit",
 	"offset",
 }

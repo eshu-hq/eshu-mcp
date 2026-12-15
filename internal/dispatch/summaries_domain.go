@@ -110,6 +110,9 @@ func summarizeIncidentContext(data map[string]any) string {
 	}
 
 	summary := fmt.Sprintf("%s — %d related change(s)", clampField(title), relatedChanges)
+	if linkedFindings := mcpSliceLen(data, "linked_security_findings"); linkedFindings > 0 {
+		summary += fmt.Sprintf("; %d linked security finding(s)", linkedFindings)
+	}
 	summary += fmt.Sprintf("; missing evidence %d", missing)
 	summary += fmt.Sprintf("; ambiguous %d", ambiguous)
 	if boolVal(data, "truncated") || mcpMetadataTruncated(metadata) {

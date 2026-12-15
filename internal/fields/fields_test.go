@@ -190,6 +190,37 @@ func TestProjectRowsBucketsAndTopLevel(t *testing.T) {
 		}
 	})
 
+	t.Run("summaries_collection_projects_cloudtrail_rows", func(t *testing.T) {
+		t.Parallel()
+
+		set, err := fields.Parse([]string{"anchor_finding_uid", "event_count"})
+		if err != nil {
+			t.Fatalf("Parse: %v", err)
+		}
+		data := map[string]any{
+			"status": "observed",
+			"summaries": []any{
+				map[string]any{
+					"anchor_finding_uid": "csf:gd:1",
+					"event_count":        float64(3),
+					"events":             []any{map[string]any{"event_name": "GetSecretValue"}},
+				},
+			},
+			"count":  float64(1),
+			"limit":  float64(25),
+			"offset": float64(0),
+		}
+		projected := mustMap(t, set.Project(data), "projected")
+		summaries := mustSlice(t, projected["summaries"], "summaries")
+		row := mustMap(t, summaries[0], "summaries[0]")
+		if row["anchor_finding_uid"] != "csf:gd:1" || row["event_count"] != float64(3) {
+			t.Errorf("projected summary row = %#v, want anchor_finding_uid and event_count", row)
+		}
+		if _, leaked := row["events"]; leaked {
+			t.Errorf("projected summary row leaked events: %#v", row)
+		}
+	})
+
 	t.Run("project_raw_preserves_json_numbers", func(t *testing.T) {
 		t.Parallel()
 

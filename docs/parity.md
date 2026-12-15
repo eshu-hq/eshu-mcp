@@ -1302,6 +1302,39 @@ Overlay, validation, and golden details:
   `internal/router_test.TestFindToolDiscoversKnowledgeVault12264Tools`, and
   `Render12264Test`.
 
+## Security triage parity (eshu-hq/eshu-mcp#136, Wave 3 of eshu-hq/eshu#12859)
+
+Syncs Wave 2 core security triage APIs and `#12858` bounded CloudTrail activity
+reads (`223 -> 225` tools) via `scripts/seed/parity_overlays_136.py`:
+
+- `list_security_findings` (`GET /api/v0/security/findings`): exposes and
+  forwards `until`, `first_seen_since`, `first_seen_until`, `remote_ip`,
+  `principal_arn`, `access_key_id`, `role_session_name`, `include_samples`
+  (default `false`), `paged`, and `view` (`compact|full`, default `full`),
+  preserving `actor_summary`, `is_sample`, `paged`, `incident_count`, and
+  `linked_incidents`.
+- `count_security_findings` (`GET /api/v0/security/findings/summary`): exposes
+  and forwards `until`, `first_seen_since`, `first_seen_until`, `remote_ip`,
+  `principal_arn`, `access_key_id`, `role_session_name`, `include_samples`, and
+  `sort` (`count_desc|critical_desc|key_asc`, default `count_desc`).
+- `get_incident_context` (`GET /api/v0/incidents/{id}/context`): documents and
+  passes through `linked_security_findings` and includes the linked finding
+  count in `summarizeIncidentContext` when non-empty.
+- Appends two closed-world read-only tools at positions 223-224:
+  - `get_security_findings_coverage` -> `GET /api/v0/security/findings/coverage`
+  - `get_security_cloudtrail_activity` -> `GET /api/v0/security/cloudtrail/activity`
+    (stored active-generation PostgreSQL summaries; never executes live AWS API calls)
+- Adds `"summaries"` to `internal/fields.collectionKeys` so universal `fields`
+  projection and generic `resultpage` offset auto-paging apply to
+  `get_security_cloudtrail_activity` alongside `rows` on
+  `get_security_findings_coverage`.
+- Expands `router_catalog` intents and pins BM25 ranking in
+  `internal/router/parity_136_discovery_test.go`, schema parity in
+  `parity_136_schema_test.go`, dispatch/budget parity in
+  `internal/dispatch/parity_136_test.go` and
+  `internal/dispatch/security/route_136_test.go`, and deterministic re-render
+  reproduction in `scripts/seed/test_render_136.py`.
+
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
 
 The tool descriptions now state, per family, which selector wins and when to

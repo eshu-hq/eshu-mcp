@@ -20,13 +20,17 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
 import parity_overlays_135 as overlay  # noqa: E402
+from test_render_136 import strip_136_overlay  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def strip_135_overlay(defs_doc, sweep_doc=None):
-    """Return copies of served docs with the #135 overlay stripped."""
-    defs = copy.deepcopy(defs_doc)
+    """Return copies of served docs with the #136 and #135 overlays stripped."""
+    if sweep_doc is None:
+        defs = strip_136_overlay(defs_doc)
+    else:
+        defs, sweep_doc = strip_136_overlay(defs_doc, sweep_doc)
     for section in ("registry_tools", "router_tools"):
         for tool in defs.get(section, []):
             if not isinstance(tool, dict):
@@ -114,6 +118,9 @@ class Render135Test(unittest.TestCase):
         pre_defs, pre_sweep = strip_135_overlay(defs_doc, sweep_doc)
         pre_tools = copy.deepcopy(tools_doc)
         pre_tools["dispatch_bounds"]["default_response_byte_budget"] = 262144
+        pre_tools["registry"]["tool_order"] = [t["name"] for t in pre_defs["registry_tools"]]
+        pre_tools["registry"]["tool_count"] = len(pre_tools["registry"]["tool_order"])
+        pre_tools["source"]["census_count_constant"] = pre_tools["registry"]["tool_count"]
 
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)

@@ -214,17 +214,17 @@ func TestRegistryReseedKnowledgeVault12264(t *testing.T) {
 	if decoded.Source.Commit != "21101490edc904cc23f932a26ce32d2215a62ccd" {
 		t.Errorf("source.commit = %q, want eshu#12223 base commit 21101490ed", decoded.Source.Commit)
 	}
-	if decoded.Source.CensusCountConstant != 223 {
-		t.Errorf("source.census_count_constant = %d, want 223", decoded.Source.CensusCountConstant)
+	if decoded.Source.CensusCountConstant != 225 {
+		t.Errorf("source.census_count_constant = %d, want 225", decoded.Source.CensusCountConstant)
 	}
 	if decoded.Source.OwnershipMap != "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md" {
 		t.Errorf("source.ownership_map = %q, want go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMap)
 	}
-	if decoded.Registry.ToolCount != 223 {
-		t.Errorf("registry.tool_count = %d, want 223", decoded.Registry.ToolCount)
+	if decoded.Registry.ToolCount != 225 {
+		t.Errorf("registry.tool_count = %d, want 225", decoded.Registry.ToolCount)
 	}
-	if len(decoded.Registry.ToolOrder) != 223 {
-		t.Fatalf("len(tool_order) = %d, want 223", len(decoded.Registry.ToolOrder))
+	if len(decoded.Registry.ToolOrder) != 225 {
+		t.Fatalf("len(tool_order) = %d, want 225", len(decoded.Registry.ToolOrder))
 	}
 	if pair := decoded.Registry.ToolOrder[117:119]; len(pair) != 2 || pair[0] != "list_service_api_endpoints" || pair[1] != "list_service_downstream_consumers" {
 		t.Errorf("tool_order[117:119] = %q, want the in-census #10477/#10535 pair", pair)
@@ -329,12 +329,25 @@ func TestRegistryReseedKnowledgeVault12264(t *testing.T) {
 		"get_work_item_detail",
 		"search_documentation",
 	}
-	if tail := decoded.Registry.ToolOrder[219:]; len(tail) != len(want12264) {
-		t.Fatalf("tool_order[219:] len = %d, want %d (%v)", len(tail), len(want12264), want12264)
+	if kvTail := decoded.Registry.ToolOrder[219:223]; len(kvTail) != len(want12264) {
+		t.Fatalf("tool_order[219:223] len = %d, want %d (%v)", len(kvTail), len(want12264), want12264)
 	} else {
 		for i, w := range want12264 {
+			if kvTail[i] != w {
+				t.Errorf("tool_order[%d] = %q, want %q", 219+i, kvTail[i], w)
+			}
+		}
+	}
+	want136 := []string{
+		"get_security_findings_coverage",
+		"get_security_cloudtrail_activity",
+	}
+	if tail := decoded.Registry.ToolOrder[223:]; len(tail) != len(want136) {
+		t.Fatalf("tool_order[223:] len = %d, want %d (%v)", len(tail), len(want136), want136)
+	} else {
+		for i, w := range want136 {
 			if tail[i] != w {
-				t.Errorf("tool_order[%d] = %q, want %q", 219+i, tail[i], w)
+				t.Errorf("tool_order[%d] = %q, want %q", 223+i, tail[i], w)
 			}
 		}
 	}
