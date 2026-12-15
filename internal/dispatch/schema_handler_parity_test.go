@@ -143,6 +143,8 @@ func TestSchemaVsHandlerContractParity(t *testing.T) {
 		{name: securitytools.ToolName},
 		{name: securitytools.FindingsToolName},
 		{name: securitytools.FindingsSummaryToolName},
+		{name: securitytools.FindingsCoverageToolName},
+		{name: securitytools.CloudTrailActivityToolName},
 		{name: securitytools.CVECorrelationToolName, pathParams: []string{"cve_id"}},
 		{name: securitytools.PostureToolName},
 		{name: securitytools.RemediationToolName},

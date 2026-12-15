@@ -17,6 +17,8 @@ import (
 //   - list_toxic_exposure_combinations  -> GET /api/v0/security/toxic-combinations
 //   - list_security_findings            -> GET /api/v0/security/findings
 //   - count_security_findings           -> GET /api/v0/security/findings/summary
+//   - get_security_findings_coverage    -> GET /api/v0/security/findings/coverage
+//   - get_security_cloudtrail_activity  -> GET /api/v0/security/cloudtrail/activity
 //   - correlate_cve_end_to_end          -> GET /api/v0/security/cve/{cve_id}/correlation
 //   - get_devsecops_posture             -> GET /api/v0/security/posture
 //   - rank_remediation_actions          -> GET /api/v0/security/remediation/top-actions
@@ -49,6 +51,18 @@ func Route(toolName string, args routecontract.Arguments) (routecontract.Request
 			Method: "GET",
 			Path:   "/api/v0/security/findings/summary",
 			Query:  buildFilterQuery(args, FindingsSummaryFilterKeys),
+		}, true
+	case FindingsCoverageToolName:
+		return routecontract.Request{
+			Method: "GET",
+			Path:   "/api/v0/security/findings/coverage",
+			Query:  buildFilterQuery(args, FindingsCoverageFilterKeys),
+		}, true
+	case CloudTrailActivityToolName:
+		return routecontract.Request{
+			Method: "GET",
+			Path:   "/api/v0/security/cloudtrail/activity",
+			Query:  buildFilterQuery(args, CloudTrailActivityFilterKeys),
 		}, true
 	case CVECorrelationToolName:
 		return routecontract.Request{

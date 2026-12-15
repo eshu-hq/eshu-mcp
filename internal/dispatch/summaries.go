@@ -64,6 +64,10 @@ func summarizeToolText(toolName string, envelope *ResponseEnvelope) string {
 		body = summarizeCodeRelationships(data)
 	case "count_security_findings":
 		body = summarizeSecurityFindingsSummary(data)
+	case "get_security_findings_coverage":
+		body = summarizeSecurityFindingsCoverage(data)
+	case "get_security_cloudtrail_activity":
+		body = summarizeSecurityCloudTrailActivity(data)
 	case "correlate_cve_end_to_end":
 		body = summarizeCVECorrelation(data)
 	case "get_devsecops_posture":

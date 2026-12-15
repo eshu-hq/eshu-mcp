@@ -2183,6 +2183,22 @@
           "limit": 5
         }
       }
+    ],
+    "get_security_findings_coverage": [
+      {
+        "label": "default",
+        "arguments": {
+          "limit": 5
+        }
+      }
+    ],
+    "get_security_cloudtrail_activity": [
+      {
+        "label": "default",
+        "arguments": {
+          "limit": 5
+        }
+      }
     ]
   }
 }

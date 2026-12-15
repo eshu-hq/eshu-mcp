@@ -99,6 +99,7 @@ TITLE_ACRONYMS = {
     "api": "API",
     "aws": "AWS",
     "cfg": "CFG",
+    "cloudtrail": "CloudTrail",
     "codeowners": "CODEOWNERS",
     "cve": "CVE",
     "devsecops": "DevSecOps",

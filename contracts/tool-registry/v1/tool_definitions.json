@@ -213,6 +213,8 @@
     "get_repository_stats": {},
     "get_sbom_attestation_attachment_inventory": {},
     "get_security_alert_reconciliation_inventory": {},
+    "get_security_cloudtrail_activity": {},
+    "get_security_findings_coverage": {},
     "get_security_remediation_progress": {},
     "get_semantic_capability_status": {},
     "get_service_changed_since": {
@@ -6588,7 +6590,7 @@
       "title": "Get SBOM Attestation Attachment Inventory"
     },
     {
-      "description": "Get a bounded incident context packet from collected incident evidence, including explicit missing slots plus intended/applied/live PagerDuty routing and deployable, runtime, image, build, commit, PR, and work-item slots only when provider or reducer evidence proves them.",
+      "description": "Get a bounded incident context packet from collected incident evidence, including explicit missing slots plus intended/applied/live PagerDuty routing and deployable, runtime, image, build, commit, PR, and work-item slots only when provider or reducer evidence proves them. Also returns linked_security_findings when CloudSecurityFinding nodes triggered the incident through TRIGGERED_BY_FINDING.",
       "inputSchema": {
         "properties": {
           "fields": {
@@ -10320,10 +10322,14 @@
       "title": "Investigate Host Blast Radius"
     },
     {
-      "description": "List materialized cloud security findings coalesced across GuardDuty, Security Hub, Inspector2, and AWS Config via GET /api/v0/security/findings. Supports optional filters account_id, region, source_service, category (threat|posture|vulnerability|health), finding_type, since (RFC 3339 on last_seen_at), q, sort (severity|last_seen_desc|event_count_desc, default severity), severity (CRITICAL|HIGH|MEDIUM|LOW|INFORMATIONAL), status (ACTIVE|ARCHIVED|ALL, default ACTIVE), exploit_available, fix_available, deduped_only, resource (linked CloudResource ARN, resource ID, or UID), limit (1..200, default 50), and offset pagination. Returns deterministic findings sorted by severity rank, recency, and UID with linked affected_resources and truth.omissions for absent or truncated results. Performs warning-backed active-generation AWS aws_warning coverage inspection for GuardDuty, Security Hub, and Inspector v2 only (not AWS Config), scoped by caller grants and account_id, region, and source_service filters: truth.omissions includes source-service-scoped coverage.unread (active scopes that did not read a finding service, e.g. ClaimBudgetExhausted with empty effect or Load, loader-failed, whole-service service_skipped, *-findings-unavailable, or *-account-status-unavailable; also downgrades truth.freshness.state from fresh to stale with cause missing_collector_completion), coverage.capped (configured finding caps or finding-list pagination caps/cycles: pagination-cap-truncated or pagination-token-cycle, emission-stream-gated for Inspector v2; counts are lower bounds), coverage.not_subscribed (source service not subscribed on active scopes, distinguishing unsubscribed from zero findings), coverage.scopes_truncated and coverage.warnings_truncated (inspection bounds hit), and coverage (non-fatal coverage store error, downgrading fresh to stale). Because coverage omissions are warning-backed, scopes without an active generation or without matching aws_warning facts emit no coverage omission, Inspector v2 DISABLED accounts and zero-detector GuardDuty regions emit no warning and are not reported as coverage.not_subscribed, count-aggregation metadata warnings (ListFindingAggregations) are excluded, and with Security Hub cross-region aggregation enabled, warnings are recorded on the aggregator region scope, so filtering only by a linked region does not surface them.",
+      "description": "List materialized cloud security findings coalesced across GuardDuty, Security Hub, Inspector2, and AWS Config via GET /api/v0/security/findings. Supports optional filters account_id, region, source_service, category (threat|posture|vulnerability|health), finding_type, since, until (RFC 3339 bounds on last_seen_at), first_seen_since, first_seen_until (RFC 3339 bounds on first_seen_at), remote_ip, principal_arn, access_key_id, role_session_name, include_samples (default false), paged, view (compact|full, default full), q, sort (severity|last_seen_desc|event_count_desc, default severity), severity (CRITICAL|HIGH|MEDIUM|LOW|INFORMATIONAL), status (ACTIVE|ARCHIVED|ALL, default ACTIVE), exploit_available, fix_available, deduped_only, resource (linked CloudResource ARN, resource ID, or UID), limit (1..200, default 50), and offset pagination. Returns deterministic findings sorted by severity rank, recency, and UID with actor_summary (principal_id, role_session_name, user_name, access_key_id, remote_ip), is_sample, paged, incident_count, linked_incidents, affected_resources, and truth.omissions for absent or truncated results. Performs warning-backed active-generation AWS aws_warning coverage inspection for GuardDuty, Security Hub, and Inspector v2 only (not AWS Config), scoped by caller grants and account_id, region, and source_service filters: truth.omissions includes source-service-scoped coverage.unread (active scopes that did not read a finding service, e.g. ClaimBudgetExhausted with empty effect or Load, loader-failed, whole-service service_skipped, *-findings-unavailable, or *-account-status-unavailable; also downgrades truth.freshness.state from fresh to stale with cause missing_collector_completion), coverage.capped (configured finding caps or finding-list pagination caps/cycles: pagination-cap-truncated or pagination-token-cycle, emission-stream-gated for Inspector v2; counts are lower bounds), coverage.not_subscribed (source service not subscribed on active scopes, distinguishing unsubscribed from zero findings), coverage.scopes_truncated and coverage.warnings_truncated (inspection bounds hit), and coverage (non-fatal coverage store error, downgrading fresh to stale). Because coverage omissions are warning-backed, scopes without an active generation or without matching aws_warning facts emit no coverage omission, Inspector v2 DISABLED accounts and zero-detector GuardDuty regions emit no warning and are not reported as coverage.not_subscribed, count-aggregation metadata warnings (ListFindingAggregations) are excluded, and with Security Hub cross-region aggregation enabled, warnings are recorded on the aggregator region scope, so filtering only by a linked region does not surface them.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "access_key_id": {
+            "description": "Optional exact actor public access key ID filter matching f.actor_access_key_id.",
+            "type": "string"
+          },
           "account_id": {
             "description": "Optional AWS account ID filter.",
             "type": "string"
@@ -10352,8 +10358,23 @@
             "description": "Optional exact finding_type filter.",
             "type": "string"
           },
+          "first_seen_since": {
+            "description": "Optional RFC 3339 inclusive lower bound matching findings with first_seen_at >= first_seen_since.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "first_seen_until": {
+            "description": "Optional RFC 3339 inclusive upper bound matching findings with first_seen_at <= first_seen_until.",
+            "format": "date-time",
+            "type": "string"
+          },
           "fix_available": {
             "description": "Optional filter matching explicit fix_available boolean equality (unpopulated findings are excluded).",
+            "type": "boolean"
+          },
+          "include_samples": {
+            "default": false,
+            "description": "Include provider-generated synthetic sample findings (f.is_sample = true). Defaults to false, keeping unpopulated NULL and explicit false findings.",
             "type": "boolean"
           },
           "limit": {
@@ -10369,6 +10390,14 @@
             "minimum": 0,
             "type": "integer"
           },
+          "paged": {
+            "description": "Optional PagerDuty linkage filter over (:Incident)-[:TRIGGERED_BY_FINDING]->(finding): true keeps findings that paged, false keeps findings that never paged.",
+            "type": "boolean"
+          },
+          "principal_arn": {
+            "description": "Optional exact actor principal ARN filter matching f.actor_principal_arn.",
+            "type": "string"
+          },
           "q": {
             "description": "Optional case-insensitive substring filter across title, finding_type, cve_id, and finding_id.",
             "type": "string"
@@ -10377,8 +10406,16 @@
             "description": "Optional AWS region filter (e.g. us-east-1).",
             "type": "string"
           },
+          "remote_ip": {
+            "description": "Optional exact actor remote IP filter matching f.actor_remote_ip.",
+            "type": "string"
+          },
           "resource": {
             "description": "Optional affected resource filter matching linked CloudResource ARN, resource ID, or UID.",
+            "type": "string"
+          },
+          "role_session_name": {
+            "description": "Optional exact actor role session name filter matching f.actor_role_session_name.",
             "type": "string"
           },
           "severity": {
@@ -10418,6 +10455,20 @@
               "ACTIVE",
               "ARCHIVED",
               "ALL"
+            ],
+            "type": "string"
+          },
+          "until": {
+            "description": "Optional RFC 3339 inclusive upper bound matching findings with last_seen_at <= until.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "view": {
+            "default": "full",
+            "description": "Response projection view: compact clears bulky per-finding fields (affected_resources, console_url, finding_arn, dedup_key) while keeping triage fields; full (default) returns every field.",
+            "enum": [
+              "compact",
+              "full"
             ],
             "type": "string"
           }
@@ -10614,10 +10665,14 @@
       "title": "Get Kubernetes Topology"
     },
     {
-      "description": "Summarize materialized cloud security findings grouped by account_id (default), source_service, severity, finding_type, resource_type, or category via GET /api/v0/security/findings/summary without paging individual rows. Supports full filter parity with list_security_findings (account_id, region, source_service, category, finding_type, since, severity, status, exploit_available, fix_available, deduped_only) with bounded limit (1..200, default 50) and offset (0..10000) group pagination and returns per-group severity breakdowns plus exploit_available, fix_available, and cross_tool_deduped totals with honest truth.omissions. Performs warning-backed active-generation AWS aws_warning coverage inspection for GuardDuty, Security Hub, and Inspector v2 only (not AWS Config), scoped by caller grants and account_id, region, and source_service filters: truth.omissions includes source-service-scoped coverage.unread (active scopes that did not read a finding service, e.g. ClaimBudgetExhausted with empty effect or Load, loader-failed, whole-service service_skipped, *-findings-unavailable, or *-account-status-unavailable; also downgrades truth.freshness.state from fresh to stale with cause missing_collector_completion), coverage.capped (configured finding caps or finding-list pagination caps/cycles: pagination-cap-truncated or pagination-token-cycle, emission-stream-gated for Inspector v2; counts are lower bounds), coverage.not_subscribed (source service not subscribed on active scopes, distinguishing unsubscribed from zero findings even when total_findings is zero), coverage.scopes_truncated and coverage.warnings_truncated (inspection bounds hit), and coverage (non-fatal coverage store error, downgrading fresh to stale). Because coverage omissions are warning-backed, scopes without an active generation or without matching aws_warning facts emit no coverage omission, Inspector v2 DISABLED accounts and zero-detector GuardDuty regions emit no warning and are not reported as coverage.not_subscribed, count-aggregation metadata warnings (ListFindingAggregations) are excluded, and with Security Hub cross-region aggregation enabled, warnings are recorded on the aggregator region scope, so filtering only by a linked region does not surface them.",
+      "description": "Summarize materialized cloud security findings grouped by account_id (default), source_service, severity, finding_type, resource_type, or category via GET /api/v0/security/findings/summary without paging individual rows. Supports full filter parity with list_security_findings (account_id, region, source_service, category, finding_type, since, until, first_seen_since, first_seen_until, remote_ip, principal_arn, access_key_id, role_session_name, include_samples, sort (count_desc|critical_desc|key_asc, default count_desc), severity, status, exploit_available, fix_available, deduped_only) with bounded limit (1..200, default 50) and offset (0..10000) group pagination and returns per-group severity breakdowns plus exploit_available, fix_available, and cross_tool_deduped totals with honest truth.omissions. Performs warning-backed active-generation AWS aws_warning coverage inspection for GuardDuty, Security Hub, and Inspector v2 only (not AWS Config), scoped by caller grants and account_id, region, and source_service filters: truth.omissions includes source-service-scoped coverage.unread (active scopes that did not read a finding service, e.g. ClaimBudgetExhausted with empty effect or Load, loader-failed, whole-service service_skipped, *-findings-unavailable, or *-account-status-unavailable; also downgrades truth.freshness.state from fresh to stale with cause missing_collector_completion), coverage.capped (configured finding caps or finding-list pagination caps/cycles: pagination-cap-truncated or pagination-token-cycle, emission-stream-gated for Inspector v2; counts are lower bounds), coverage.not_subscribed (source service not subscribed on active scopes, distinguishing unsubscribed from zero findings even when total_findings is zero), coverage.scopes_truncated and coverage.warnings_truncated (inspection bounds hit), and coverage (non-fatal coverage store error, downgrading fresh to stale). Because coverage omissions are warning-backed, scopes without an active generation or without matching aws_warning facts emit no coverage omission, Inspector v2 DISABLED accounts and zero-detector GuardDuty regions emit no warning and are not reported as coverage.not_subscribed, count-aggregation metadata warnings (ListFindingAggregations) are excluded, and with Security Hub cross-region aggregation enabled, warnings are recorded on the aggregator region scope, so filtering only by a linked region does not surface them.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
+          "access_key_id": {
+            "description": "Optional exact actor public access key ID filter matching f.actor_access_key_id.",
+            "type": "string"
+          },
           "account_id": {
             "description": "Optional cloud account ID filter.",
             "type": "string"
@@ -10646,6 +10701,16 @@
             "description": "Optional exact finding_type filter.",
             "type": "string"
           },
+          "first_seen_since": {
+            "description": "Optional RFC 3339 inclusive lower bound matching findings with first_seen_at >= first_seen_since.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "first_seen_until": {
+            "description": "Optional RFC 3339 inclusive upper bound matching findings with first_seen_at <= first_seen_until.",
+            "format": "date-time",
+            "type": "string"
+          },
           "fix_available": {
             "description": "Optional filter matching explicit fix_available boolean equality (unpopulated findings are excluded).",
             "type": "boolean"
@@ -10663,6 +10728,11 @@
             ],
             "type": "string"
           },
+          "include_samples": {
+            "default": false,
+            "description": "Include provider-generated synthetic sample findings (f.is_sample = true). Defaults to false, keeping unpopulated NULL and explicit false findings.",
+            "type": "boolean"
+          },
           "limit": {
             "default": 50,
             "description": "Maximum grouped buckets returned per page (1..200, default 50).",
@@ -10677,8 +10747,20 @@
             "minimum": 0,
             "type": "integer"
           },
+          "principal_arn": {
+            "description": "Optional exact actor principal ARN filter matching f.actor_principal_arn.",
+            "type": "string"
+          },
           "region": {
             "description": "Optional cloud region filter (e.g. us-east-1).",
+            "type": "string"
+          },
+          "remote_ip": {
+            "description": "Optional exact actor remote IP filter matching f.actor_remote_ip.",
+            "type": "string"
+          },
+          "role_session_name": {
+            "description": "Optional exact actor role session name filter matching f.actor_role_session_name.",
             "type": "string"
           },
           "severity": {
@@ -10697,6 +10779,16 @@
             "format": "date-time",
             "type": "string"
           },
+          "sort": {
+            "default": "count_desc",
+            "description": "Group ordering: count_desc (default), critical_desc (critical count, then count), or key_asc.",
+            "enum": [
+              "count_desc",
+              "critical_desc",
+              "key_asc"
+            ],
+            "type": "string"
+          },
           "source_service": {
             "description": "Optional source service filter (e.g. guardduty, securityhub, inspector2, config), matched against primary and coalesced sources.",
             "type": "string"
@@ -10709,6 +10801,11 @@
               "ARCHIVED",
               "ALL"
             ],
+            "type": "string"
+          },
+          "until": {
+            "description": "Optional RFC 3339 inclusive upper bound matching findings with last_seen_at <= until.",
+            "format": "date-time",
             "type": "string"
           }
         },
@@ -12765,6 +12862,127 @@
       },
       "name": "search_documentation",
       "title": "Search Documentation"
+    },
+    {
+      "description": "Read the bounded, grant-scoped per-(account_id, region, source_service) AWS security scan coverage matrix via GET /api/v0/security/findings/coverage across guardduty, securityhub, inspector2, and config. Distinguishes scanned-and-empty regions (coverage_state=covered, attempt_outcome=succeeded) from capped, not_subscribed, unread, and failed scopes with deterministic precedence and pre-pagination rollup summary counts.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "description": "Optional AWS account ID filter.",
+            "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum coverage rows returned per page (1..200, default 50).",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based pagination offset (0..10000, default 0).",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "region": {
+            "description": "Optional AWS region filter.",
+            "type": "string"
+          },
+          "source_service": {
+            "description": "Optional AWS security source service filter.",
+            "enum": [
+              "guardduty",
+              "securityhub",
+              "inspector2",
+              "config"
+            ],
+            "type": "string"
+          },
+          "status": {
+            "description": "Optional classified coverage_state filter.",
+            "enum": [
+              "covered",
+              "unread",
+              "capped",
+              "not_subscribed",
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "get_security_findings_coverage",
+      "title": "Get Security Findings Coverage"
+    },
+    {
+      "description": "Read stored, bounded, finding-anchored AWS CloudTrail activity summaries from active-generation PostgreSQL facts via GET /api/v0/security/cloudtrail/activity (read-only Postgres query; never executes live AWS API calls). Supports optional filters finding_uid, account_id, region, anchor_kind (access_key_id|principal_arn), and anchor_value with offset pagination (limit 1..100, default 25). Returns strictly redacted CloudTrail event tuples or status=NOT_OBSERVED with reason=permission_denied or uncollected.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "description": "Optional AWS account ID filter.",
+            "type": "string"
+          },
+          "anchor_kind": {
+            "description": "Optional actor anchor kind filter.",
+            "enum": [
+              "access_key_id",
+              "principal_arn"
+            ],
+            "type": "string"
+          },
+          "anchor_value": {
+            "description": "Optional actor anchor value filter (access key ID or principal ARN).",
+            "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "finding_uid": {
+            "description": "Optional GuardDuty anchor finding UID filter.",
+            "type": "string"
+          },
+          "limit": {
+            "default": 25,
+            "description": "Maximum activity summaries returned per page (1..100, default 25).",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based pagination offset (0..10000, default 0).",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "region": {
+            "description": "Optional AWS region filter.",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "get_security_cloudtrail_activity",
+      "title": "Get Security CloudTrail Activity"
     }
   ],
   "router_catalog": {
@@ -13584,7 +13802,9 @@
         "who is on call for service",
         "pagerduty routing for service",
         "what changed before incident",
-        "incident evidence packet"
+        "incident evidence packet",
+        "did guardduty finding page pagerduty",
+        "linked cloud security findings for incident"
       ]
     },
     "get_index_status": {
@@ -13778,6 +13998,26 @@
         "alert reconciliation by package",
         "provider alert inventory",
         "grouped alert counts"
+      ]
+    },
+    "get_security_cloudtrail_activity": {
+      "canonical": false,
+      "cost": "low",
+      "intents": [
+        "cloudtrail activity for guardduty finding",
+        "who used access key in cloudtrail",
+        "cloudtrail events by access key or principal arn",
+        "finding anchored aws cloudtrail activity summary"
+      ]
+    },
+    "get_security_findings_coverage": {
+      "canonical": false,
+      "cost": "low",
+      "intents": [
+        "which aws regions are scanned by guardduty",
+        "aws security scan coverage matrix by account and region",
+        "guardduty securityhub inspector2 config coverage status",
+        "security findings coverage gaps capped unread not subscribed"
       ]
     },
     "get_security_remediation_progress": {
@@ -14674,7 +14914,11 @@
         "list cloud security findings",
         "guardduty securityhub inspector2 config findings",
         "active cloud security threats and vulnerabilities",
-        "security findings affecting aws resource or account"
+        "security findings affecting aws resource or account",
+        "findings from remote ip address",
+        "who used access key in security findings",
+        "did guardduty finding page pagerduty",
+        "security findings by principal arn or role session"
       ]
     },
     "list_semantic_code_hints": {
@@ -15224,7 +15468,7 @@
     },
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
     "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
-    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135 overlays; tools/list serves registry_tools in order.",
+    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135/#136 overlays; tools/list serves registry_tools in order.",
     "repo": "github.com/eshu-hq/eshu",
     "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go"
   }

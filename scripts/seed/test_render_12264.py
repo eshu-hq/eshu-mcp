@@ -100,8 +100,8 @@ class Render12264Test(unittest.TestCase):
         """render.py reproduces committed contracts from pre-#12264 (219-tool) facts."""
         tools_src, defs_src, sweep_src, tools_doc, defs_doc, sweep_doc = self._load()
 
-        self.assertEqual(tools_doc["registry"]["tool_count"], 223)
-        self.assertEqual(tools_doc["registry"]["tool_order"][219:], list(NEW_TOOLS))
+        self.assertEqual(tools_doc["registry"]["tool_count"], 225)
+        self.assertEqual(tools_doc["registry"]["tool_order"][219:223], list(NEW_TOOLS))
 
         pre_defs, pre_sweep = strip_12264_overlay(defs_doc, sweep_doc)
         self.assertEqual(len(pre_defs["registry_tools"]), 219)

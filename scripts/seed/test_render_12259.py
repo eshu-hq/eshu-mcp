@@ -104,7 +104,7 @@ class Render12259Test(unittest.TestCase):
         """render.py reproduces committed contracts from pre-#12259 (208-tool) facts."""
         tools_src, defs_src, sweep_src, tools_doc, defs_doc, sweep_doc = self._load()
 
-        self.assertEqual(tools_doc["registry"]["tool_count"], 223)
+        self.assertEqual(tools_doc["registry"]["tool_count"], 225)
         self.assertEqual(tools_doc["registry"]["tool_order"][208:219], list(NEW_TOOLS))
 
         pre_defs, pre_sweep = strip_12259_overlay(defs_doc, sweep_doc)

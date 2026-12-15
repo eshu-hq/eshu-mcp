@@ -4,13 +4,13 @@
     "repo": "github.com/eshu-hq/eshu",
     "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
-    "census_count_constant": 223,
+    "census_count_constant": 225,
     "ownership_map": "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md",
     "ownership_map_sha256": "945fd4b11eb68d85006585ceb06b31c51728c2e26a2385833a881bd89e97db78",
     "note": "Tool order is part of the contract and must stay byte-stable with the source census."
   },
   "registry": {
-    "tool_count": 223,
+    "tool_count": 225,
     "tool_order": [
       "find_code",
       "find_symbol",
@@ -234,7 +234,9 @@
       "list_vault_inventory",
       "list_work_items",
       "get_work_item_detail",
-      "search_documentation"
+      "search_documentation",
+      "get_security_findings_coverage",
+      "get_security_cloudtrail_activity"
     ]
   },
   "router_surface": {

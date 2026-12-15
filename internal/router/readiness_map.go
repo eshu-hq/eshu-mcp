@@ -115,6 +115,8 @@ var toolCollectorKinds = map[string][]string{
 	"investigate_host_blast_radius":     kindsAWS,
 	"list_security_findings":            kindsAWS,
 	"count_security_findings":           kindsAWS,
+	"get_security_findings_coverage":    kindsAWS,
+	"get_security_cloudtrail_activity":  kindsAWS,
 	"count_compute_posture":             kindsAWS,
 	"list_compute_posture":              kindsAWS,
 	"get_security_remediation_progress": {"aws", "jira"},

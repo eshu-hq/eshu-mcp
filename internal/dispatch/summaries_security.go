@@ -156,3 +156,65 @@ func summarizeRemediationActions(data map[string]any) string {
 	}
 	return summary
 }
+
+// summarizeSecurityFindingsCoverage renders a compact, deterministic summary
+// for get_security_findings_coverage (GET /api/v0/security/findings/coverage).
+func summarizeSecurityFindingsCoverage(data map[string]any) string {
+	if data == nil {
+		return ""
+	}
+	_, hasRows := data["rows"]
+	summaryMap := mcpMapField(data, "summary")
+	if !hasRows && summaryMap == nil {
+		return ""
+	}
+	count := intVal(data, "count")
+	if count == 0 {
+		count = mcpSliceLen(data, "rows")
+	}
+	totalCount := intVal(data, "total_count")
+	if totalCount < count {
+		totalCount = count
+	}
+	summary := fmt.Sprintf("%d/%d AWS security coverage row(s)", count, totalCount)
+	if summaryMap != nil {
+		summary += fmt.Sprintf(
+			" across %d account(s), %d region(s)",
+			intVal(summaryMap, "accounts_observed"),
+			intVal(summaryMap, "regions_observed"),
+		)
+	}
+	if boolVal(data, "truncated") {
+		summary += " (truncated)"
+	}
+	return summary
+}
+
+// summarizeSecurityCloudTrailActivity renders a compact, deterministic summary
+// for get_security_cloudtrail_activity (GET /api/v0/security/cloudtrail/activity).
+func summarizeSecurityCloudTrailActivity(data map[string]any) string {
+	if data == nil {
+		return ""
+	}
+	status := stringVal(data, "status")
+	_, hasSummaries := data["summaries"]
+	if status == "" && !hasSummaries {
+		return ""
+	}
+	if status == "NOT_OBSERVED" {
+		reason := stringVal(data, "reason")
+		if reason != "" {
+			return fmt.Sprintf("CloudTrail activity NOT_OBSERVED (%s)", clampField(reason))
+		}
+		return "CloudTrail activity NOT_OBSERVED"
+	}
+	count := intVal(data, "count")
+	if count == 0 {
+		count = mcpSliceLen(data, "summaries")
+	}
+	summary := fmt.Sprintf("%d CloudTrail activity summary(s)", count)
+	if boolVal(data, "truncated") {
+		summary += " (truncated)"
+	}
+	return summary
+}

@@ -1686,6 +1686,34 @@
       }
     }
   ],
+  "get_security_cloudtrail_activity": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/security/cloudtrail/activity",
+      "query": {
+        "limit": "5"
+      }
+    }
+  ],
+  "get_security_findings_coverage": [
+    {
+      "arguments": {
+        "limit": 5
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/security/findings/coverage",
+      "query": {
+        "limit": "5"
+      }
+    }
+  ],
   "get_security_remediation_progress": [
     {
       "arguments": {
