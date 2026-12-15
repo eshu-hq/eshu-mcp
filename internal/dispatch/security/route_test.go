@@ -293,6 +293,47 @@ func TestRouteFindingsBooleanFiltersAndNew106Tools(t *testing.T) {
 		}
 	})
 
+	t.Run("list_and_count_security_findings_parity_135", func(t *testing.T) {
+		t.Parallel()
+		listReq, handled := Route(FindingsToolName, routecontract.Arguments{
+			"since":        "2026-12-08T00:00:00Z",
+			"finding_type": "UnauthorizedAccess:IAMUser/InstanceCredentialExfiltration",
+			"q":            "root",
+			"sort":         "last_seen_desc",
+		})
+		if !handled || listReq.Path != "/api/v0/security/findings" {
+			t.Fatalf("list_security_findings route = handled:%v path:%s", handled, listReq.Path)
+		}
+		wantList := map[string]string{
+			"since":        "2026-12-08T00:00:00Z",
+			"finding_type": "UnauthorizedAccess:IAMUser/InstanceCredentialExfiltration",
+			"q":            "root",
+			"sort":         "last_seen_desc",
+		}
+		if !reflect.DeepEqual(listReq.Query, wantList) {
+			t.Errorf("list Query = %#v, want %#v", listReq.Query, wantList)
+		}
+
+		countReq, handled := Route(FindingsSummaryToolName, routecontract.Arguments{
+			"limit":        25,
+			"offset":       50,
+			"since":        "2026-12-08T00:00:00Z",
+			"finding_type": "Recon:EC2/PortProbeUnprotectedPort",
+		})
+		if !handled || countReq.Path != "/api/v0/security/findings/summary" {
+			t.Fatalf("count_security_findings route = handled:%v path:%s", handled, countReq.Path)
+		}
+		wantCount := map[string]string{
+			"limit":        "25",
+			"offset":       "50",
+			"since":        "2026-12-08T00:00:00Z",
+			"finding_type": "Recon:EC2/PortProbeUnprotectedPort",
+		}
+		if !reflect.DeepEqual(countReq.Query, wantCount) {
+			t.Errorf("count Query = %#v, want %#v", countReq.Query, wantCount)
+		}
+	})
+
 	t.Run("correlate_cve_end_to_end_path_escaped", func(t *testing.T) {
 		t.Parallel()
 		req, handled := Route(CVECorrelationToolName, routecontract.Arguments{
