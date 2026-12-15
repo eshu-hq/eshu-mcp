@@ -33,9 +33,10 @@ func Annotate(data map[string]any) (map[string]any, bool) {
 
 func hints(data map[string]any) map[string]any {
 	out := map[string]any{"fields_hint": fields.Hint}
-	pagination, _ := data["pagination"].(map[string]any)
-	if rollup, ok := pagination["suggested_rollup_tool"].(string); ok && rollup != "" {
-		out["suggested_rollup_tool"] = rollup
+	if pagination, ok := data["pagination"].(map[string]any); ok {
+		if rollup, ok := pagination["suggested_rollup_tool"].(string); ok && rollup != "" {
+			out["suggested_rollup_tool"] = rollup
+		}
 	}
 	return out
 }

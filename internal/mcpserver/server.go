@@ -86,10 +86,12 @@ func NewServer(tools []registry.ToolDefinition, dispatchFn Dispatcher, logger *s
 		sessions:           make(map[string]*sseSession),
 		streamableSessions: newStreamableSessionStore(logger),
 		estateCache:        newEstateContextCache(),
-		responseByteBudget: dispatch.ResponseByteBudgetFromEnv(os.Getenv(dispatch.ResponseByteBudgetEnv), logger),
 	}
 	for _, opt := range opts {
 		opt(s)
+	}
+	if s.responseByteBudget <= 0 {
+		s.responseByteBudget = dispatch.ResponseByteBudgetFromEnv(os.Getenv(dispatch.ResponseByteBudgetEnv), logger)
 	}
 	s.router.Prepare(s.tools, s.logger)
 	return s
@@ -405,7 +407,12 @@ func (s *Server) callTool(ctx context.Context, params mcpToolCallParams, authHea
 		return dispatch.RenderToolResult(params.Name, dispatch.InvalidFieldsResult(mode, params.Name, err, s.logger, budget))
 	}
 	newConfig := func() router.Config {
-		return router.Config{Registry: s.tools, Resolve: dispatch.ResolveRoute, Logger: s.logger}
+		return router.Config{
+			Registry:                s.tools,
+			Resolve:                 dispatch.ResolveRoute,
+			BatchResponseByteBudget: budget,
+			Logger:                  s.logger,
+		}
 	}
 	req := router.Request{
 		Visible:    s.tools,

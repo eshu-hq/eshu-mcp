@@ -71,6 +71,24 @@ func TestSplitAndValidation(t *testing.T) {
 	}
 }
 
+func mustMap(t *testing.T, v any, label string) map[string]any {
+	t.Helper()
+	m, ok := v.(map[string]any)
+	if !ok {
+		t.Fatalf("%s = %T, want map[string]any", label, v)
+	}
+	return m
+}
+
+func mustSlice(t *testing.T, v any, label string) []any {
+	t.Helper()
+	s, ok := v.([]any)
+	if !ok {
+		t.Fatalf("%s = %T, want []any", label, v)
+	}
+	return s
+}
+
 func TestProjectRowsBucketsAndTopLevel(t *testing.T) {
 	t.Parallel()
 
@@ -95,18 +113,19 @@ func TestProjectRowsBucketsAndTopLevel(t *testing.T) {
 			"offset":     float64(0),
 			"pagination": map[string]any{"mode": "offset"},
 		}
-		projected := set.Project(data).(map[string]any)
+		projected := mustMap(t, set.Project(data), "projected")
 		if projected["count"] != float64(1) || projected["pagination"] == nil {
 			t.Fatalf("control keys lost: %#v", projected)
 		}
-		row := projected["findings"].([]any)[0].(map[string]any)
+		findings := mustSlice(t, projected["findings"], "findings")
+		row := mustMap(t, findings[0], "findings[0]")
 		if row["id"] != "f-1" || row["page_position"] != float64(0) {
 			t.Errorf("projected row = %#v, want id and page_position", row)
 		}
 		if _, leaked := row["blob"]; leaked {
 			t.Errorf("projected row leaked blob: %#v", row)
 		}
-		meta := row["meta"].(map[string]any)
+		meta := mustMap(t, row["meta"], "meta")
 		if len(meta) != 1 || meta["kind"] != "cve" {
 			t.Errorf("projected meta = %#v, want only kind", meta)
 		}
@@ -126,9 +145,10 @@ func TestProjectRowsBucketsAndTopLevel(t *testing.T) {
 				},
 			},
 		}
-		projected := set.Project(data).(map[string]any)
-		bucket := projected["candidate_buckets"].(map[string]any)
-		row := bucket["high"].([]any)[0].(map[string]any)
+		projected := mustMap(t, set.Project(data), "projected")
+		bucket := mustMap(t, projected["candidate_buckets"], "candidate_buckets")
+		high := mustSlice(t, bucket["high"], "high")
+		row := mustMap(t, high[0], "high[0]")
 		if len(row) != 1 || row["entity_id"] != "e1" {
 			t.Errorf("projected bucket row = %#v, want only entity_id", row)
 		}
@@ -142,7 +162,7 @@ func TestProjectRowsBucketsAndTopLevel(t *testing.T) {
 			t.Fatalf("Parse: %v", err)
 		}
 		rowless := map[string]any{"name": "svc", "count": float64(1)}
-		got := set.Project(rowless).(map[string]any)
+		got := mustMap(t, set.Project(rowless), "rowless")
 		if got["name"] != "svc" {
 			t.Errorf("rowless unmatched changed: %#v", got)
 		}
@@ -161,7 +181,7 @@ func TestProjectRowsBucketsAndTopLevel(t *testing.T) {
 			"findings": []any{},
 			"count":    float64(0),
 		}
-		got := set.Project(data).(map[string]any)
+		got := mustMap(t, set.Project(data), "top-level")
 		if got["summary"] != "ok" || got["findings"] == nil {
 			t.Errorf("top-level projection = %#v, want summary and empty findings", got)
 		}

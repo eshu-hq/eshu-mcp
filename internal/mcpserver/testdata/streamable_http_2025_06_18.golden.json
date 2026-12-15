@@ -212,7 +212,7 @@
               "openWorldHint": false,
               "readOnlyHint": true
             },
-            "description": "Run 1 to 5 read-only Eshu tools concurrently in one bounded batch and return per-call results in input order with partial failure isolation. Arguments for each call are canonicalized and validated against the target tool's input schema first. Cannot call find_tool, call_tool, batch_call_tools, or ask, and enforces the aggregate 256 KiB response byte budget.",
+            "description": "Run 1 to 5 read-only Eshu tools concurrently in one bounded batch and return per-call results in input order with partial failure isolation. Arguments for each call are canonicalized and validated against the target tool's input schema first. Cannot call find_tool, call_tool, batch_call_tools, or ask, and enforces the aggregate response byte budget (64 KiB by default, configurable via ESHU_MCP_RESPONSE_BYTE_BUDGET).",
             "inputSchema": {
               "additionalProperties": false,
               "properties": {
@@ -416,7 +416,7 @@
               "openWorldHint": false,
               "readOnlyHint": true
             },
-            "description": "Run 1 to 5 read-only Eshu tools concurrently in one bounded batch and return per-call results in input order with partial failure isolation. Arguments for each call are canonicalized and validated against the target tool's input schema first. Cannot call find_tool, call_tool, batch_call_tools, or ask, and enforces the aggregate 256 KiB response byte budget.",
+            "description": "Run 1 to 5 read-only Eshu tools concurrently in one bounded batch and return per-call results in input order with partial failure isolation. Arguments for each call are canonicalized and validated against the target tool's input schema first. Cannot call find_tool, call_tool, batch_call_tools, or ask, and enforces the aggregate response byte budget (64 KiB by default, configurable via ESHU_MCP_RESPONSE_BYTE_BUDGET).",
             "inputSchema": {
               "additionalProperties": false,
               "properties": {

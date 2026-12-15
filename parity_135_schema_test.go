@@ -114,8 +114,8 @@ func TestSecurityFindingsAndBudgetParity135(t *testing.T) {
 			t.Errorf("list_security_findings.%s = %#v, want string", strKey, listProps[strKey])
 		}
 	}
-	if since, _ := listProps["since"].(map[string]any); since["format"] != "date-time" {
-		t.Errorf("list_security_findings.since format = %#v, want date-time", since["format"])
+	if since, ok := listProps["since"].(map[string]any); !ok || since["format"] != "date-time" {
+		t.Errorf("list_security_findings.since = %#v, want format date-time", listProps["since"])
 	}
 
 	countTool, ok := Definition("count_security_findings")
@@ -131,10 +131,14 @@ func TestSecurityFindingsAndBudgetParity135(t *testing.T) {
 			t.Errorf("count_security_findings.%s = %#v, want string", strKey, countProps[strKey])
 		}
 	}
-	if since, _ := countProps["since"].(map[string]any); since["format"] != "date-time" {
-		t.Errorf("count_security_findings.since format = %#v, want date-time", since["format"])
+	if since, ok := countProps["since"].(map[string]any); !ok || since["format"] != "date-time" {
+		t.Errorf("count_security_findings.since = %#v, want format date-time", countProps["since"])
 	}
-	if got := countProps["group_by"].(map[string]any)["enum"]; !reflect.DeepEqual(got, []any{
+	groupBy, ok := countProps["group_by"].(map[string]any)
+	if !ok {
+		t.Fatalf("count_security_findings.group_by = %T, want map[string]any", countProps["group_by"])
+	}
+	if got := groupBy["enum"]; !reflect.DeepEqual(got, []any{
 		"account_id", "source_service", "severity", "finding_type", "resource_type", "category",
 	}) {
 		t.Errorf("count_security_findings.group_by enum = %#v", got)

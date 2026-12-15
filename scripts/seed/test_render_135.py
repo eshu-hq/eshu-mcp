@@ -34,6 +34,13 @@ def strip_135_overlay(defs_doc, sweep_doc=None):
             props = tool.get("inputSchema", {}).get("properties")
             if isinstance(props, dict):
                 props.pop("fields", None)
+    for tool in defs.get("router_tools", []):
+        if (
+            isinstance(tool, dict)
+            and tool.get("name") == overlay.BATCH_CALL_TOOL_NAME
+            and tool.get("description") == overlay.POST_135_BATCH_CALL_DESC
+        ):
+            tool["description"] = overlay.PRE_135_BATCH_CALL_DESC
     for tool in defs.get("registry_tools", []):
         name = tool.get("name")
         props = tool.get("inputSchema", {}).get("properties", {})
@@ -133,7 +140,7 @@ class Render135Test(unittest.TestCase):
                 str(tmp_path),
             ]
             run = subprocess.run(cmd, check=True, capture_output=True, text=True)
-            self.assertIn("contract parity (#135) applications: 238", run.stdout)
+            self.assertIn("contract parity (#135) applications: 239", run.stdout)
             self.assertIn("sweep parity (#135) applications: 1", run.stdout)
             self.assertEqual((contract_dir / "tools.json").read_bytes(), tools_src.read_bytes())
             self.assertEqual((contract_dir / "tool_definitions.json").read_bytes(), defs_src.read_bytes())

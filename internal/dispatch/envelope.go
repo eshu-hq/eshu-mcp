@@ -104,14 +104,23 @@ type Result struct {
 type callShaping struct {
 	// Fields is the fieldset the caller asked for.
 	Fields fields.Set
-	// Args are the caller's arguments (without fields), echoed in a
-	// recommended next call and probed for offset forwarding.
+	// Args are the caller's original arguments (including fields), echoed in
+	// recommended_next_calls so follow-up pages preserve the same projection.
 	Args map[string]any
+	// RouteArgs are the caller's arguments without fields, used when probing
+	// ResolveRoute for offset forwarding.
+	RouteArgs map[string]any
 }
 
 // InvalidFieldsResult builds the structured invalid_argument refusal for a
 // malformed fields argument and passes it through the byte guard.
 func InvalidFieldsResult(mode resultshape.Mode, toolName string, err error, logger *slog.Logger, budget int) *Result {
+	if logger != nil {
+		logger.Warn("mcp tool call rejected invalid fields argument",
+			"tool", boundedToolLabel(toolName),
+			"error", err,
+		)
+	}
 	envelope := &ResponseEnvelope{
 		Error: &ErrorEnvelope{
 			Code:       "invalid_argument",

@@ -4,8 +4,10 @@
 package dispatch
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -28,7 +30,7 @@ func TestListCollectorsPaginationAndFields(t *testing.T) {
 			gotOffset = r.URL.Query().Get("offset")
 			_, sawFields = r.URL.Query()["fields"]
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(&ResponseEnvelope{
+			if err := json.NewEncoder(w).Encode(&ResponseEnvelope{
 				Data: map[string]any{
 					"collectors": []any{
 						map[string]any{"collector": "aws-security", "state": "fresh", "extra": "dropped"},
@@ -39,7 +41,9 @@ func TestListCollectorsPaginationAndFields(t *testing.T) {
 					"offset": 50,
 				},
 				Truth: freshTruth(),
-			})
+			}); err != nil {
+				t.Errorf("encode response: %v", err)
+			}
 		}))
 		t.Cleanup(srv.Close)
 
@@ -89,7 +93,7 @@ func TestListCollectorsPaginationAndFields(t *testing.T) {
 			gotLimit = r.URL.Query().Get("limit")
 			gotOffset = r.URL.Query().Get("offset")
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(&ResponseEnvelope{
+			if err := json.NewEncoder(w).Encode(&ResponseEnvelope{
 				Data: map[string]any{
 					"collectors": rows,
 					"count":      len(rows),
@@ -98,7 +102,9 @@ func TestListCollectorsPaginationAndFields(t *testing.T) {
 					"truncated":  false,
 				},
 				Truth: freshTruth(),
-			})
+			}); err != nil {
+				t.Errorf("encode response: %v", err)
+			}
 		}))
 		t.Cleanup(srv.Close)
 
@@ -152,7 +158,7 @@ func TestListSecurityFindingsFiltersAutoPageAndFields(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		lastQuery = r.URL.Query()
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(&ResponseEnvelope{
+		if err := json.NewEncoder(w).Encode(&ResponseEnvelope{
 			Data: map[string]any{
 				"findings":  rows,
 				"count":     len(rows),
@@ -167,7 +173,9 @@ func TestListSecurityFindingsFiltersAutoPageAndFields(t *testing.T) {
 				},
 			},
 			Truth: freshTruth(),
-		})
+		}); err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	}))
 	t.Cleanup(srv.Close)
 
@@ -272,7 +280,7 @@ func TestCountSecurityFindingsPaginationFiltersAndFields(t *testing.T) {
 		gotPath = r.URL.Path
 		gotQuery = r.URL.Query()
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(&ResponseEnvelope{
+		if err := json.NewEncoder(w).Encode(&ResponseEnvelope{
 			Data: map[string]any{
 				"group_by":       "finding_type",
 				"total_findings": 1810,
@@ -289,7 +297,9 @@ func TestCountSecurityFindingsPaginationFiltersAndFields(t *testing.T) {
 				},
 			},
 			Truth: freshTruth(),
-		})
+		}); err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	}))
 	t.Cleanup(srv.Close)
 
@@ -373,9 +383,11 @@ func TestMalformedFieldsRejectedBeforeRoute(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
+	var logBuf bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
 	res, err := Dispatch(t.Context(), testClient(t, srv.URL), "list_collectors", map[string]any{
 		"fields": "not-an-array",
-	}, "", nil, DefaultOptions())
+	}, "", logger, DefaultOptions())
 	if err != nil {
 		t.Fatalf("Dispatch() returned transport err = %v, want structured tool error", err)
 	}
@@ -387,6 +399,9 @@ func TestMalformedFieldsRejectedBeforeRoute(t *testing.T) {
 	}
 	if called {
 		t.Errorf("malformed fields reached core HTTP handler")
+	}
+	if !strings.Contains(logBuf.String(), "rejected invalid fields argument") || !strings.Contains(logBuf.String(), `"tool":"list_collectors"`) {
+		t.Errorf("expected structured warn log for invalid fields, got: %s", logBuf.String())
 	}
 }
 
@@ -405,7 +420,7 @@ func TestRouteDroppingOffsetNeverAutoPages(t *testing.T) {
 	}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(&ResponseEnvelope{
+		if err := json.NewEncoder(w).Encode(&ResponseEnvelope{
 			Data: map[string]any{
 				"results": rows,
 				"count":   len(rows),
@@ -413,7 +428,9 @@ func TestRouteDroppingOffsetNeverAutoPages(t *testing.T) {
 				"offset":  0,
 			},
 			Truth: freshTruth(),
-		})
+		}); err != nil {
+			t.Errorf("encode response: %v", err)
+		}
 	}))
 	t.Cleanup(srv.Close)
 

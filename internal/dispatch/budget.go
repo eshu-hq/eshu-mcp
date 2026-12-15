@@ -7,7 +7,11 @@ package dispatch
 // (eshu#12758): enforces the 64 KiB default MCP wire byte budget (overridable
 // via ESHU_MCP_RESPONSE_BYTE_BUDGET), applies universal fields projection and
 // truncation response_hints before sizing, and auto-pages any provably
-// offset-paged list response to whole rows via internal/resultpage.
+// offset-paged list response to whole rows via internal/resultpage. The OTEL
+// instruments (per-tool histogram, over-budget/fallback/page counters) stay in
+// core: the destination has no telemetry bootstrap yet (NOT_CHECKED under
+// #9498), so the record calls are dropped and the operator-visible slog lines
+// are kept. See docs/parity.md.
 
 import (
 	"bytes"

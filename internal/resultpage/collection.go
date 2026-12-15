@@ -59,9 +59,10 @@ func offsetPaged(data map[string]any) bool {
 	default:
 		return false
 	}
-	pagination, _ := data["pagination"].(map[string]any)
-	if mode, ok := pagination["mode"].(string); ok && mode != "" {
-		return mode == "offset"
+	if pagination, ok := data["pagination"].(map[string]any); ok {
+		if mode, ok := pagination["mode"].(string); ok && mode != "" {
+			return mode == "offset"
+		}
 	}
 	_, hasOffset := numberInt(data["offset"])
 	if !hasOffset {

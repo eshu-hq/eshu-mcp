@@ -133,7 +133,7 @@ func runDispatch(
 	if err != nil {
 		return InvalidFieldsResult(mode, toolName, err, logger, options.ResponseByteBudget), nil
 	}
-	shaping := callShaping{Fields: fieldSet, Args: routeArgs}
+	shaping := callShaping{Fields: fieldSet, Args: args, RouteArgs: routeArgs}
 	bound := func(result *Result) *Result {
 		result.Shape = mode
 		result.callShaping = shaping

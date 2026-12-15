@@ -312,4 +312,28 @@ func TestSummarizePaginationWithoutContinuationNeverSuggestsNextArgs(t *testing.
 			t.Errorf("summary = %q, want Narrow filters guidance", got)
 		}
 	})
+
+	t.Run("legacy_priority_skips_empty_collection_before_nonempty_results", func(t *testing.T) {
+		t.Parallel()
+		data := map[string]any{
+			"results": []any{
+				map[string]any{"id": "r-1"},
+				map[string]any{"id": "r-2"},
+			},
+			"candidates": []any{},
+			"limit":      float64(10),
+			"truncated":  true,
+		}
+		spec, ok := parseLegacyPagination(data)
+		if !ok {
+			t.Fatal("parseLegacyPagination() = false, want true")
+		}
+		if spec.returned != 2 {
+			t.Errorf("spec.returned = %d, want 2 (must pick non-empty results over empty candidates)", spec.returned)
+		}
+		got := summarizeToolText("find_code", envelopeWith(data, freshTruth()))
+		if !strings.Contains(got, "Returned 2 of 2+ result(s)") {
+			t.Errorf("summary = %q, want Returned 2 of 2+ result(s)", got)
+		}
+	})
 }

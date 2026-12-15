@@ -4,6 +4,7 @@
 package mcpserver
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -91,7 +92,7 @@ func TestMCPServerRouterAndDirectFieldsAndBudget(t *testing.T) {
 				sawFields = true
 			}
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(map[string]any{
+			if err := json.NewEncoder(w).Encode(map[string]any{
 				"data": map[string]any{
 					"findings":  rows,
 					"count":     len(rows),
@@ -106,7 +107,9 @@ func TestMCPServerRouterAndDirectFieldsAndBudget(t *testing.T) {
 					},
 				},
 				"error": nil,
-			})
+			}); err != nil {
+				t.Errorf("encode response: %v", err)
+			}
 		}))
 		t.Cleanup(coreSrv.Close)
 
@@ -151,11 +154,145 @@ func TestMCPServerRouterAndDirectFieldsAndBudget(t *testing.T) {
 		if !ok || len(gotRows) != 12 {
 			t.Fatalf("projected findings count = %d, want all 12", len(gotRows))
 		}
-		row0, _ := gotRows[0].(map[string]any)
+		row0, ok := gotRows[0].(map[string]any)
+		if !ok {
+			t.Fatalf("findings[0] = %T, want map[string]any", gotRows[0])
+		}
 		if _, leaked := row0["details"]; leaked {
 			t.Errorf("unrequested details field leaked through call_tool projection")
 		}
+
+		// Top-level fields on call_tool when arguments is omitted must still project target rows.
+		resOmitted := callToolsCall(t, srv, "call_tool", map[string]any{
+			"name":   "list_security_findings",
+			"fields": []any{"finding_id", "severity"},
+		})
+		if resOmitted.IsError {
+			t.Fatalf("call_tool with omitted arguments and top-level fields returned error: %+v", resOmitted)
+		}
+		scOmitted, ok := resOmitted.StructuredContent.(map[string]any)
+		if !ok {
+			t.Fatalf("omitted structuredContent = %T, want map[string]any", resOmitted.StructuredContent)
+		}
+		dataOmitted, ok := scOmitted["data"].(map[string]any)
+		if !ok {
+			t.Fatalf("omitted data = %T, want map[string]any", scOmitted["data"])
+		}
+		omittedRows, ok := dataOmitted["findings"].([]any)
+		if !ok || len(omittedRows) != 12 {
+			t.Fatalf("omitted projected findings count = %d, want all 12", len(omittedRows))
+		}
+		omittedRow0, ok := omittedRows[0].(map[string]any)
+		if !ok {
+			t.Fatalf("omitted findings[0] = %T, want map[string]any", omittedRows[0])
+		}
+		if _, leaked := omittedRow0["details"]; leaked {
+			t.Errorf("unrequested details field leaked when call_tool omitted arguments")
+		}
 	})
+
+	t.Run("batch_call_tools_evicts_oversized_items_under_64kib_budget", func(t *testing.T) {
+		t.Parallel()
+		chunk := strings.Repeat("b", 26*1024)
+		coreSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			if err := json.NewEncoder(w).Encode(map[string]any{
+				"data": map[string]any{
+					"status": "ok",
+					"blob":   chunk,
+				},
+				"truth": map[string]any{
+					"level":     "authoritative",
+					"freshness": map[string]any{"state": "fresh"},
+				},
+				"error": nil,
+			}); err != nil {
+				t.Errorf("encode batch item response: %v", err)
+			}
+		}))
+		t.Cleanup(coreSrv.Close)
+
+		client, err := readcontract.NewClient(readcontract.DefaultConfig(coreSrv.URL, ""))
+		if err != nil {
+			t.Fatalf("NewClient() error = %v", err)
+		}
+		quiet := slog.New(slog.NewTextHandler(io.Discard, nil))
+		opts := dispatch.DefaultOptions()
+		opts.ResponseByteBudget = 64 * 1024
+		dispatchFunc := func(ctx context.Context, name string, args map[string]any, authHeader string) (any, error) {
+			result, err := dispatch.Dispatch(ctx, client, name, args, authHeader, quiet, opts)
+			if err != nil {
+				return nil, err
+			}
+			return dispatch.RenderToolResult(name, result), nil
+		}
+		srv := NewServer(registry.Definitions(), dispatchFunc, quiet, "eshu-mcp-test", "test",
+			WithRouterRanker(lexicalRanker), WithResponseByteBudget(64*1024))
+
+		res := callToolsCall(t, srv, "batch_call_tools", map[string]any{
+			"calls": []any{
+				map[string]any{"name": "get_index_status"},
+				map[string]any{"name": "get_hosted_readiness"},
+				map[string]any{"name": "get_collector_readiness"},
+			},
+		})
+		if res.IsError {
+			t.Fatalf("batch_call_tools returned whole-batch error instead of evicting oversized items: %+v", res)
+		}
+		wire, err := json.Marshal(res)
+		if err != nil {
+			t.Fatalf("marshal batch result: %v", err)
+		}
+		if len(wire) > 64*1024 {
+			t.Fatalf("batch wire bytes = %d, exceeds 64 KiB budget", len(wire))
+		}
+		sc, ok := res.StructuredContent.(map[string]any)
+		if !ok {
+			t.Fatalf("batch structuredContent = %T, want map[string]any", res.StructuredContent)
+		}
+		if sc["truncated"] != true {
+			t.Errorf("batch truncated = %v, want true", sc["truncated"])
+		}
+		results, ok := sc["results"].([]any)
+		if !ok || len(results) != 3 {
+			t.Fatalf("batch results = %#v, want 3 items", sc["results"])
+		}
+		succeeded, evicted := 0, 0
+		for i, rawItem := range results {
+			item, ok := rawItem.(map[string]any)
+			if !ok {
+				t.Fatalf("results[%d] = %T, want map[string]any", i, rawItem)
+			}
+			if item["isError"] == true {
+				evicted++
+				itemJSON, err := json.Marshal(item["result"])
+				if err != nil {
+					t.Fatalf("marshal evicted item %d: %v", i, err)
+				}
+				if !strings.Contains(string(itemJSON), "mcp_response_over_budget") {
+					t.Errorf("evicted item %d = %s, want mcp_response_over_budget", i, itemJSON)
+				}
+			} else {
+				succeeded++
+			}
+		}
+		if succeeded < 1 || evicted < 1 {
+			t.Errorf("batch outcomes succeeded=%d evicted=%d, want partial eviction with at least 1 success and 1 eviction", succeeded, evicted)
+		}
+	})
+}
+
+func TestNewServerWithResponseByteBudgetDoesNotReparseEnv(t *testing.T) {
+	t.Setenv(dispatch.ResponseByteBudgetEnv, "not-a-number")
+	var logBuf bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
+	srv := NewServer(registry.Definitions(), nil, logger, "eshu-mcp-test", "test", WithResponseByteBudget(32*1024))
+	if srv.byteBudget() != 32*1024 {
+		t.Fatalf("byteBudget() = %d, want 32768", srv.byteBudget())
+	}
+	if logBuf.Len() != 0 {
+		t.Errorf("NewServer with explicit WithResponseByteBudget logged env parse error: %s", logBuf.String())
+	}
 }
 
 func callToolsCall(t *testing.T, srv *Server, name string, args map[string]any) dispatch.ToolResult {

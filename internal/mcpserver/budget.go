@@ -49,12 +49,19 @@ func routerArguments(toolName string, args map[string]any) (map[string]any, fiel
 	case router.FindToolName:
 		return clean, set, nil
 	case router.CallToolName:
-		target, ok := clean["arguments"].(map[string]any)
-		if !ok {
-			return clean, fields.Set{}, nil
+		rawTarget, hasTarget := clean["arguments"]
+		var target map[string]any
+		if !hasTarget || rawTarget == nil {
+			target = map[string]any{}
+		} else {
+			var ok bool
+			target, ok = rawTarget.(map[string]any)
+			if !ok {
+				return clean, fields.Set{}, nil
+			}
+			target = maps.Clone(target)
 		}
 		if _, present := target[fields.ArgumentName]; !present {
-			target = maps.Clone(target)
 			target[fields.ArgumentName] = args[fields.ArgumentName]
 			clean["arguments"] = target
 		}
@@ -72,10 +79,17 @@ func routerArguments(toolName string, args map[string]any) (map[string]any, fiel
 				continue
 			}
 			itemCopy := maps.Clone(item)
-			target, _ := itemCopy["arguments"].(map[string]any)
-			if target == nil {
+			rawTarget, hasTarget := itemCopy["arguments"]
+			var target map[string]any
+			if !hasTarget || rawTarget == nil {
 				target = map[string]any{}
 			} else {
+				var ok bool
+				target, ok = rawTarget.(map[string]any)
+				if !ok {
+					clonedCalls[i] = itemCopy
+					continue
+				}
 				target = maps.Clone(target)
 			}
 			if _, present := target[fields.ArgumentName]; !present {

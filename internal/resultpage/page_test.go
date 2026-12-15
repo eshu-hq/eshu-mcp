@@ -20,6 +20,15 @@ func decode(t *testing.T, raw string) map[string]any {
 	return out
 }
 
+func mustMarshalJSON(t *testing.T, v any) string {
+	t.Helper()
+	raw, err := json.Marshal(v)
+	if err != nil {
+		t.Fatalf("json.Marshal(%T): %v", v, err)
+	}
+	return string(raw)
+}
+
 func TestCollection(t *testing.T) {
 	t.Parallel()
 
@@ -61,27 +70,32 @@ func TestTrimKeepsOffsetPrefixAndLeavesInputUntouched(t *testing.T) {
 		Tool: "list_x", Collection: "findings", Data: inData, Budget: 100,
 		Args: map[string]any{"offset": 10, "repo_id": "r"},
 		Size: func(d map[string]any, _ int) int {
-			return 40 * len(d["findings"].([]any))
+			rows, ok := d["findings"].([]any)
+			if !ok {
+				t.Errorf("findings = %T, want []any", d["findings"])
+				return 0
+			}
+			return 40 * len(rows)
 		},
 	})
 	if !ok || out.Returned != 2 || out.Available != 4 {
 		t.Fatalf("Trim() = (%+v, %v), want 2 of 4", out, ok)
 	}
-	got, _ := json.Marshal(out.Data["pagination"])
+	got := mustMarshalJSON(t, out.Data["pagination"])
 	want := `{"budget_trimmed":true,"has_more":true,"mode":"offset","next_args":{"offset":12},"returned":2,"suggested_rollup_tool":"count_x","total_count":99}`
-	if string(got) != want {
+	if got != want {
 		t.Errorf("pagination = %s, want %s", got, want)
 	}
 	if out.Data["next_offset"] != 12 || out.Data["count"] != 2 || out.Data["truncated"] != true {
 		t.Errorf("next_offset/count/truncated = %v/%v/%v", out.Data["next_offset"], out.Data["count"], out.Data["truncated"])
 	}
-	hints, _ := json.Marshal(out.Data["response_hints"])
-	if wantCall := `"recommended_next_calls":[{"arguments":{"offset":12,"repo_id":"r"},"tool":"list_x"}]`; !strings.Contains(string(hints), wantCall) {
+	hints := mustMarshalJSON(t, out.Data["response_hints"])
+	if wantCall := `"recommended_next_calls":[{"arguments":{"offset":12,"repo_id":"r"},"tool":"list_x"}]`; !strings.Contains(hints, wantCall) {
 		t.Errorf("response_hints = %s, want %s", hints, wantCall)
 	}
-	after, _ := json.Marshal(inData)
-	before, _ := json.Marshal(decode(t, raw))
-	if string(after) != string(before) {
+	after := mustMarshalJSON(t, inData)
+	before := mustMarshalJSON(t, decode(t, raw))
+	if after != before {
 		t.Error("Trim mutated its input")
 	}
 }
@@ -94,7 +108,10 @@ func TestAnnotate(t *testing.T) {
 	if !ok {
 		t.Fatal("Annotate() = false for a truncated response")
 	}
-	hints := got["response_hints"].(map[string]any)
+	hints, ok := got["response_hints"].(map[string]any)
+	if !ok {
+		t.Fatalf("response_hints = %T, want map[string]any", got["response_hints"])
+	}
 	if hints["fields_hint"] == nil || hints["suggested_rollup_tool"] != "count_x" {
 		t.Errorf("hints = %#v", hints)
 	}

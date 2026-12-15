@@ -403,11 +403,11 @@ func TestBatchCallPerCallAndAggregateByteBudget(t *testing.T) {
 		t.Errorf("resTiny lacks mcp_response_over_budget: %s", tinyWire)
 	}
 
-	// 4. Default 256 KiB aggregate cap holds on full-scale payloads.
+	// 4. Default 64 KiB aggregate cap holds on full-scale payloads by evicting oversized items.
 	defaultEngine := NewEngine(Config{Registry: registry.Definitions(), Logger: quietRouterLogger()})
-	res256 := defaultEngine.BatchCall(context.Background(), Request{
+	res64 := defaultEngine.BatchCall(context.Background(), Request{
 		Dispatch: func(_ context.Context, _ string, _ map[string]any) (any, error) {
-			return map[string]any{"chunk": strings.Repeat("Z", 70*1024)}, nil
+			return map[string]any{"chunk": strings.Repeat("Z", 26*1024)}, nil
 		},
 	}, map[string]any{
 		"calls": []any{
@@ -416,12 +416,15 @@ func TestBatchCallPerCallAndAggregateByteBudget(t *testing.T) {
 			map[string]any{"name": "get_collector_readiness"},
 		},
 	})
-	wire256, err := json.Marshal(res256)
+	wire64, err := json.Marshal(res64)
 	if err != nil {
-		t.Fatalf("marshal res256: %v", err)
+		t.Fatalf("marshal res64: %v", err)
 	}
-	if len(wire256) > DefaultBatchResponseByteBudget {
-		t.Fatalf("256 KiB batch wire bytes = %d, exceeds %d", len(wire256), DefaultBatchResponseByteBudget)
+	if len(wire64) > DefaultBatchResponseByteBudget {
+		t.Fatalf("64 KiB batch wire bytes = %d, exceeds %d", len(wire64), DefaultBatchResponseByteBudget)
+	}
+	if res64.IsError {
+		t.Fatalf("64 KiB batch returned whole-batch error, want partial eviction: %s", wire64)
 	}
 }
 

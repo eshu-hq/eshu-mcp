@@ -11,6 +11,7 @@ import (
 	"sync"
 
 	registry "github.com/eshu-hq/eshu-mcp"
+	"github.com/eshu-hq/eshu-mcp/internal/fields"
 	"github.com/eshu-hq/eshu-mcp/internal/rankwalk"
 	"github.com/eshu-hq/eshu-mcp/internal/resultpage"
 	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
@@ -35,8 +36,14 @@ const offsetProbe = 7919
 var offsetArguments = sync.OnceValue(func() map[string]int {
 	out := map[string]int{}
 	for _, tool := range registry.Definitions() {
-		schema, _ := tool.InputSchema.(map[string]any)
-		properties, _ := schema["properties"].(map[string]any)
+		schema, ok := tool.InputSchema.(map[string]any)
+		if !ok {
+			continue
+		}
+		properties, ok := schema["properties"].(map[string]any)
+		if !ok {
+			continue
+		}
 		offset, ok := properties["offset"].(map[string]any)
 		if !ok {
 			continue
@@ -79,7 +86,11 @@ func trimToBudgetPage(result *Result, toolName string, budget int) (budgetPage, 
 	if !ok {
 		return budgetPage{}, false
 	}
-	collection, maxOffset, ok := pagingPlan(toolName, data, result.Args)
+	probeArgs := result.RouteArgs
+	if probeArgs == nil {
+		probeArgs = result.Args
+	}
+	collection, maxOffset, ok := pagingPlan(toolName, data, probeArgs)
 	if !ok {
 		return budgetPage{}, false
 	}
@@ -187,6 +198,7 @@ func routeForwardsOffset(toolName string, args map[string]any) bool {
 	if probe == nil {
 		probe = map[string]any{}
 	}
+	delete(probe, fields.ArgumentName)
 	probe["offset"] = float64(offsetProbe)
 	route, err := ResolveRoute(toolName, probe)
 	if err != nil {
