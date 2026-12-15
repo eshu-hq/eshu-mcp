@@ -196,6 +196,9 @@ func TestKubernetesLiveRouteKeysDeclaredInSchema(t *testing.T) {
 			emitted["object_id"] = true
 		}
 		for key := range props {
+			if key == "fields" {
+				continue
+			}
 			if !emitted[key] {
 				t.Errorf("%s declares %q but the route never sends it", name, key)
 			}

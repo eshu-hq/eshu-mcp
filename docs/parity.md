@@ -39,7 +39,7 @@ instead of trusting the seed script's memory).
   description refreshes on `list_collectors` and
   `list_runtime_version_declarations`.
 - Envelope MIME `application/eshu.envelope+json`, dispatch timeout `30s`,
-  response budget 262144 bytes, router limits 5/10: equal to the source
+  response budget 65536 bytes, router limits 5/10: equal to the source
   census pins.
 
 The prior seed (2026-10-29, source `9922b49`, 173 tools with the

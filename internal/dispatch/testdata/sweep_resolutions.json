@@ -2475,7 +2475,11 @@
       "body": null,
       "label": "default",
       "method": "GET",
-      "path": "/api/v0/status/collectors"
+      "path": "/api/v0/status/collectors",
+      "query": {
+        "limit": "100",
+        "offset": "0"
+      }
     }
   ],
   "list_component_extensions": [

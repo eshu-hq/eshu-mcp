@@ -5,8 +5,11 @@ package dispatch
 
 import (
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/eshu-hq/eshu-mcp/internal/fields"
 )
 
 // largePaginationPageThreshold is the inclusive page-count boundary separating
@@ -222,18 +225,93 @@ func hasLegacyNextCursor(data map[string]any) bool {
 	}
 }
 
+// candidateListArrayKeys lists primary ordered row-slice keys across Eshu list
+// endpoints in priority order for legacy pagination summaries.
+var candidateListArrayKeys = []string{
+	"results",
+	"findings",
+	"drift_findings",
+	"reconciliations",
+	"resources",
+	"checks",
+	"items",
+	"matches",
+	"correlations",
+	"identities",
+	"attachments",
+	"records",
+	"providers",
+	"modules",
+	"repositories",
+	"endpoints",
+	"observations",
+	"entries",
+	"rows",
+	"ownership",
+	"dependencies",
+	"chains",
+	"gaps",
+	"paths",
+	"declarations",
+	"consumers",
+	"evidence",
+	"hosts",
+	"workflows",
+	"playbooks",
+}
+
 func legacyPrimaryRowSlice(data map[string]any) ([]any, bool) {
 	if data == nil {
 		return nil, false
 	}
-	for _, key := range candidateListArrayKeys {
+	seen := make(map[string]bool, len(candidateListArrayKeys))
+	var emptyFallback []any
+	hasEmptyFallback := false
+	checkKey := func(key string) ([]any, bool) {
 		rows, ok := data[key].([]any)
 		if !ok || !allMapRows(rows) {
-			continue
+			return nil, false
 		}
-		return rows, true
+		if len(rows) > 0 {
+			return rows, true
+		}
+		if !hasEmptyFallback {
+			emptyFallback = rows
+			hasEmptyFallback = true
+		}
+		return nil, false
+	}
+	for _, key := range candidateListArrayKeys {
+		seen[key] = true
+		if rows, ok := checkKey(key); ok {
+			return rows, true
+		}
+	}
+	extraKeys := make([]string, 0, len(data))
+	for key := range data {
+		if !seen[key] && fields.IsCollectionKey(key) {
+			extraKeys = append(extraKeys, key)
+		}
+	}
+	sort.Strings(extraKeys)
+	for _, key := range extraKeys {
+		if rows, ok := checkKey(key); ok {
+			return rows, true
+		}
+	}
+	if hasEmptyFallback {
+		return emptyFallback, true
 	}
 	return nil, false
+}
+
+func allMapRows(rows []any) bool {
+	for _, row := range rows {
+		if _, ok := row.(map[string]any); !ok {
+			return false
+		}
+	}
+	return true
 }
 
 func legacyContinuationName(hasNextCursor, hasNextOffset bool) string {

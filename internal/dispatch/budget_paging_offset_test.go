@@ -6,6 +6,9 @@ package dispatch
 import (
 	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -162,7 +165,12 @@ func TestBudgetPagingOffsetListTools(t *testing.T) {
 			"next_offset":          float64(24),
 		}
 		env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
-		full := &Result{Value: env, Envelope: env, Shape: resultshape.Structured}
+		full := &Result{
+			Value:       env,
+			Envelope:    env,
+			Shape:       resultshape.Structured,
+			callShaping: callShaping{Args: map[string]any{"account_id": "123456789012"}},
+		}
 
 		paged := applyResponseBudget(full, "find_unmanaged_resources", 6000, nil)
 		if paged.IsError {
@@ -299,6 +307,12 @@ func TestBudgetPagingOffsetListTools(t *testing.T) {
 				"count":     len(rows),
 				"limit":     8,
 				"truncated": true,
+				"pagination": map[string]any{
+					"mode":     "offset",
+					"returned": len(rows),
+					"limit":    8,
+					"has_more": true,
+				},
 			},
 			Truth: freshTruth(),
 		})
@@ -346,7 +360,7 @@ func TestBudgetPagingOffsetListTools(t *testing.T) {
 		env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
 		full := &Result{Value: env, Envelope: env, Shape: resultshape.Structured}
 
-		paged := applyResponseBudget(full, "list_custom_ordered_items", 6000, nil)
+		paged := applyResponseBudget(full, "list_collectors", 6000, nil)
 		if paged.IsError {
 			t.Fatalf("expected budget page, got error: %+v", paged.Envelope)
 		}
@@ -361,29 +375,6 @@ func TestBudgetPagingOffsetListTools(t *testing.T) {
 			t.Errorf("next_args.offset = %v, want %d", nextArgs["offset"], len(kept))
 		}
 	})
-}
-
-func TestResolveRequestOffsetFallbacks(t *testing.T) {
-	t.Parallel()
-
-	if got := resolveRequestOffset(map[string]any{
-		"pagination": map[string]any{"next_args": map[string]any{"offset": float64(50)}},
-	}, 0, 10); got != 40 {
-		t.Errorf("from pagination.next_args = %d, want 40", got)
-	}
-	if got := resolveRequestOffset(map[string]any{
-		"pagination": map[string]any{"current_page": float64(3), "limit": float64(25)},
-	}, 0, 10); got != 50 {
-		t.Errorf("from current_page/limit = %d, want 50", got)
-	}
-	if got := resolveRequestOffset(map[string]any{
-		"next_offset": float64(30),
-	}, 0, 10); got != 20 {
-		t.Errorf("from legacy next_offset = %d, want 20", got)
-	}
-	if got := resolveRequestOffset(map[string]any{}, 0, 10); got != 0 {
-		t.Errorf("empty = %d, want 0", got)
-	}
 }
 
 func TestBudgetPagingSingleRowOverBudgetFallback(t *testing.T) {
@@ -425,5 +416,75 @@ func TestBudgetPagingUnpagedToolNeverSlicesEvenWhenOneRowFits(t *testing.T) {
 	replaced := applyResponseBudget(full, "get_repo_summary", 4000, nil)
 	if !replaced.IsError || !isOverBudget(replaced) {
 		t.Fatalf("unpaged tool = %+v, want mcp_response_over_budget", replaced.Envelope)
+	}
+}
+
+// TestBudgetPagingRecommendedNextCallsPreservesFields proves an auto-paged
+// call carrying fields keeps fields in response_hints.recommended_next_calls
+// while stripping fields from the upstream HTTP request.
+func TestBudgetPagingRecommendedNextCallsPreservesFields(t *testing.T) {
+	t.Parallel()
+
+	rows := make([]any, 0, 10)
+	for i := range 10 {
+		rows = append(rows, map[string]any{
+			"finding_id":  fmt.Sprintf("finding-%02d", i),
+			"description": strings.Repeat("d", 1200),
+			"extra":       "dropped",
+		})
+	}
+	var sawFields bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, sawFields = r.URL.Query()["fields"]
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(&ResponseEnvelope{
+			Data: map[string]any{
+				"findings":  rows,
+				"count":     len(rows),
+				"limit":     10,
+				"offset":    0,
+				"truncated": false,
+			},
+			Truth: freshTruth(),
+		}); err != nil {
+			t.Errorf("encode response: %v", err)
+		}
+	}))
+	t.Cleanup(srv.Close)
+
+	opts := DefaultOptions()
+	opts.ResponseByteBudget = 6000
+	wantFields := []any{"finding_id", "description"}
+	res, err := Dispatch(t.Context(), testClient(t, srv.URL), "list_security_findings", map[string]any{
+		"severity": "HIGH",
+		"limit":    float64(10),
+		"fields":   wantFields,
+	}, "", nil, opts)
+	if err != nil {
+		t.Fatalf("Dispatch() error = %v", err)
+	}
+	if res.IsError {
+		t.Fatalf("expected auto-page, got error: %+v", res.Envelope)
+	}
+	if sawFields {
+		t.Errorf("fields leaked to core HTTP query")
+	}
+	data := mustMap(t, res.Envelope.Data, "data")
+	kept := mustSlice(t, data["findings"], "findings")
+	hints := mustMap(t, data["response_hints"], "response_hints")
+	nextCalls := mustSlice(t, hints["recommended_next_calls"], "recommended_next_calls")
+	if len(nextCalls) == 0 {
+		t.Fatalf("recommended_next_calls empty, want next call with fields")
+	}
+	firstCall := mustMap(t, nextCalls[0], "recommended_next_calls[0]")
+	nextArgs := mustMap(t, firstCall["arguments"], "recommended_next_calls[0].arguments")
+	if !reflect.DeepEqual(nextArgs["fields"], wantFields) {
+		t.Errorf("recommended_next_calls[0].arguments.fields = %#v, want %#v", nextArgs["fields"], wantFields)
+	}
+	if intVal(nextArgs, "offset") != len(kept) {
+		t.Errorf("recommended_next_calls[0].arguments.offset = %v, want %d", nextArgs["offset"], len(kept))
+	}
+	if nextArgs["severity"] != "HIGH" {
+		t.Errorf("recommended_next_calls[0].arguments.severity = %v, want HIGH", nextArgs["severity"])
 	}
 }

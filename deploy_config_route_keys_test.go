@@ -53,8 +53,11 @@ func TestDeploymentConfigInventoryCoversRouteReadKeys(t *testing.T) {
 	}
 
 	props := schemaProperties(t, tool)
-	if len(props) != len(keys) {
-		t.Errorf("Definition(%s) declares %d properties, want %d matching route reads", name, len(props), len(keys))
+	if len(props) != len(keys)+1 {
+		t.Errorf("Definition(%s) declares %d properties, want %d matching route reads plus universal fields", name, len(props), len(keys)+1)
+	}
+	if _, hasFields := props["fields"]; !hasFields {
+		t.Errorf("Definition(%s) omits universal fields property", name)
 	}
 	for _, key := range keys {
 		if _, ok := props[key]; !ok {

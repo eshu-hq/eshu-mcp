@@ -93,20 +93,22 @@ func TestClassifyOutcomeCountsRawOverBudget(t *testing.T) {
 	}
 }
 
-// TestDispatchBudgetsStayAligned relates the two 256 KiB caps so they cannot
-// drift apart unnoticed: the wire read cap owns the bytes on the wire, the
-// render budget owns the rendered result, and production keeps them equal.
-// A zero dispatch budget disables the render guard; that path is covered by
-// TestRawOverBudgetZeroDispatchBudgetKeepsEnvelope, not by this pin.
+// TestDispatchBudgetsStayAligned relates the 64 KiB MCP render budget and the
+// 256 KiB raw HTTP wire read cap so they cannot drift apart unnoticed: core
+// HTTP responses up to 256 KiB are read so fields projection and generic
+// offset auto-paging can shrink them before the 64 KiB MCP wire guard applies.
 func TestDispatchBudgetsStayAligned(t *testing.T) {
 	t.Parallel()
 
-	if defaultToolResponseByteBudget != readcontract.DefaultResponseByteBudget {
-		t.Errorf("defaultToolResponseByteBudget = %d, want the read cap %d",
-			defaultToolResponseByteBudget, readcontract.DefaultResponseByteBudget)
+	if defaultToolResponseByteBudget != 64*1024 {
+		t.Errorf("defaultToolResponseByteBudget = %d, want 64 KiB", defaultToolResponseByteBudget)
 	}
-	if defaultToolResponseByteBudget != 256*1024 {
-		t.Errorf("defaultToolResponseByteBudget = %d, want 256 KiB", defaultToolResponseByteBudget)
+	if readcontract.DefaultResponseByteBudget != 256*1024 {
+		t.Errorf("readcontract.DefaultResponseByteBudget = %d, want 256 KiB", readcontract.DefaultResponseByteBudget)
+	}
+	if defaultToolResponseByteBudget > readcontract.DefaultResponseByteBudget {
+		t.Errorf("MCP render budget %d exceeds raw read cap %d",
+			defaultToolResponseByteBudget, readcontract.DefaultResponseByteBudget)
 	}
 }
 

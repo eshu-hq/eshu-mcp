@@ -19,7 +19,9 @@ func TestDevSecOps106NewToolsCoverRouteReadKeys(t *testing.T) {
 		const name = "count_security_findings"
 		keys := []string{
 			"group_by", "account_id", "region", "source_service", "category",
+			"finding_type", "since",
 			"severity", "status", "exploit_available", "fix_available", "deduped_only",
+			"limit", "offset",
 		}
 		tool, ok := Definition(name)
 		if !ok {
@@ -30,7 +32,7 @@ func TestDevSecOps106NewToolsCoverRouteReadKeys(t *testing.T) {
 		if req := RequiredArguments(name); len(req) != 0 {
 			t.Errorf("RequiredArguments(%s) = %v, want empty", name, req)
 		}
-		wantDesc := "Summarize materialized cloud security findings grouped by account_id (default), source_service, severity, finding_type, resource_type, or category via GET /api/v0/security/findings/summary without paging individual rows. Supports full filter parity with list_security_findings (account_id, region, source_service, category, severity, status, exploit_available, fix_available, deduped_only) and returns per-group severity breakdowns plus exploit_available, fix_available, and cross_tool_deduped totals with honest truth.omissions. Performs warning-backed active-generation AWS aws_warning coverage inspection for GuardDuty, Security Hub, and Inspector v2 only (not AWS Config), scoped by caller grants and account_id, region, and source_service filters: truth.omissions includes source-service-scoped coverage.unread (active scopes that did not read a finding service, e.g. ClaimBudgetExhausted with empty effect or Load, loader-failed, whole-service service_skipped, *-findings-unavailable, or *-account-status-unavailable; also downgrades truth.freshness.state from fresh to stale with cause missing_collector_completion), coverage.capped (configured finding caps or finding-list pagination caps/cycles: pagination-cap-truncated or pagination-token-cycle, emission-stream-gated for Inspector v2; counts are lower bounds), coverage.not_subscribed (source service not subscribed on active scopes, distinguishing unsubscribed from zero findings even when total_findings is zero), coverage.scopes_truncated and coverage.warnings_truncated (inspection bounds hit), and coverage (non-fatal coverage store error, downgrading fresh to stale). Because coverage omissions are warning-backed, scopes without an active generation or without matching aws_warning facts emit no coverage omission, Inspector v2 DISABLED accounts and zero-detector GuardDuty regions emit no warning and are not reported as coverage.not_subscribed, count-aggregation metadata warnings (ListFindingAggregations) are excluded, and with Security Hub cross-region aggregation enabled, warnings are recorded on the aggregator region scope, so filtering only by a linked region does not surface them."
+		wantDesc := "Summarize materialized cloud security findings grouped by account_id (default), source_service, severity, finding_type, resource_type, or category via GET /api/v0/security/findings/summary without paging individual rows. Supports full filter parity with list_security_findings (account_id, region, source_service, category, finding_type, since, severity, status, exploit_available, fix_available, deduped_only) with bounded limit (1..200, default 50) and offset (0..10000) group pagination and returns per-group severity breakdowns plus exploit_available, fix_available, and cross_tool_deduped totals with honest truth.omissions. Performs warning-backed active-generation AWS aws_warning coverage inspection for GuardDuty, Security Hub, and Inspector v2 only (not AWS Config), scoped by caller grants and account_id, region, and source_service filters: truth.omissions includes source-service-scoped coverage.unread (active scopes that did not read a finding service, e.g. ClaimBudgetExhausted with empty effect or Load, loader-failed, whole-service service_skipped, *-findings-unavailable, or *-account-status-unavailable; also downgrades truth.freshness.state from fresh to stale with cause missing_collector_completion), coverage.capped (configured finding caps or finding-list pagination caps/cycles: pagination-cap-truncated or pagination-token-cycle, emission-stream-gated for Inspector v2; counts are lower bounds), coverage.not_subscribed (source service not subscribed on active scopes, distinguishing unsubscribed from zero findings even when total_findings is zero), coverage.scopes_truncated and coverage.warnings_truncated (inspection bounds hit), and coverage (non-fatal coverage store error, downgrading fresh to stale). Because coverage omissions are warning-backed, scopes without an active generation or without matching aws_warning facts emit no coverage omission, Inspector v2 DISABLED accounts and zero-detector GuardDuty regions emit no warning and are not reported as coverage.not_subscribed, count-aggregation metadata warnings (ListFindingAggregations) are excluded, and with Security Hub cross-region aggregation enabled, warnings are recorded on the aggregator region scope, so filtering only by a linked region does not surface them."
 		if tool.Description != wantDesc {
 			t.Errorf("Definition(%s) description mismatch:\n got: %q\nwant: %q", name, tool.Description, wantDesc)
 		}
@@ -39,8 +41,11 @@ func TestDevSecOps106NewToolsCoverRouteReadKeys(t *testing.T) {
 			t.Errorf("%s additionalProperties = %#v, want false", name, extra)
 		}
 		props := schemaProperties(t, tool)
-		if len(props) != len(keys) {
-			t.Errorf("%s declares %d properties, want %d", name, len(props), len(keys))
+		if len(props) != len(keys)+1 {
+			t.Errorf("%s declares %d properties, want %d (route keys plus universal fields)", name, len(props), len(keys)+1)
+		}
+		if _, hasFields := props["fields"]; !hasFields {
+			t.Errorf("%s missing universal fields property", name)
 		}
 		for _, k := range keys {
 			raw, exists := props[k]
@@ -83,8 +88,11 @@ func TestDevSecOps106NewToolsCoverRouteReadKeys(t *testing.T) {
 			t.Errorf("%s additionalProperties = %#v, want false", name, extra)
 		}
 		props := schemaProperties(t, tool)
-		if len(props) != 1 {
-			t.Errorf("%s declares %d properties, want 1", name, len(props))
+		if len(props) != 2 {
+			t.Errorf("%s declares %d properties, want 2 (cve_id, fields)", name, len(props))
+		}
+		if _, hasFields := props["fields"]; !hasFields {
+			t.Errorf("%s missing universal fields property", name)
 		}
 		cveProp, ok := props["cve_id"].(map[string]any)
 		if !ok || cveProp["type"] != "string" || cveProp["pattern"] != "^[Cc][Vv][Ee]-[0-9]{4}-[0-9]{4,}$" {
@@ -109,8 +117,11 @@ func TestDevSecOps106NewToolsCoverRouteReadKeys(t *testing.T) {
 			t.Errorf("%s additionalProperties = %#v, want false", name, extra)
 		}
 		props := schemaProperties(t, tool)
-		if len(props) != 2 {
-			t.Errorf("%s declares %d properties, want 2", name, len(props))
+		if len(props) != 3 {
+			t.Errorf("%s declares %d properties, want 3 (account_id, environment, fields)", name, len(props))
+		}
+		if _, hasFields := props["fields"]; !hasFields {
+			t.Errorf("%s missing universal fields property", name)
 		}
 		for _, k := range []string{"account_id", "environment"} {
 			if pm, ok := props[k].(map[string]any); !ok || pm["type"] != "string" {
@@ -136,8 +147,11 @@ func TestDevSecOps106NewToolsCoverRouteReadKeys(t *testing.T) {
 			t.Errorf("%s additionalProperties = %#v, want false", name, extra)
 		}
 		props := schemaProperties(t, tool)
-		if len(props) != 3 {
-			t.Errorf("%s declares %d properties, want 3", name, len(props))
+		if len(props) != 4 {
+			t.Errorf("%s declares %d properties, want 4 (account_id, environment, limit, fields)", name, len(props))
+		}
+		if _, hasFields := props["fields"]; !hasFields {
+			t.Errorf("%s missing universal fields property", name)
 		}
 		assertIntBounds(t, name, props, "limit", float64(10), 1, 50)
 		for _, k := range []string{"account_id", "environment"} {

@@ -231,6 +231,9 @@ func TestDeploymentConfigInventoryRouteForwardedKeysDeclaredInSchema(t *testing.
 		}
 	}
 	for pk := range props {
+		if pk == "fields" {
+			continue
+		}
 		if _, emitted := body[pk]; !emitted {
 			t.Errorf("%s schema declares property %q that ResolveRoute did not emit", tool, pk)
 		}

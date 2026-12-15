@@ -20,13 +20,14 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
 import parity_overlays_wave_c as overlay  # noqa: E402
+from test_render_135 import strip_135_overlay  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def strip_wave_c_overlay(defs_doc):
     """Return a copy of defs_doc with the Wave C overlay reverted to pre-#12709/#12710/#12711."""
-    defs = copy.deepcopy(defs_doc)
+    defs = strip_135_overlay(defs_doc)
     for tool in defs.get("registry_tools", []):
         name = tool.get("name")
         props = tool.get("inputSchema", {}).get("properties", {})

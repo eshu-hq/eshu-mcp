@@ -32,8 +32,11 @@ func TestRepoWorkingContextCoversRouteReadKeys(t *testing.T) {
 		t.Errorf("Definition(%s) additionalProperties = %#v (present=%v), want false", name, extra, hasExtra)
 	}
 	props := schemaProperties(t, tool)
-	if len(props) != 2 {
-		t.Errorf("Definition(%s) declares %d properties, want 2 (repo_id, environment)", name, len(props))
+	if len(props) != 3 {
+		t.Errorf("Definition(%s) declares %d properties, want 3 (repo_id, environment, fields)", name, len(props))
+	}
+	if _, hasFields := props["fields"]; !hasFields {
+		t.Errorf("Definition(%s) missing universal fields property", name)
 	}
 	for _, key := range []string{"repo_id", "environment"} {
 		propMap, ok := props[key].(map[string]any)

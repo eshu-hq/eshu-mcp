@@ -16,8 +16,8 @@ const (
 	// DefaultBatchCallTimeout bounds each individual tool call in batch_call_tools.
 	DefaultBatchCallTimeout = readcontract.DefaultTimeout
 	// DefaultBatchResponseByteBudget caps the aggregate serialized wire bytes of a
-	// batch_call_tools response, matching the canonical 256 KiB dispatch budget.
-	DefaultBatchResponseByteBudget = readcontract.DefaultResponseByteBudget
+	// batch_call_tools response, matching the canonical 64 KiB MCP response budget.
+	DefaultBatchResponseByteBudget = 64 * 1024
 )
 
 type batchCallItem struct {
@@ -41,7 +41,7 @@ type batchResponse struct {
 // call bounds, executes the calls concurrently with bounded concurrency
 // (<= MaxBatchCalls) forwarding the caller's auth/session context per call,
 // preserves original input order with partial failure isolation, and enforces
-// per-call and aggregate 256 KiB response byte budgets.
+// per-call and aggregate response byte budgets (64 KiB by default).
 func (e *Engine) BatchCall(ctx context.Context, req Request, args map[string]any) ToolResult {
 	if errs, truncated := ValidateArgumentsDetail(toolSchema(BatchCallToolName), args); len(errs) != 0 {
 		return invalidArgumentsResult(BatchCallToolName, errs, truncated)

@@ -21,6 +21,7 @@ wait until you have a reason. For a walkthrough, see
 | `ESHU_MCP_TOOL_SURFACE` (env) | No | `full` | `full`, `router`, or `core_router`. Controls what `tools/list` advertises |
 | `ESHU_MCP_RESULT_SHAPE` (env) | No | `dual` | `dual` or `structured`. Controls the tool-result layout |
 | `ESHU_MCP_QUERY_PROFILE` (env) | No | empty | Exactly `production` hides the production-hidden tools |
+| `ESHU_MCP_RESPONSE_BYTE_BUDGET` (env) | No | `65536` | Max serialized MCP tool-result wire bytes (64 KiB default). Positive whole number |
 | `ESHU_MCP_MAX_SSE_SESSIONS_PER_PRINCIPAL` (env) | No | `32` | Open SSE sessions per identity. Positive whole number |
 | `ESHU_MCP_MAX_SSE_SESSIONS_TOTAL` (env) | No | `2048` | Open SSE sessions for the whole process. Positive whole number |
 
@@ -99,21 +100,35 @@ leave them alone until `/healthz` tells you not to.
 
 ## Response budgets
 
-Two 256 KiB limits guard a dispatch, in order. Neither is configurable;
-both are pinned by tests and must stay equal
-(`TestDispatchBudgetsStayAligned`).
+Two limits guard a dispatch, in order, and `TestDispatchBudgetsStayAligned`
+pins the default MCP wire budget below the raw HTTP read cap:
 
-1. The raw read cap (`DefaultResponseByteBudget` in
-   `internal/readcontract`) guards the wire bytes of the core body. When
-   the body exceeds it, the read fails before parsing and the caller gets
-   the same `mcp_response_over_budget` envelope as the render budget:
-   tool name, the cap, and the budget guidance. The true size is unknown
-   beyond the cap, so the envelope reports at least cap + 1, never the
-   body itself.
-2. The render budget (`defaultToolResponseByteBudget` in
-   `internal/dispatch`) guards the rendered tool result. A result that
-   does not fit is paged (`budgetPagedTools`) or replaced by the same
-   envelope.
-
-A body of exactly 256 KiB passes the first limit; what happens next
-depends on the rendered size, exactly as before.
+1. The raw HTTP read cap (`DefaultResponseByteBudget` = 256 KiB in
+   `internal/readcontract`, raised automatically when
+   `ESHU_MCP_RESPONSE_BYTE_BUDGET` is larger) guards the wire bytes read
+   from core before parsing. Keeping the raw cap at 256 KiB allows larger
+   core replies to be read so universal `fields` projection and generic
+   offset auto-paging can shrink them before the MCP wire guard fires.
+   When a core body exceeds the raw cap, the read fails before parsing and
+   the caller gets `mcp_response_over_budget` reporting at least cap + 1,
+   never echoing the body.
+2. The MCP wire render budget (`defaultToolResponseByteBudget` = 64 KiB /
+   65,536 bytes in `internal/dispatch`, configurable via
+   `ESHU_MCP_RESPONSE_BYTE_BUDGET`) guards every serialized `tools/call`
+   result, including router tools and `batch_call_tools` aggregate
+   responses. Before sizing, optional universal `fields` projection
+   (`[]string`, up to 64 dot-paths) shrinks rows and buckets while
+   preserving pagination and truth metadata (stripped before core HTTP
+   routing). If the rendered result still exceeds the budget:
+   - Under `dual` shape (or a two-copy router answer), dropping the
+     duplicate copy is tried first.
+   - If still over budget and the response is provably offset-paged (the
+     schema declares `offset`, the selected route forwards `offset`, and
+     `internal/resultpage` identifies the row collection) — or is one of
+     the legacy code/content search tools — generic offset auto-paging
+     trims it to the largest page of whole rows that fits and attaches
+     `budget_page`, `next_offset`, and `response_hints` (including
+     `recommended_next_calls` preserving `fields`).
+   - Otherwise, `mcp_response_over_budget` replaces the result
+     (`batch_call_tools` first evicts its largest item(s) to fit the
+     configured aggregate budget before returning a whole-batch error).

@@ -16,11 +16,13 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 	"sync"
 	"time"
 
 	registry "github.com/eshu-hq/eshu-mcp"
 	"github.com/eshu-hq/eshu-mcp/internal/dispatch"
+	"github.com/eshu-hq/eshu-mcp/internal/fields"
 	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
 	"github.com/eshu-hq/eshu-mcp/internal/router"
 )
@@ -63,12 +65,15 @@ type Server struct {
 	estateCache    *estateContextCache
 
 	router router.Host
+
+	// responseByteBudget caps every tools/call result (see byteBudget).
+	responseByteBudget int
 }
 
 // NewServer creates an MCP server over the given Dispatcher. tools is the
 // served registry before surface selection; pass the profile-filtered list.
 // name and version identify this build in initialize.
-func NewServer(tools []registry.ToolDefinition, dispatch Dispatcher, logger *slog.Logger, name, version string, opts ...ServerOption) *Server {
+func NewServer(tools []registry.ToolDefinition, dispatchFn Dispatcher, logger *slog.Logger, name, version string, opts ...ServerOption) *Server {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -77,13 +82,16 @@ func NewServer(tools []registry.ToolDefinition, dispatch Dispatcher, logger *slo
 		name:               name,
 		version:            version,
 		logger:             logger,
-		dispatch:           dispatch,
+		dispatch:           dispatchFn,
 		sessions:           make(map[string]*sseSession),
 		streamableSessions: newStreamableSessionStore(logger),
 		estateCache:        newEstateContextCache(),
 	}
 	for _, opt := range opts {
 		opt(s)
+	}
+	if s.responseByteBudget <= 0 {
+		s.responseByteBudget = dispatch.ResponseByteBudgetFromEnv(os.Getenv(dispatch.ResponseByteBudgetEnv), logger)
 	}
 	s.router.Prepare(s.tools, s.logger)
 	return s
@@ -368,10 +376,11 @@ func (s *Server) callTool(ctx context.Context, params mcpToolCallParams, authHea
 		mode = resultshape.OrDual(override)
 	}
 	ctx = resultshape.WithOverride(ctx, mode)
+	budget := s.byteBudget()
 	run := func(ctx context.Context, name string, args map[string]any) (any, error) {
 		result, err := s.dispatch(ctx, name, args, authHeader)
 		if err != nil {
-			return dispatch.ToolErrorResultForCall(mode, name, err, s.logger, dispatch.DefaultOptions().ResponseByteBudget), nil
+			return dispatch.ToolErrorResultForCall(mode, name, err, s.logger, budget), nil
 		}
 		if rendered, ok := result.(dispatch.ToolResult); ok {
 			return rendered, nil
@@ -385,16 +394,25 @@ func (s *Server) callTool(ctx context.Context, params mcpToolCallParams, authHea
 		// with the same mcp_router_invalid_arguments result (eshu-hq/eshu-mcp#86, #109).
 		canonicalArgs, invalid := router.PrepareDirectCall(s.tools, params.Name, params.Arguments)
 		if invalid != nil {
-			return *invalid
+			return boundRouterResult(mode, params.Name, *invalid, fields.Set{}, s.logger, budget)
 		}
 		result, runErr := run(ctx, params.Name, canonicalArgs)
 		if runErr != nil {
-			return dispatch.ToolErrorResultForCall(mode, params.Name, runErr, s.logger, dispatch.DefaultOptions().ResponseByteBudget)
+			return dispatch.ToolErrorResultForCall(mode, params.Name, runErr, s.logger, budget)
 		}
 		return result
 	}
+	args, fieldSet, err := routerArguments(params.Name, params.Arguments)
+	if err != nil {
+		return dispatch.RenderToolResult(params.Name, dispatch.InvalidFieldsResult(mode, params.Name, err, s.logger, budget))
+	}
 	newConfig := func() router.Config {
-		return router.Config{Registry: s.tools, Resolve: dispatch.ResolveRoute, Logger: s.logger}
+		return router.Config{
+			Registry:                s.tools,
+			Resolve:                 dispatch.ResolveRoute,
+			BatchResponseByteBudget: budget,
+			Logger:                  s.logger,
+		}
 	}
 	req := router.Request{
 		Visible:    s.tools,
@@ -402,7 +420,8 @@ func (s *Server) callTool(ctx context.Context, params mcpToolCallParams, authHea
 		AuthHeader: authHeader,
 		Dispatch:   run,
 	}
-	return s.router.Serve(ctx, newConfig, req, params.Name, params.Arguments)
+	out := s.router.Serve(ctx, newConfig, req, params.Name, args)
+	return boundRouterResult(mode, params.Name, out, fieldSet, s.logger, budget)
 }
 
 func (s *Server) errorResponse(id any, code int, msg string) *jsonrpcResponse {

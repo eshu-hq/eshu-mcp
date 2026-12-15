@@ -20,13 +20,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
 import parity_overlays_12697 as overlay  # noqa: E402
 from test_render_wave_c import strip_wave_c_overlay  # noqa: E402
+from test_render_135 import strip_135_overlay  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def strip_12697_overlay(defs_doc):
     """Return a copy of defs_doc with the #12697 pagination/include_edges overlay reverted to #12675."""
-    defs = copy.deepcopy(defs_doc)
+    defs = strip_135_overlay(defs_doc)
     for tool in defs.get("registry_tools", []):
         if tool.get("name") != overlay.ECOSYSTEM_DEP_GRAPH_TOOL:
             continue

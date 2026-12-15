@@ -10,7 +10,10 @@ import (
 func statusRoute(toolName string, args map[string]any) (*routecontract.Request, bool, error) {
 	switch toolName {
 	case "list_collectors":
-		return &routecontract.Request{Method: "GET", Path: "/api/v0/status/collectors"}, true, nil
+		return &routecontract.Request{Method: "GET", Path: "/api/v0/status/collectors", Query: map[string]string{
+			"limit":  intString(args, "limit", 100),
+			"offset": intString(args, "offset", 0),
+		}}, true, nil
 	case "list_ingesters":
 		return &routecontract.Request{Method: "GET", Path: "/api/v0/status/ingesters"}, true, nil
 	case "get_ingester_status":

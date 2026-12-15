@@ -10,7 +10,9 @@ package dispatch
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 
+	"github.com/eshu-hq/eshu-mcp/internal/fields"
 	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
 )
 
@@ -92,6 +94,56 @@ type Result struct {
 	// offset budget paging preserves requestOffset + kept even if the core
 	// payload omitted a top-level offset echo.
 	RequestOffset int
+	// Prebuilt is an already rendered result (a router answer or a dispatch
+	// error) that only needs the byte guard.
+	Prebuilt *ToolResult
+	callShaping
+}
+
+// callShaping is what the byte guard needs from the originating call.
+type callShaping struct {
+	// Fields is the fieldset the caller asked for.
+	Fields fields.Set
+	// Args are the caller's original arguments (including fields), echoed in
+	// recommended_next_calls so follow-up pages preserve the same projection.
+	Args map[string]any
+	// RouteArgs are the caller's arguments without fields, used when probing
+	// ResolveRoute for offset forwarding.
+	RouteArgs map[string]any
+}
+
+// InvalidFieldsResult builds the structured invalid_argument refusal for a
+// malformed fields argument and passes it through the byte guard.
+func InvalidFieldsResult(mode resultshape.Mode, toolName string, err error, logger *slog.Logger, budget int) *Result {
+	if logger != nil {
+		logger.Warn("mcp tool call rejected invalid fields argument",
+			"tool", boundedToolLabel(toolName),
+			"error", err,
+		)
+	}
+	envelope := &ResponseEnvelope{
+		Error: &ErrorEnvelope{
+			Code:       "invalid_argument",
+			Message:    err.Error(),
+			Capability: "mcp.dispatch",
+		},
+	}
+	return applyResponseBudget(&Result{
+		Value:    envelope,
+		Envelope: envelope,
+		IsError:  true,
+		Shape:    mode,
+	}, toolName, budget, logger)
+}
+
+// BudgetPrebuilt passes an already-rendered ToolResult (such as a router
+// answer or dispatch error) through the byte guard.
+func BudgetPrebuilt(mode resultshape.Mode, toolName string, result ToolResult, logger *slog.Logger, budget int) ToolResult {
+	return RenderToolResult(toolName, applyResponseBudget(&Result{
+		Prebuilt: &result,
+		IsError:  result.IsError,
+		Shape:    mode,
+	}, toolName, budget, logger))
 }
 
 // parseCanonicalEnvelope reports whether body is a canonical {data, truth,
@@ -161,6 +213,7 @@ func responseBudgetGuidance() string {
 	return "response exceeded the MCP response budget; lower limit, add repo_id/scope filters, " +
 		"use detail=handles or a count/summary rollup tool where supported, " +
 		"request a single relationship_type or direction, set a smaller token_budget where supported, " +
+		"pass fields to return only the item fields you need, " +
 		"then drill in via the returned handles instead of fetching the whole result at once; " +
 		"a row with source_cache_clipped=true has a clipped body, so call get_entity_content for its full text"
 }

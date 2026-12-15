@@ -52,7 +52,7 @@ type Config struct {
 	BatchCallTimeout time.Duration
 	// BatchResponseByteBudget caps the aggregate serialized wire bytes of a
 	// batch_call_tools ToolResult. Non-positive values default to
-	// DefaultBatchResponseByteBudget (256 KiB).
+	// DefaultBatchResponseByteBudget (64 KiB).
 	BatchResponseByteBudget int
 	// BatchPerCallByteBudget caps an individual batch item's marshaled payload
 	// bytes before aggregate budgeting. Non-positive values default to half of

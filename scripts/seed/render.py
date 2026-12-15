@@ -97,6 +97,10 @@ from parity_overlays_12264 import (
     apply_contract_parity_12264,
     apply_sweep_parity_12264,
 )
+from parity_overlays_135 import (
+    apply_contract_parity_135,
+    apply_sweep_parity_135,
+)
 
 # Deliberate edge contract (eshu-hq/eshu-mcp#61): unconditional core
 # requirements the source schemas omit, plus the selector sentences that
@@ -536,7 +540,7 @@ def main():
             "commit": args.commit,
             "census_test": "go/internal/mcp/tool_registry_census_test.go",
             "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go",
-            "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264 overlays; tools/list serves registry_tools in order.",
+            "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135 overlays; tools/list serves registry_tools in order.",
             "bounds": {
                 "content_search_max_offset": consts["content_search_max_offset"],
                 "envelope_mime": consts["envelope_mime"],
@@ -575,6 +579,7 @@ def main():
     router_anchors_applied = apply_router_security_cloud_anchors(definitions)
     router_find_name_applied = apply_router_find_tool_exact_name(definitions)
     parity_110_applied = apply_contract_parity_110(definitions)
+    parity_135_applied = apply_contract_parity_135(definitions)
 
     final_names = [tool["name"] for tool in definitions["registry_tools"]]
     if len(final_names) != len(set(final_names)):
@@ -590,6 +595,8 @@ def main():
         "note": "Tool order is part of the contract and must stay byte-stable with the source census.",
     }
     tools_doc["registry"] = {"tool_count": len(final_names), "tool_order": final_names}
+    if isinstance(tools_doc.get("dispatch_bounds"), dict):
+        tools_doc["dispatch_bounds"]["default_response_byte_budget"] = 65536
     # tools.json keeps its existing key order; only the reseeded sections
     # change. sort_deep would reorder the top-level contract keys.
     dump(tools_path, tools_doc)
@@ -620,6 +627,7 @@ def main():
     sweep_parity_12675_applied = apply_sweep_parity_12675(resolutions)
     sweep_parity_12259_applied = apply_sweep_parity_12259(resolutions)
     sweep_parity_12264_applied = apply_sweep_parity_12264(resolutions)
+    sweep_parity_135_applied = apply_sweep_parity_135(resolutions)
     dump(
         f"{args.root}/internal/dispatch/testdata/sweep_resolutions.json",
         sort_deep(resolutions),
@@ -668,6 +676,8 @@ def main():
     print(f"router security/cloud anchor applications: {len(router_anchors_applied)}")
     print(f"router find_tool exact-name applications: {len(router_find_name_applied)}")
     print(f"contract parity (#110) applications: {len(parity_110_applied)}")
+    print(f"contract parity (#135) applications: {len(parity_135_applied)}")
+    print(f"sweep parity (#135) applications: {len(sweep_parity_135_applied)}")
 
 
 if __name__ == "__main__":

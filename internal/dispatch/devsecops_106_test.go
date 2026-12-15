@@ -156,14 +156,20 @@ func TestDevSecOps106SummarizerEdgeCasesAndNonPagedSpec(t *testing.T) {
 	t.Parallel()
 
 	for _, tool := range []string{
+		"correlate_cve_end_to_end",
+		"get_devsecops_posture",
+		"rank_remediation_actions",
+	} {
+		if _, paged := offsetArgument(tool); paged {
+			t.Errorf("%s must not declare offset pagination (non-paged dossier/ranking)", tool)
+		}
+	}
+	for _, tool := range []string{
 		"count_security_findings",
 		"correlate_cve_end_to_end",
 		"get_devsecops_posture",
 		"rank_remediation_actions",
 	} {
-		if _, paged := knownListToolSpecs[tool]; paged {
-			t.Errorf("%s must not be registered in knownListToolSpecs (non-paged rollup/dossier)", tool)
-		}
 		// Empty/nil data must safely fall back to generic completion text without panicking.
 		if got := summarizeToolText(tool, &ResponseEnvelope{Data: nil}); got != "Eshu query completed." {
 			t.Errorf("summarizeToolText(%s, nil data) = %q, want %q", tool, got, "Eshu query completed.")

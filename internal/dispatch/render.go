@@ -45,6 +45,9 @@ type ToolResult struct {
 // structuredContent (omitted when ResourceOnly). The structured shape sends
 // the text summary and structuredContent only.
 func RenderToolResult(toolName string, result *Result) ToolResult {
+	if result.Prebuilt != nil {
+		return renderPrebuilt(toolName, result)
+	}
 	structuredShape := resultshape.OrDual(result.Shape) == resultshape.Structured
 	var structuredContent any
 	if result.Envelope != nil {
@@ -109,6 +112,22 @@ func RenderToolResult(toolName string, result *Result) ToolResult {
 	}
 }
 
+// renderPrebuilt returns a prebuilt result, dropping the duplicate copy when
+// the guard asked for a single one: the text under structured, the structured
+// content otherwise (the text or resource block carries the same JSON).
+func renderPrebuilt(toolName string, result *Result) ToolResult {
+	out := *result.Prebuilt
+	if !result.ResourceOnly {
+		return out
+	}
+	if resultshape.OrDual(result.Shape) == resultshape.Structured && out.StructuredContent != nil {
+		out.Content = []ToolContent{{Type: "text", Text: toolName + " result is in structuredContent"}}
+		return out
+	}
+	out.StructuredContent = nil
+	return out
+}
+
 // ToolErrorResult renders a dispatch failure without a transport budget.
 // Callers that can send a tools/call result use ToolErrorResultForCall, so
 // generic structured errors pass through the exact wire-size guard.
@@ -151,11 +170,11 @@ func ToolErrorResultForCall(mode resultshape.Mode, toolName string, err error, l
 		IsError: true,
 	}
 	if !ok {
-		return result
+		return BudgetPrebuilt(mode, toolName, result, logger, budget)
 	}
 	result.StructuredContent = structured
 	if resultshape.OrDual(mode) == resultshape.Structured {
-		return result
+		return BudgetPrebuilt(mode, toolName, result, logger, budget)
 	}
 	structuredJSON, marshalErr := json.Marshal(structured)
 	if marshalErr != nil {
@@ -169,7 +188,7 @@ func ToolErrorResultForCall(mode resultshape.Mode, toolName string, err error, l
 			Text:     string(structuredJSON),
 		},
 	})
-	return result
+	return BudgetPrebuilt(mode, toolName, result, logger, budget)
 }
 
 // overBudgetCap reports the raw read cap that fired when err is a

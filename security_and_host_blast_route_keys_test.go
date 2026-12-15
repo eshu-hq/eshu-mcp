@@ -49,8 +49,11 @@ func TestToxicCombinationsCoversRouteReadKeys(t *testing.T) {
 	}
 
 	props := schemaProperties(t, tool)
-	if len(props) != len(keys) {
-		t.Errorf("Definition(%s) declares %d properties, want %d matching route reads", name, len(props), len(keys))
+	if len(props) != len(keys)+1 {
+		t.Errorf("Definition(%s) declares %d properties, want %d matching route reads plus universal fields", name, len(props), len(keys)+1)
+	}
+	if _, hasFields := props["fields"]; !hasFields {
+		t.Errorf("Definition(%s) omits universal fields property", name)
 	}
 	for _, key := range keys {
 		if _, ok := props[key]; !ok {
@@ -127,8 +130,11 @@ func TestHostBlastRadiusCoversRouteReadKeys(t *testing.T) {
 	}
 
 	props := schemaProperties(t, tool)
-	if len(props) != len(keys) {
-		t.Errorf("Definition(%s) declares %d properties, want %d matching route reads", name, len(props), len(keys))
+	if len(props) != len(keys)+1 {
+		t.Errorf("Definition(%s) declares %d properties, want %d matching route reads plus universal fields", name, len(props), len(keys)+1)
+	}
+	if _, hasFields := props["fields"]; !hasFields {
+		t.Errorf("Definition(%s) omits universal fields property", name)
 	}
 	for _, key := range keys {
 		if _, ok := props[key]; !ok {
@@ -171,6 +177,10 @@ func TestSecurityFindingsCoversRouteReadKeys(t *testing.T) {
 		"region",
 		"source_service",
 		"category",
+		"finding_type",
+		"since",
+		"q",
+		"sort",
 		"severity",
 		"status",
 		"exploit_available",
@@ -190,7 +200,7 @@ func TestSecurityFindingsCoversRouteReadKeys(t *testing.T) {
 		t.Errorf("RequiredArguments(%s) = %v, want empty", name, req)
 	}
 
-	wantDesc := "List materialized cloud security findings coalesced across GuardDuty, Security Hub, Inspector2, and AWS Config via GET /api/v0/security/findings. Supports optional filters account_id, region, source_service, category (threat|posture|vulnerability|health), severity (CRITICAL|HIGH|MEDIUM|LOW|INFORMATIONAL), status (ACTIVE|ARCHIVED|ALL, default ACTIVE), exploit_available, fix_available, deduped_only, resource (linked CloudResource ARN, resource ID, or UID), limit (1..200, default 50), and offset pagination. Returns deterministic findings sorted by severity rank, recency, and UID with linked affected_resources and truth.omissions for absent or truncated results. Performs warning-backed active-generation AWS aws_warning coverage inspection for GuardDuty, Security Hub, and Inspector v2 only (not AWS Config), scoped by caller grants and account_id, region, and source_service filters: truth.omissions includes source-service-scoped coverage.unread (active scopes that did not read a finding service, e.g. ClaimBudgetExhausted with empty effect or Load, loader-failed, whole-service service_skipped, *-findings-unavailable, or *-account-status-unavailable; also downgrades truth.freshness.state from fresh to stale with cause missing_collector_completion), coverage.capped (configured finding caps or finding-list pagination caps/cycles: pagination-cap-truncated or pagination-token-cycle, emission-stream-gated for Inspector v2; counts are lower bounds), coverage.not_subscribed (source service not subscribed on active scopes, distinguishing unsubscribed from zero findings), coverage.scopes_truncated and coverage.warnings_truncated (inspection bounds hit), and coverage (non-fatal coverage store error, downgrading fresh to stale). Because coverage omissions are warning-backed, scopes without an active generation or without matching aws_warning facts emit no coverage omission, Inspector v2 DISABLED accounts and zero-detector GuardDuty regions emit no warning and are not reported as coverage.not_subscribed, count-aggregation metadata warnings (ListFindingAggregations) are excluded, and with Security Hub cross-region aggregation enabled, warnings are recorded on the aggregator region scope, so filtering only by a linked region does not surface them."
+	wantDesc := "List materialized cloud security findings coalesced across GuardDuty, Security Hub, Inspector2, and AWS Config via GET /api/v0/security/findings. Supports optional filters account_id, region, source_service, category (threat|posture|vulnerability|health), finding_type, since (RFC 3339 on last_seen_at), q, sort (severity|last_seen_desc|event_count_desc, default severity), severity (CRITICAL|HIGH|MEDIUM|LOW|INFORMATIONAL), status (ACTIVE|ARCHIVED|ALL, default ACTIVE), exploit_available, fix_available, deduped_only, resource (linked CloudResource ARN, resource ID, or UID), limit (1..200, default 50), and offset pagination. Returns deterministic findings sorted by severity rank, recency, and UID with linked affected_resources and truth.omissions for absent or truncated results. Performs warning-backed active-generation AWS aws_warning coverage inspection for GuardDuty, Security Hub, and Inspector v2 only (not AWS Config), scoped by caller grants and account_id, region, and source_service filters: truth.omissions includes source-service-scoped coverage.unread (active scopes that did not read a finding service, e.g. ClaimBudgetExhausted with empty effect or Load, loader-failed, whole-service service_skipped, *-findings-unavailable, or *-account-status-unavailable; also downgrades truth.freshness.state from fresh to stale with cause missing_collector_completion), coverage.capped (configured finding caps or finding-list pagination caps/cycles: pagination-cap-truncated or pagination-token-cycle, emission-stream-gated for Inspector v2; counts are lower bounds), coverage.not_subscribed (source service not subscribed on active scopes, distinguishing unsubscribed from zero findings), coverage.scopes_truncated and coverage.warnings_truncated (inspection bounds hit), and coverage (non-fatal coverage store error, downgrading fresh to stale). Because coverage omissions are warning-backed, scopes without an active generation or without matching aws_warning facts emit no coverage omission, Inspector v2 DISABLED accounts and zero-detector GuardDuty regions emit no warning and are not reported as coverage.not_subscribed, count-aggregation metadata warnings (ListFindingAggregations) are excluded, and with Security Hub cross-region aggregation enabled, warnings are recorded on the aggregator region scope, so filtering only by a linked region does not surface them."
 	if tool.Description != wantDesc {
 		t.Errorf("Definition(%s) description mismatch:\n got: %q\nwant: %q", name, tool.Description, wantDesc)
 	}
@@ -204,8 +214,11 @@ func TestSecurityFindingsCoversRouteReadKeys(t *testing.T) {
 	}
 
 	props := schemaProperties(t, tool)
-	if len(props) != len(keys) {
-		t.Errorf("Definition(%s) declares %d properties, want %d matching route reads", name, len(props), len(keys))
+	if len(props) != len(keys)+1 {
+		t.Errorf("Definition(%s) declares %d properties, want %d matching route reads plus universal fields", name, len(props), len(keys)+1)
+	}
+	if _, hasFields := props["fields"]; !hasFields {
+		t.Errorf("Definition(%s) omits universal fields property", name)
 	}
 	for _, key := range keys {
 		propRaw, ok := props[key]

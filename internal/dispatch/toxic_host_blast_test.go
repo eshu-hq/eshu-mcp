@@ -329,13 +329,19 @@ func TestToxicAndHostBlastRouteForwardedKeysDeclaredInSchema(t *testing.T) {
 				t.Fatalf("InputSchema properties for %s is %T, want map[string]any", tc.tool, schema["properties"])
 			}
 
+			if _, declared := props["fields"]; !declared {
+				t.Errorf("%s schema missing universal dispatch property \"fields\"", tc.tool)
+			}
 			args := make(map[string]any, len(props))
 			for key := range props {
+				if key == "fields" {
+					continue
+				}
 				args[key] = "probe-" + key
 			}
 			if tc.tool == securitytools.ToolName {
-				if len(securitytools.FilterKeys) != len(props) {
-					t.Errorf("securitytools.FilterKeys has %d keys, want %d", len(securitytools.FilterKeys), len(props))
+				if len(securitytools.FilterKeys) != len(props)-1 {
+					t.Errorf("securitytools.FilterKeys has %d keys, want %d (excluding dispatch-level fields)", len(securitytools.FilterKeys), len(props)-1)
 				}
 				for _, key := range securitytools.FilterKeys {
 					if _, declared := props[key]; !declared {
@@ -359,6 +365,9 @@ func TestToxicAndHostBlastRouteForwardedKeysDeclaredInSchema(t *testing.T) {
 					}
 				}
 				for pk := range props {
+					if pk == "fields" {
+						continue
+					}
 					if _, emitted := body[pk]; !emitted {
 						t.Errorf("%s schema declares property %q that ResolveRoute did not emit", tc.tool, pk)
 					}
@@ -370,6 +379,9 @@ func TestToxicAndHostBlastRouteForwardedKeysDeclaredInSchema(t *testing.T) {
 					}
 				}
 				for pk := range props {
+					if pk == "fields" {
+						continue
+					}
 					if _, emitted := route.Query[pk]; !emitted {
 						t.Errorf("%s schema declares property %q that ResolveRoute did not emit", tc.tool, pk)
 					}

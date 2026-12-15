@@ -246,7 +246,7 @@
   },
   "dispatch_bounds": {
     "default_timeout": "30s",
-    "default_response_byte_budget": 262144,
+    "default_response_byte_budget": 65536,
     "note": "Pinned by TestToolRegistryCensusDispatchBounds."
   },
   "envelope": {
