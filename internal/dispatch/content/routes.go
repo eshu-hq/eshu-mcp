@@ -49,6 +49,17 @@ func Route(toolName string, args routecontract.Arguments) (routecontract.Request
 		if budget, ok := args["budget_ms"]; ok {
 			body["budget_ms"] = budget
 		}
+		// include_lockfiles forwards raw (eshu#12975): a non-boolean value
+		// reaches the handler's typed refusal instead of being coerced here.
+		if v, ok := args["include_lockfiles"]; ok {
+			body["include_lockfiles"] = v
+		}
+		if language := args.String("language"); language != "" {
+			body["language"] = language
+		}
+		if pathPrefix := args.String("path_prefix"); pathPrefix != "" {
+			body["path_prefix"] = pathPrefix
+		}
 		// The resume cursor of a partial unscoped search (#7730) goes to the
 		// file search; the entity search takes its own cursor below.
 		if cursor, ok := args["cursor"].(map[string]any); ok && len(cursor) > 0 {
@@ -82,6 +93,16 @@ func Route(toolName string, args routecontract.Arguments) (routecontract.Request
 		return routecontract.Request{Method: "POST", Path: "/api/v0/content/dockerfile-installs/search", Body: body}, true
 	case "search_entity_content":
 		body := contentSearchBody(args)
+		if order := args.String("order"); order != "" {
+			body["order"] = order
+		}
+		if budget, ok := args["budget_ms"]; ok {
+			body["budget_ms"] = budget
+		}
+		// include_lockfiles forwards raw (eshu#12975), as on the file route.
+		if v, ok := args["include_lockfiles"]; ok {
+			body["include_lockfiles"] = v
+		}
 		// The resume cursor of a partial unscoped entity search (#7730)
 		// resumes after the cursor entity; refused when repo_ids is set.
 		if cursor, ok := args["cursor"].(map[string]any); ok && len(cursor) > 0 {

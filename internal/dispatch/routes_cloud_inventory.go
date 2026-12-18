@@ -1,6 +1,7 @@
 package dispatch
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"strconv"
@@ -78,10 +79,37 @@ func cloudResourcesQuery(args map[string]any) map[string]string {
 			query[key] = value
 		}
 	}
+	for _, key := range []string{"attributes", "attribute_prefix"} {
+		if encoded := encodeJSONObjectQueryParam(args, key); encoded != "" {
+			query[key] = encoded
+		}
+	}
 	if limit := intOr(args, "limit", 50); limit > 0 {
 		query["limit"] = strconv.Itoa(limit)
 	}
 	return query
+}
+
+// encodeJSONObjectQueryParam JSON-encodes an object-valued filter argument
+// (eshu#12976 attributes/attribute_prefix). A string value passes through
+// verbatim and an absent, nil, or empty-object value is omitted, matching
+// core dispatch_cloud_inventory.go.
+func encodeJSONObjectQueryParam(args map[string]any, key string) string {
+	raw, present := args[key]
+	if !present || raw == nil {
+		return ""
+	}
+	if s, ok := raw.(string); ok {
+		return s
+	}
+	if m, ok := raw.(map[string]any); ok && len(m) == 0 {
+		return ""
+	}
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		return ""
+	}
+	return string(encoded)
 }
 
 func cloudResourcesSummaryQuery(args map[string]any) map[string]string {
@@ -96,8 +124,16 @@ func cloudResourcesSummaryQuery(args map[string]any) map[string]string {
 			query[key] = value
 		}
 	}
+	for _, key := range []string{"attributes", "attribute_prefix"} {
+		if encoded := encodeJSONObjectQueryParam(args, key); encoded != "" {
+			query[key] = encoded
+		}
+	}
 	if limit := intOr(args, "limit", 100); limit > 0 {
 		query["limit"] = strconv.Itoa(limit)
+	}
+	if raw, ok := args["offset"]; ok && raw != nil {
+		query["offset"] = formatRawSSMQueryParam(raw)
 	}
 	return query
 }

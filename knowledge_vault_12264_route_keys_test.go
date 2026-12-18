@@ -11,9 +11,9 @@ import (
 
 // knowledgeVault12264Schemas pins the upstream eshu#12264 (dabf57564bb7)
 // censusToolSchemaSnapshot property sets and required lists (excluding the
-// uniform core-side fields projection property and count_cloud_resources.offset
-// from intermediate eshu#12747/#12740, both deferred to the #12740 full core
-// reseed) for the four new tools and seven filter-upgraded tools.
+// uniform core-side fields projection property) for the four new tools and
+// seven filter-upgraded tools. eshu-mcp#141 adds the eshu#12976
+// attributes/attribute_prefix filters and count_cloud_resources.offset.
 var knowledgeVault12264Schemas = []struct {
 	name       string
 	properties []string
@@ -83,19 +83,20 @@ var knowledgeVault12264Schemas = []struct {
 	{
 		"list_cloud_resources",
 		[]string{
-			"account_id", "after_id", "after_resource_type", "limit",
-			"management_origin", "owning_repo_id", "project_id", "provider",
-			"q", "region", "resource_type", "service_kind", "state",
-			"subscription_id",
+			"account_id", "after_id", "after_resource_type", "attribute_prefix",
+			"attributes", "limit", "management_origin", "owning_repo_id",
+			"project_id", "provider", "q", "region", "resource_type",
+			"service_kind", "state", "subscription_id",
 		},
 		nil,
 	},
 	{
 		"count_cloud_resources",
 		[]string{
-			"account_id", "group_by", "limit", "management_origin",
-			"owning_repo_id", "project_id", "provider", "q", "region",
-			"resource_type", "service_kind", "state", "subscription_id",
+			"account_id", "attribute_prefix", "attributes", "group_by",
+			"limit", "management_origin", "offset", "owning_repo_id",
+			"project_id", "provider", "q", "region", "resource_type",
+			"service_kind", "state", "subscription_id",
 		},
 		nil,
 	},

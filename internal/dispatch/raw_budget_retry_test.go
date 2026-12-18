@@ -202,6 +202,11 @@ func TestRawOverBudgetAdaptiveLimitHalving(t *testing.T) {
 				tool: "search_file_content",
 				args: map[string]any{"pattern": "needle", "group_by": "repo_id", "limit": float64(50)},
 			},
+			{
+				name: "search_entity_content_unordered",
+				tool: "search_entity_content",
+				args: map[string]any{"pattern": "needle", "order": "unordered", "limit": float64(50)},
+			},
 		}
 
 		for _, tc := range cases {
@@ -358,6 +363,80 @@ func TestRawOverBudgetAdaptiveLimitHalving(t *testing.T) {
 		for i, want := range wantLimits {
 			if seenLimits[i] != want {
 				t.Errorf("seenLimits[%d] = %d, want %d (all=%v)", i, seenLimits[i], want, seenLimits)
+			}
+		}
+		page := mustMap(t, res.Envelope.Data, "paged data")
+		pag := mustMap(t, page["pagination"], "pagination")
+		if pag["budget_trimmed"] != true {
+			t.Errorf("pagination.budget_trimmed = %v, want true", pag["budget_trimmed"])
+		}
+	})
+
+	t.Run("list_cloud_resources_halves_limit_on_raw_over_budget_and_preserves_keyset", func(t *testing.T) {
+		t.Parallel()
+
+		var seenLimits []int
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			limitVal, err := strconv.Atoi(r.URL.Query().Get("limit"))
+			if err != nil {
+				t.Errorf("parse limit %q: %v", r.URL.Query().Get("limit"), err)
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			seenLimits = append(seenLimits, limitVal)
+			w.Header().Set("Content-Type", "application/json")
+			if limitVal > 25 {
+				if _, werr := w.Write([]byte(strings.Repeat("x", readcontract.DefaultResponseByteBudget+1))); werr != nil {
+					t.Errorf("write oversized body: %v", werr)
+				}
+				return
+			}
+			rows := make([]any, 0, limitVal)
+			for i := 0; i < limitVal; i++ {
+				rows = append(rows, map[string]any{
+					"id":            fmt.Sprintf("arn:aws:lambda:us-east-1:123456789012:function:fn-%03d", i),
+					"resource_type": "aws_lambda_function",
+					"name":          fmt.Sprintf("fn-%03d", i),
+				})
+			}
+			env := &ResponseEnvelope{
+				Data: map[string]any{
+					"resources": rows,
+					"count":     limitVal,
+					"limit":     limitVal,
+					"truncated": true,
+					"next_cursor": map[string]any{
+						"after_resource_type": "aws_lambda_function",
+						"after_id":            fmt.Sprintf("arn:aws:lambda:us-east-1:123456789012:function:fn-%03d", limitVal-1),
+					},
+					"pagination": map[string]any{
+						"mode":     "keyset",
+						"returned": limitVal,
+						"limit":    limitVal,
+						"has_more": true,
+					},
+				},
+				Truth: freshTruth(),
+			}
+			if encErr := json.NewEncoder(w).Encode(env); encErr != nil {
+				t.Errorf("encode response: %v", encErr)
+			}
+		}))
+		t.Cleanup(srv.Close)
+
+		client := testClient(t, srv.URL)
+		ctx := resultshape.WithOverride(context.Background(), resultshape.Structured)
+		res, err := Dispatch(ctx, client, "list_cloud_resources", map[string]any{"limit": float64(100)}, "", nil, DefaultOptions())
+		if err != nil || res == nil || res.IsError {
+			t.Fatalf("Dispatch(list_cloud_resources) = (%+v, %v), want retried keyset page", res, err)
+		}
+		wantLimits := []int{100, 50, 25}
+		if len(seenLimits) != len(wantLimits) {
+			t.Fatalf("seenLimits = %v, want %v", seenLimits, wantLimits)
+		}
+		for i, want := range wantLimits {
+			if seenLimits[i] != want {
+				t.Errorf("seenLimits[%d] = %d, want %d", i, seenLimits[i], want)
 			}
 		}
 		page := mustMap(t, res.Envelope.Data, "paged data")

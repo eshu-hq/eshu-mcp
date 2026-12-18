@@ -292,6 +292,11 @@ func syntheticSentinelForProperty(t *testing.T, toolName, propName string, rawPr
 		return 5.5, "5.5"
 	case "array":
 		return []any{"x"}, "x"
+	case "object":
+		// Object filters (attributes/attribute_prefix, eshu#12976) ride the
+		// query as one JSON object; the single-key probe keeps the wire
+		// expectation deterministic.
+		return map[string]any{"probe": "probe"}, `{"probe":"probe"}`
 	default:
 		t.Fatalf("%s.%s: unsupported property schema type %v", toolName, propName, prop["type"])
 		return nil, ""

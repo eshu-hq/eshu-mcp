@@ -1248,8 +1248,8 @@ Filter parity on existing tools:
   `region`, and `q` filters.
 - **`list_cloud_resources`** and **`count_cloud_resources`**: added optional
   `project_id` and `subscription_id` filters. (`count_cloud_resources.offset`
-  from intermediate `eshu#12747` / `#12740`, along with the uniform core-side
-  `fields` projection property, is deferred to the `#12740` full core reseed.)
+  is synced in the `#141` Wave 12 overlay below; the uniform core-side `fields`
+  projection property remains deferred to the `#12740` full core reseed.)
 - **`list_documentation_facts`** and **`list_documentation_findings`**: added
   optional `source_system`, `space_key`, and `document_class` filters, and
   switched `limit` forwarding to `intString(args, "limit", 50)` so non-positive
@@ -1592,6 +1592,38 @@ the router applies to a `call_tool` target, so a schema-invalid direct call
 answers the same `mcp_router_invalid_arguments` result naming the field
 instead of reaching the route or core; pinned by
 `TestDirectCallValidatesArguments`.
+
+## Wave 12 content, cloud attribute, keyset budget, and CI/CD parity (`eshu-hq/eshu-mcp#141`)
+
+Synced the merged Wave 1–2 core contracts (`eshu#12974`, `#12975`, `#12976`,
+part of `eshu#12979`) via the deterministic `scripts/seed/parity_overlays_141.py`
+overlay without changing tool count (225) or sweep rows:
+
+- **`search_file_content`** (`eshu#12975`): adds optional `include_lockfiles`
+  (boolean, default `false`), `language`, and `path_prefix`, forwards raw
+  `include_lockfiles` without coercing omitted values, and documents source-only
+  partial-index lockfile exclusion on unscoped `group_by`/`unordered` calls.
+- **`search_entity_content`** (`eshu#12975`): adds optional `order`
+  (`ordered`/`unordered`), `budget_ms` (`100..10000`), and `include_lockfiles`
+  (boolean, default `false`), aligns both description and `limit.description`
+  with the 65,536-byte (64 KiB) default reply cap, and fails closed on
+  `order="unordered"` in both post-read budget paging and raw-budget retry.
+- **`list_cloud_resources`** and **`count_cloud_resources`** (`eshu#12976`):
+  adds `attributes` and `attribute_prefix` object filters, raises `q` to
+  `minLength: 3` with allowlisted attribute coverage, adds
+  `count_cloud_resources.offset` (`0..10000`), enables keyset-aware 64 KiB
+  budget trimming for `list_cloud_resources` (pre-projection cursor snapshot,
+  re-minted `next_cursor`/`next_args`/`recommended_next_calls`, fail-closed on
+  oversized row or missing `after_id`), and enables adaptive raw-budget limit
+  halving for `list_cloud_resources`.
+- **`list_ci_cd_deployments`** (`eshu#12974`): aligns the `provider` example
+  with `github_actions` and documents `collector_readiness`,
+  `deployment_coverage`, and `list_ci_cd_runs` recommended-next-call hints on
+  anchored empty first pages.
+- **`internal/router/testdata/catalog_seeding_goldens.json`**: the `#141`
+  description and property updates on the five tools shift BM25 term statistics
+  for the `"get file content"` intent, moving `seeded_top5` slot 5 from
+  `get_file_lines` to `resolve_entity`; all other golden cells remain unchanged.
 
 ## NOT_CHECKED
 

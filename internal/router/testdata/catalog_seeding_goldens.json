@@ -125,7 +125,7 @@
         "search_file_content",
         "list_repository_files",
         "get_entity_content",
-        "get_file_lines"
+        "resolve_entity"
       ]
     },
     {

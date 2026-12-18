@@ -114,10 +114,21 @@ func TestBudgetPagingKeysetCursorReminting(t *testing.T) {
 		env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
 		full := &Result{Value: env, Envelope: env, Shape: resultshape.Structured}
 
+		// eshu#12976/#141: list_cloud_resources now re-mints its keyset cursor
+		// and auto-trims instead of failing closed; full continuation
+		// assertions live in TestListCloudResourcesKeysetBudgetTrimming.
 		const budget = 6000
 		replaced := applyResponseBudget(full, "list_cloud_resources", budget, nil)
-		if !replaced.IsError || !isOverBudget(replaced) {
-			t.Fatalf("cursor-paged tool = %+v, want mcp_response_over_budget (cursor tools fail closed)", replaced.Envelope)
+		if replaced.IsError || isOverBudget(replaced) {
+			t.Fatalf("list_cloud_resources = %+v, want keyset-trimmed page (eshu#12976)", replaced.Envelope)
+		}
+		data, ok := replaced.Envelope.Data.(map[string]any)
+		if !ok {
+			t.Fatalf("data type = %T, want map[string]any", replaced.Envelope.Data)
+		}
+		cursor, ok := data["next_cursor"].(map[string]any)
+		if !ok || cursor["after_id"] == nil || cursor["after_resource_type"] == nil {
+			t.Fatalf("next_cursor = %#v, want re-minted keyset cursor", data["next_cursor"])
 		}
 	})
 

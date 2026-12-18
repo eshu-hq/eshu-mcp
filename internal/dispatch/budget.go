@@ -4,10 +4,11 @@
 package dispatch
 
 // Response-budget guard, ported from go/internal/mcp/dispatch_budget.go
-// (eshu#12758): enforces the 64 KiB default MCP wire byte budget (overridable
-// via ESHU_MCP_RESPONSE_BYTE_BUDGET), applies universal fields projection and
-// truncation response_hints before sizing, and auto-pages any provably
-// offset-paged list response to whole rows via internal/resultpage. The OTEL
+// (eshu#12758, keyset paging eshu#12976): enforces the 64 KiB default MCP wire
+// byte budget (overridable via ESHU_MCP_RESPONSE_BYTE_BUDGET), applies
+// universal fields projection and truncation response_hints before sizing,
+// and auto-pages any provably offset-paged (or, for list_cloud_resources,
+// keyset-paged) list response to whole rows via internal/resultpage. The OTEL
 // instruments (per-tool histogram, over-budget/fallback/page counters) stay in
 // core: the destination has no telemetry bootstrap yet (NOT_CHECKED under
 // #9498), so the record calls are dropped and the operator-visible slog lines
@@ -122,6 +123,12 @@ func applyResponseBudget(result *Result, toolName string, budget int, logger *sl
 	result.ToolName = toolName
 	result.Shape = resultshape.OrDual(result.Shape)
 	mode := result.Shape
+	// Snapshot keyset cursors before fields projection can strip id or
+	// resource_type from list_cloud_resources rows (eshu#12976).
+	var cloudCursors []resultpage.CloudResourceCursor
+	if toolName == "list_cloud_resources" && result.Envelope != nil {
+		cloudCursors = resultpage.SnapshotCloudResourceCursors(result.Envelope.Data)
+	}
 	shapeResultData(result)
 	if budget <= 0 {
 		return result
@@ -154,7 +161,7 @@ func applyResponseBudget(result *Result, toolName string, budget int, logger *sl
 		}
 		return result
 	}
-	if page, ok := trimToBudgetPage(result, toolName, budget); ok {
+	if page, ok := trimToBudgetPageWithCursors(result, toolName, budget, cloudCursors); ok {
 		if logger != nil {
 			logger.Info("mcp tool response budget page",
 				"tool", label,

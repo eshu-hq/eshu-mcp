@@ -266,14 +266,23 @@ func TestCloudAndIaCResourceRouteForwardedKeysDeclaredInSchema(t *testing.T) {
 		extraInputs map[string]any
 	}{
 		{
-			tool:        "list_cloud_resources",
-			stringKeys:  cloudResourcesStringFilterKeys,
-			extraInputs: map[string]any{"limit": 25},
+			tool:       "list_cloud_resources",
+			stringKeys: cloudResourcesStringFilterKeys,
+			extraInputs: map[string]any{
+				"limit": 25,
+				// eshu#12976 object filters (eshu-mcp#141).
+				"attributes":       map[string]any{"runtime": "nodejs26.x"},
+				"attribute_prefix": map[string]any{"runtime": "nodejs26"},
+			},
 		},
 		{
-			tool:        "count_cloud_resources",
-			stringKeys:  cloudResourcesSummaryStringFilterKeys,
-			extraInputs: map[string]any{"group_by": "region", "limit": 25},
+			tool:       "count_cloud_resources",
+			stringKeys: cloudResourcesSummaryStringFilterKeys,
+			extraInputs: map[string]any{
+				"group_by": "region", "limit": 25, "offset": 40,
+				"attributes":       map[string]any{"multi_az": true},
+				"attribute_prefix": map[string]any{"engine": "postgres"},
+			},
 		},
 		{
 			tool:        "list_iac_resources",
