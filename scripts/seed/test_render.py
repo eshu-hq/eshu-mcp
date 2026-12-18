@@ -59,7 +59,7 @@ AFFECTED_106_NEW_TOOLS = (
 )
 EXPECTED_SOURCE_NOTE = (
     "Served definitions are 21101490ed seed facts plus documented post-pin "
-    "#12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135/#136 overlays; tools/list serves registry_tools in order."
+    "#12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135/#136/#141 overlays; tools/list serves registry_tools in order."
 )
 
 
@@ -1432,6 +1432,7 @@ from test_render_12697 import Render12697Test, strip_12697_overlay  # noqa: E402
 from test_render_wave_c import RenderWaveCTest, strip_wave_c_overlay  # noqa: E402,F401
 from test_render_135 import Render135Test, strip_135_overlay  # noqa: E402,F401
 from test_render_136 import Render136Test, strip_136_overlay  # noqa: E402,F401
+from test_render_141 import Render141Test, strip_141_overlay  # noqa: E402,F401
 
 
 if __name__ == "__main__":

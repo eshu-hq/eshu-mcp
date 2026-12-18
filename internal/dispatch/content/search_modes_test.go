@@ -112,7 +112,9 @@ func TestSearchFileContentForwardsGroupByAndOrderWithGroupByDefaultLimit50(t *te
 		}
 	})
 
-	t.Run("search_entity_content does not forward group_by or order", func(t *testing.T) {
+	// eshu#12975 (eshu-mcp#141): entity search now forwards order like the
+	// file route; group_by remains file-only.
+	t.Run("search_entity_content forwards order but not group_by", func(t *testing.T) {
 		t.Parallel()
 
 		req, ok := Route("search_entity_content", routecontract.Arguments{
@@ -127,8 +129,8 @@ func TestSearchFileContentForwardsGroupByAndOrderWithGroupByDefaultLimit50(t *te
 		if _, present := body["group_by"]; present {
 			t.Errorf("search_entity_content unexpectedly forwarded group_by: %#v", body)
 		}
-		if _, present := body["order"]; present {
-			t.Errorf("search_entity_content unexpectedly forwarded order: %#v", body)
+		if got := body["order"]; got != "unordered" {
+			t.Errorf("search_entity_content body[order] = %#v, want unordered (eshu#12975)", got)
 		}
 		if got := body["limit"]; got != 10 {
 			t.Errorf("body[limit] = %#v, want 10", got)

@@ -73,12 +73,13 @@ func requestOffsetFromArgs(args map[string]any) int {
 	return 0
 }
 
-// trimToBudgetPage trims an over-budget success envelope to the largest page
-// of whole rows that fits budget in its single-copy form via internal/resultpage.
-// It reports false when the response cannot be proven safely offset-pageable
-// (or rank-walkable for legacy search tools), or when even the first row alone
-// is over budget; the caller then returns mcp_response_over_budget.
-func trimToBudgetPage(result *Result, toolName string, budget int) (budgetPage, bool) {
+// trimToBudgetPageWithCursors trims an over-budget success envelope to the
+// largest page of whole rows that fits budget in its single-copy form via
+// internal/resultpage. It reports false when the response cannot be proven
+// safely offset-pageable (or rank-walkable for legacy search tools, or
+// keyset-pageable for list_cloud_resources), or when even the first row
+// alone is over budget; the caller then returns mcp_response_over_budget.
+func trimToBudgetPageWithCursors(result *Result, toolName string, budget int, cloudCursors []resultpage.CloudResourceCursor) (budgetPage, bool) {
 	if result == nil || result.IsError || result.Envelope == nil || result.Envelope.Error != nil {
 		return budgetPage{}, false
 	}
@@ -90,7 +91,7 @@ func trimToBudgetPage(result *Result, toolName string, budget int) (budgetPage, 
 	if probeArgs == nil {
 		probeArgs = result.Args
 	}
-	collection, maxOffset, ok := pagingPlan(toolName, data, probeArgs)
+	collection, maxOffset, keysetCursor, ok := pagingPlan(toolName, data, probeArgs, cloudCursors)
 	if !ok {
 		return budgetPage{}, false
 	}
@@ -115,6 +116,7 @@ func trimToBudgetPage(result *Result, toolName string, budget int) (budgetPage, 
 		MaxOffset:     maxOffset,
 		RequestOffset: result.RequestOffset,
 		Budget:        budget,
+		KeysetCursor:  keysetCursor,
 		Size: func(candidateData map[string]any, available int) int {
 			return estimateResponseBytes(wrap(candidateData, available))
 		},
@@ -146,35 +148,39 @@ func wrapPagedEnvelope(orig *ResponseEnvelope, pageData map[string]any, collecti
 	return &ResponseEnvelope{Data: pageData, Truth: truth, Error: orig.Error}
 }
 
-// pagingPlan returns the collection key to cut and the offset ceiling.
-// Legacy search tools preserve their pre-generic behavior (including rank_walk
-// and fail-closed guards for unordered/partial/group_by modes). Every other
-// tool pages generically only when its schema declares offset, the route its
-// arguments select forwards offset, and resultpage.Collection proves which
-// array offset addresses.
-func pagingPlan(toolName string, data, args map[string]any) (string, int, bool) {
+// pagingPlan returns the collection key to cut, the offset ceiling, and an
+// optional keyset cursor callback. list_cloud_resources pages by keyset
+// (eshu#12976). Legacy search tools preserve their pre-generic behavior
+// (including rank_walk and fail-closed guards for
+// unordered/partial/group_by modes). Every other tool pages generically only
+// when its schema declares offset, the route its arguments select forwards
+// offset, and resultpage.Collection proves which array offset addresses.
+func pagingPlan(toolName string, data, args map[string]any, cloudCursors []resultpage.CloudResourceCursor) (string, int, func(map[string]any, int) (map[string]any, bool), bool) {
+	if toolName == "list_cloud_resources" {
+		return "resources", 0, resultpage.CloudResourceKeysetCursor(cloudCursors), true
+	}
 	if maxOffset, listed := legacySearchPagedTools[toolName]; listed {
 		if toolName == "search_file_content" && isUnpageableFileContentSearch(data) {
-			return "", 0, false
+			return "", 0, nil, false
 		}
 		if _, hasRankWalk := data[rankwalk.BlockKey]; hasRankWalk && (toolName == "find_code" || toolName == "search_entity_content") {
-			return "results", 0, true
+			return "results", 0, nil, true
 		}
 		if toolName == "search_entity_content" && data["partial"] != nil {
-			return "", 0, false
+			return "", 0, nil, false
 		}
 		if maxOffset < 0 {
 			bound, _, _ := registry.SourceBounds()
 			maxOffset = bound
 		}
-		return "results", maxOffset, true
+		return "results", maxOffset, nil, true
 	}
 	maxOffset, declared := offsetArgument(toolName)
 	if !declared || !routeForwardsOffset(toolName, args) {
-		return "", 0, false
+		return "", 0, nil, false
 	}
 	collection, ok := resultpage.Collection(data)
-	return collection, maxOffset, ok
+	return collection, maxOffset, nil, ok
 }
 
 func isUnpageableFileContentSearch(data map[string]any) bool {

@@ -82,12 +82,13 @@ func TestCloudAndIaCResourceToolsCoverRouteReadKeys(t *testing.T) {
 		"list_cloud_resources": {
 			"provider", "resource_type", "region", "account_id", "project_id",
 			"subscription_id", "service_kind", "state", "management_origin",
-			"owning_repo_id", "q", "after_resource_type", "after_id", "limit",
+			"owning_repo_id", "attributes", "attribute_prefix", "q", "after_resource_type", "after_id", "limit",
 		},
 		"count_cloud_resources": {
 			"group_by", "provider", "resource_type", "region", "account_id",
 			"project_id", "subscription_id", "service_kind", "state",
-			"management_origin", "owning_repo_id", "q", "limit",
+			"management_origin", "owning_repo_id", "attributes", "attribute_prefix",
+			"q", "limit", "offset",
 		},
 		"list_iac_resources": {
 			"kind", "q", "type", "provider", "module", "repository",
