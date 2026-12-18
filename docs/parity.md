@@ -1620,6 +1620,10 @@ overlay without changing tool count (225) or sweep rows:
   with `github_actions` and documents `collector_readiness`,
   `deployment_coverage`, and `list_ci_cd_runs` recommended-next-call hints on
   anchored empty first pages.
+- **`internal/router/testdata/catalog_seeding_goldens.json`**: the `#141`
+  description and property updates on the five tools shift BM25 term statistics
+  for the `"get file content"` intent, moving `seeded_top5` slot 5 from
+  `get_file_lines` to `resolve_entity`; all other golden cells remain unchanged.
 
 ## NOT_CHECKED
 
