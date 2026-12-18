@@ -40,6 +40,8 @@ def strip_141_overlay(defs_doc, sweep_doc=None):
                 tool["description"] = overlay.PRE_141_SEARCH_ENTITY_CONTENT_DESC
             for key in overlay.SEARCH_ENTITY_CONTENT_NEW_PROPERTIES:
                 props.pop(key, None)
+            if props.get("limit") == overlay.POST_141_ENTITY_LIMIT_PROPERTY:
+                props["limit"] = copy.deepcopy(overlay.PRE_141_ENTITY_LIMIT_PROPERTY)
         elif name == overlay.LIST_CLOUD_RESOURCES_TOOL:
             if tool.get("description") == overlay.POST_141_LIST_CLOUD_RESOURCES_DESC:
                 tool["description"] = overlay.PRE_141_LIST_CLOUD_RESOURCES_DESC
@@ -132,7 +134,7 @@ class Render141Test(unittest.TestCase):
                 str(tmp_path),
             ]
             run = subprocess.run(cmd, check=True, capture_output=True, text=True)
-            self.assertIn("contract parity (#141) applications: 19", run.stdout)
+            self.assertIn("contract parity (#141) applications: 20", run.stdout)
             self.assertEqual((contract_dir / "tools.json").read_bytes(), tools_src.read_bytes())
             self.assertEqual((contract_dir / "tool_definitions.json").read_bytes(), defs_src.read_bytes())
             self.assertEqual((dispatch_dir / "sweep_resolutions.json").read_bytes(), sweep_src.read_bytes())
@@ -160,7 +162,11 @@ class Render141Test(unittest.TestCase):
             by_name[overlay.SEARCH_FILE_CONTENT_TOOL]["description"],
         )
 
-        entity_props = by_name[overlay.SEARCH_ENTITY_CONTENT_TOOL]["inputSchema"]["properties"]
+        entity_tool = by_name[overlay.SEARCH_ENTITY_CONTENT_TOOL]
+        self.assertIn("65,536 bytes (64 KiB) by default", entity_tool["description"])
+        entity_props = entity_tool["inputSchema"]["properties"]
+        self.assertIn("65,536-byte", entity_props["limit"]["description"])
+        self.assertNotIn("262,144-byte", entity_props["limit"]["description"])
         self.assertEqual(entity_props["order"]["enum"], ["ordered", "unordered"])
         self.assertEqual(entity_props["order"]["default"], "ordered")
         self.assertIs(entity_props["include_lockfiles"]["default"], False)

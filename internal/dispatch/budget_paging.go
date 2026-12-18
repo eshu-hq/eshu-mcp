@@ -166,7 +166,7 @@ func pagingPlan(toolName string, data, args map[string]any, cloudCursors []resul
 		if _, hasRankWalk := data[rankwalk.BlockKey]; hasRankWalk && (toolName == "find_code" || toolName == "search_entity_content") {
 			return "results", 0, nil, true
 		}
-		if toolName == "search_entity_content" && data["partial"] != nil {
+		if toolName == "search_entity_content" && isUnpageableEntityContentSearch(data, args) {
 			return "", 0, nil, false
 		}
 		if maxOffset < 0 {
@@ -194,6 +194,16 @@ func isUnpageableFileContentSearch(data map[string]any) bool {
 		return true
 	}
 	return false
+}
+
+func isUnpageableEntityContentSearch(data, args map[string]any) bool {
+	if strings.EqualFold(strings.TrimSpace(stringVal(data, "order")), "unordered") {
+		return true
+	}
+	if strings.EqualFold(strings.TrimSpace(stringVal(args, "order")), "unordered") {
+		return true
+	}
+	return data["partial"] != nil
 }
 
 // routeForwardsOffset reports whether the route args select carries the offset

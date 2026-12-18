@@ -73,9 +73,24 @@ PRE_141_SEARCH_ENTITY_CONTENT_DESC = (
 
 POST_141_SEARCH_ENTITY_CONTENT_DESC = PRE_141_SEARCH_ENTITY_CONTENT_DESC.replace(
     "capped at 262,144 bytes (256 KiB)",
-    "capped at 65,536 bytes (64 KiB)",
+    "capped at 65,536 bytes (64 KiB) by default",
     1,
 )
+
+PRE_141_ENTITY_LIMIT_PROPERTY = {
+    "default": 10,
+    "description": "Maximum search results to return; the 262,144-byte reply cap can return fewer rows with next_offset",
+    "maximum": 200,
+    "minimum": 1,
+    "type": "integer",
+}
+POST_141_ENTITY_LIMIT_PROPERTY = {
+    "default": 10,
+    "description": "Maximum search results to return; the 65,536-byte reply cap can return fewer rows with next_offset",
+    "maximum": 200,
+    "minimum": 1,
+    "type": "integer",
+}
 
 PRE_141_LIST_CLOUD_RESOURCES_DESC = (
     "List cloud provider resources from the authoritative graph and active Postgres facts (bounded, filterable, keyset-paged via GET /api/v0/cloud/resources). "
@@ -234,6 +249,9 @@ def apply_contract_parity_141(definitions):
                            SEARCH_ENTITY_CONTENT_TOOL)
         _add_properties(tool, SEARCH_ENTITY_CONTENT_NEW_PROPERTIES, applied,
                         SEARCH_ENTITY_CONTENT_TOOL)
+        _replace_property(tool, "limit", PRE_141_ENTITY_LIMIT_PROPERTY,
+                          POST_141_ENTITY_LIMIT_PROPERTY, applied,
+                          SEARCH_ENTITY_CONTENT_TOOL)
 
     tool = by_name.get(LIST_CLOUD_RESOURCES_TOOL)
     if tool is not None:

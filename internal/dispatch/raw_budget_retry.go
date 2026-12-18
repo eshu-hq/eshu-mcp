@@ -108,6 +108,12 @@ func isRawBudgetRetryEligible(toolName string, args map[string]any) bool {
 	if toolName == "search_file_content" && isUnpageableFileContentArgs(args) {
 		return false
 	}
+	if toolName == "search_entity_content" && isUnorderedOrderArg(args) {
+		return false
+	}
+	if toolName == "list_cloud_resources" {
+		return true
+	}
 	if _, listed := legacySearchPagedTools[toolName]; listed {
 		return true
 	}
@@ -117,11 +123,15 @@ func isRawBudgetRetryEligible(toolName string, args map[string]any) bool {
 	return false
 }
 
+func isUnorderedOrderArg(args map[string]any) bool {
+	return args != nil && strings.EqualFold(strings.TrimSpace(stringVal(args, "order")), "unordered")
+}
+
 func isUnpageableFileContentArgs(args map[string]any) bool {
 	if args == nil {
 		return false
 	}
-	if strings.EqualFold(strings.TrimSpace(stringVal(args, "order")), "unordered") {
+	if isUnorderedOrderArg(args) {
 		return true
 	}
 	if raw, present := args["group_by"]; present && raw != nil {

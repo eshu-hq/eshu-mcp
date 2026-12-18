@@ -74,6 +74,46 @@ func TestBudgetPagingFailClosedGuards(t *testing.T) {
 		}
 	})
 
+	t.Run("search_entity_content_unordered_fails_closed", func(t *testing.T) {
+		t.Parallel()
+		rows := textRows("eu", 6, 1500)
+		data := map[string]any{
+			"results":   rows,
+			"count":     float64(len(rows)),
+			"order":     "unordered",
+			"truncated": true,
+		}
+		env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
+		full := &Result{Value: env, Envelope: env, Shape: resultshape.Structured}
+
+		replaced := applyResponseBudget(full, "search_entity_content", 4000, nil)
+		if !replaced.IsError || !isOverBudget(replaced) {
+			t.Fatalf("search_entity_content(unordered) = %+v, want mcp_response_over_budget", replaced.Envelope)
+		}
+	})
+
+	t.Run("search_entity_content_unordered_arg_fails_closed_even_without_data_order", func(t *testing.T) {
+		t.Parallel()
+		rows := textRows("eua", 6, 1500)
+		data := map[string]any{
+			"results":   rows,
+			"count":     float64(len(rows)),
+			"truncated": true,
+		}
+		env := &ResponseEnvelope{Data: data, Truth: freshTruth()}
+		full := &Result{
+			Value:       env,
+			Envelope:    env,
+			Shape:       resultshape.Structured,
+			callShaping: callShaping{Args: map[string]any{"pattern": "needle", "order": "unordered"}},
+		}
+
+		replaced := applyResponseBudget(full, "search_entity_content", 4000, nil)
+		if !replaced.IsError || !isOverBudget(replaced) {
+			t.Fatalf("search_entity_content(args order=unordered) = %+v, want mcp_response_over_budget", replaced.Envelope)
+		}
+	})
+
 	t.Run("search_entity_content_partial_fails_closed_without_rank_walk", func(t *testing.T) {
 		t.Parallel()
 		rows := textRows("ep", 6, 1500)

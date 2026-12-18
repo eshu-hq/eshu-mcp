@@ -67,6 +67,16 @@ func TestWave12Parity141Schemas(t *testing.T) {
 		}
 		assertEnumProp(t, name, props, "order", "ordered", []any{"ordered", "unordered"})
 		assertIntBounds(t, name, props, "budget_ms", nil, 100, 10000)
+		if !strings.Contains(tool.Description, "65,536 bytes (64 KiB) by default") {
+			t.Errorf("%s description missing 64 KiB default cap: %q", name, tool.Description)
+		}
+		limitProp, ok := props["limit"].(map[string]any)
+		if !ok {
+			t.Fatalf("%s.limit = %#v, want object", name, props["limit"])
+		}
+		if desc, hasDesc := limitProp["description"].(string); !hasDesc || !strings.Contains(desc, "65,536-byte") || strings.Contains(desc, "262,144-byte") {
+			t.Errorf("%s.limit description = %q, want 65,536-byte cap", name, desc)
+		}
 	})
 
 	t.Run("list_cloud_resources", func(t *testing.T) {
