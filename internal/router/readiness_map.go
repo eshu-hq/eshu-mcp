@@ -211,10 +211,14 @@ var toolCollectorKinds = map[string][]string{
 	"list_ci_cd_deployments":              kindsCICD,
 
 	// Incident & work-item collectors.
-	"get_incident_context":    kindsPagerDuty,
-	"list_work_item_evidence": kindsJira,
-	"list_work_items":         kindsJira,
-	"get_work_item_detail":    kindsJira,
+	"get_incident_context":     kindsPagerDuty,
+	"list_incidents":           kindsPagerDuty,
+	"list_pagerduty_services":  kindsPagerDuty,
+	"list_escalation_policies": kindsPagerDuty,
+	"get_oncall_schedule":      kindsPagerDuty,
+	"list_work_item_evidence":  kindsJira,
+	"list_work_items":          kindsJira,
+	"get_work_item_detail":     kindsJira,
 
 	// Scanner worker & admission tools.
 	"get_vulnerability_scanner_read_contract": kindsScanner,
@@ -243,6 +247,9 @@ var toolCollectorKinds = map[string][]string{
 
 	// Observability coverage tools.
 	"list_observability_coverage_correlations": kindsObservability,
+	"list_observability_dashboards":            kindsObservability,
+	"list_observability_rules":                 kindsObservability,
+	"list_observability_signals":               kindsObservability,
 
 	// Composite DevSecOps tools.
 	"get_devsecops_posture":    kindsDevSecOps,

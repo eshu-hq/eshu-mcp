@@ -131,6 +131,41 @@ func TestToolCollectorKindsAndResolveReadiness(t *testing.T) {
 	}
 }
 
+// TestFleetToolsReadinessMatchesSiblings is the #140 regression: the seven
+// #12237 fleet tools added by PR #125 must resolve readiness identically to
+// their already-mapped siblings instead of defaulting to "unknown".
+func TestFleetToolsReadinessMatchesSiblings(t *testing.T) {
+	t.Parallel()
+
+	pagerDutyLive := ReadinessSnapshot{"pagerduty": ReadinessLive}
+	for _, tool := range []string{
+		"get_incident_context", "list_incidents", "list_pagerduty_services",
+		"list_escalation_policies", "get_oncall_schedule",
+	} {
+		if got := ResolveToolReadiness(tool, pagerDutyLive); got != ReadinessLive {
+			t.Errorf("ResolveToolReadiness(%q, pagerduty=live) = %q, want live", tool, got)
+		}
+	}
+
+	observabilityLive := ReadinessSnapshot{"grafana": ReadinessLive}
+	for _, tool := range []string{
+		"list_observability_coverage_correlations", "list_observability_dashboards",
+		"list_observability_rules", "list_observability_signals",
+	} {
+		if got := ResolveToolReadiness(tool, observabilityLive); got != ReadinessLive {
+			t.Errorf("ResolveToolReadiness(%q, grafana=live) = %q, want live", tool, got)
+		}
+	}
+
+	// Disabled collectors must downrank the fleet tools exactly like siblings.
+	pagerDutyDisabled := ReadinessSnapshot{"pagerduty": ReadinessDisabled}
+	for _, tool := range []string{"list_incidents", "get_incident_context"} {
+		if got := ResolveToolReadiness(tool, pagerDutyDisabled); got != ReadinessDisabled {
+			t.Errorf("ResolveToolReadiness(%q, pagerduty=disabled) = %q, want disabled", tool, got)
+		}
+	}
+}
+
 func TestCoreReadinessFetcherWireContract(t *testing.T) {
 	t.Parallel()
 
