@@ -1625,6 +1625,70 @@ overlay without changing tool count (225) or sweep rows:
   for the `"get file content"` intent, moving `seeded_top5` slot 5 from
   `get_file_lines` to `resolve_entity`; all other golden cells remain unchanged.
 
+## Cloud catalog, relationship, and security-group rule parity (`eshu-hq/eshu-mcp#144`)
+
+Syncs every MCP tool change in core `c31b0a1dedcc..2d6bff996b`
+(`eshu#13059`, `#13061`, `#13062`; `225 -> 228` tools) via the deterministic
+`scripts/seed/parity_overlays_144.py` overlay. New descriptions and property
+specs are verbatim copies of core `go/internal/mcp/cloud/resource_tools.go` and
+`go/internal/mcp/security/sg_rules_tools.go` at `2d6bff996b`; the served
+schemas add the universal `fields` property and close the top-level object
+(`additionalProperties: false`), like the other appended parity tools. No other
+core MCP tool changed in that range.
+
+- **`count_cloud_resources`** (`eshu#13059`,
+  `GET /api/v0/cloud/resources/summary`): adds `service_kind` to the `group_by`
+  enum, adds `include_catalog` (boolean, default `false`; forwarded only when
+  present, so core keeps its default), aligns the description with core, and
+  adds the `"count cloud resources by service kind"` router intent.
+- Appends three closed-world read-only tools at positions 225-227:
+  - **`list_cloud_resource_types`** -> `GET /api/v0/cloud/resource-types`
+    (`eshu#13059`): supported-type catalog merged with observed counts;
+    forwards the provider/service_kind/region/account/origin filters, a present
+    `include_catalog` (core default `true`), `limit` (default `100`), and the
+    `after_provider`/`after_service_kind`/`after_resource_type` keyset triple.
+  - **`list_cloud_resource_relationships`** ->
+    `GET /api/v0/cloud/resources/{id}/relationships` (`eshu#13062`): the
+    required `id` is escaped with `url.PathEscape` as one path segment, so an
+    ARN such as `arn:aws:iam::123456789012:role/app-role` reaches core as
+    `.../arn:aws:iam::123456789012:role%2Fapp-role/relationships` (`:` stays
+    literal), proven byte-for-byte on the wire by
+    `TestParity144RelationshipWireEscapingAndPassthrough`. An empty `id` is
+    refused before any request with `MissingSelectorError` naming `id`.
+    `limit` defaults to `50` when absent, matching core.
+  - **`list_security_group_rules`** -> `GET /api/v0/cloud/security-groups/rules`
+    (`eshu#13061`): forwards present keys from core's `sgRulesKeys` allowlist
+    verbatim (no default keys), so wrong-typed values fail loudly at HTTP.
+- Adds `"relationships"` and `"resource_types"` to
+  `internal/fields.collectionKeys` so universal `fields` projection reaches
+  their rows (`rules` was already listed). `next_cursor`, rollups, and the
+  relationship anchor are kept.
+- Budget: all three tools continue by an opaque or keyset `next_cursor`, so the
+  generic offset proof in `internal/resultpage` refuses them and an over-budget
+  response fails closed with `mcp_response_over_budget` instead of a trimmed
+  page whose cursor would skip the dropped rows. Pinned by
+  `TestParity144KeysetResponsesFailClosedOverBudget`. Core adds no new budget
+  handling for these tools in the synced range.
+- Text summaries (`summaries_cloud_relationships.go`) report counts,
+  inbound/outbound split, public-rule counts, and the caller's anchor only; they
+  never echo CIDRs or attributes, and a truncated page without a cursor (core
+  scan cap) is reported as having no continuation.
+- Readiness (`toolCollectorKinds`): the two cloud tools map to the multi-cloud
+  kinds; `list_security_group_rules` maps to `aws`.
+- Tests: `parity_144_schema_test.go`, `internal/dispatch/parity_144_test.go`,
+  `internal/dispatch/parity_144_budget_test.go`,
+  `internal/dispatch/security/route_144_test.go`,
+  `internal/router/parity_144_discovery_test.go`, the schema-vs-handler audit in
+  `internal/dispatch/schema_handler_parity_test.go`, and deterministic re-render
+  reproduction in `scripts/seed/test_render_144.py` (now the root of the
+  strip chain).
+- **`internal/router/testdata/catalog_seeding_goldens.json`**: the three new
+  tool documents and the `count_cloud_resources` description change BM25 corpus
+  statistics, swapping two adjacent `catalog_free_top5` cells: `find_code` and
+  `list_changed_since_poisoned_links` (slots 3-4) for `"who owns this
+  repository"`, and `get_repo_working_context` and `get_service_story` (slots
+  3-4) for `"get repo story"`. Every `seeded_top5` cell is unchanged.
+
 ## NOT_CHECKED
 
 Live MCP calls against deployed artifacts, QA EKS proof, concurrent

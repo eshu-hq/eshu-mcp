@@ -12,4 +12,9 @@ core `go/internal/query/fields` and `go/internal/mcp/fields` (`eshu#12758`).
   maps) while preserving pagination and truth control keys plus row markers
   (`page_position`, `source_cache_clipped`, `docstring_clipped`, and `entity_id`
   on `rank_walk` pages).
+- `IsCollectionKey` names the known row collections. The list extends core's
+  with destination-only keys for served parity tools (for example `summaries`
+  for `get_security_cloudtrail_activity`, and `relationships` and
+  `resource_types` for the #144 cloud tools), so `fields` projects their rows
+  instead of selecting top-level keys.
 - `Hint` is the narrowing text attached to truncated and budget-paged responses.

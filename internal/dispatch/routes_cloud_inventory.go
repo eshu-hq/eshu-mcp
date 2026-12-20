@@ -35,6 +35,18 @@ func cloudInventoryRoute(toolName string, args map[string]any) (*routecontract.R
 			Path:   "/api/v0/cloud/resources/summary",
 			Query:  cloudResourcesSummaryQuery(args),
 		}, true
+	case "list_cloud_resource_types":
+		return &routecontract.Request{
+			Method: "GET",
+			Path:   "/api/v0/cloud/resource-types",
+			Query:  cloudResourceTypesQuery(args),
+		}, true
+	case "list_cloud_resource_relationships":
+		return &routecontract.Request{
+			Method: "GET",
+			Path:   cloudResourceRelationshipsPath(str(args, "id")),
+			Query:  cloudResourceRelationshipsQuery(args),
+		}, true
 	default:
 		return nil, false
 	}
@@ -128,6 +140,9 @@ func cloudResourcesSummaryQuery(args map[string]any) map[string]string {
 		if encoded := encodeJSONObjectQueryParam(args, key); encoded != "" {
 			query[key] = encoded
 		}
+	}
+	if raw, ok := args["include_catalog"]; ok && raw != nil {
+		query["include_catalog"] = formatRawSSMQueryParam(raw)
 	}
 	if limit := intOr(args, "limit", 100); limit > 0 {
 		query["limit"] = strconv.Itoa(limit)

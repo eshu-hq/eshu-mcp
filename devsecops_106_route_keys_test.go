@@ -198,7 +198,7 @@ func TestDevSecOps106ExistingToolFilterParity(t *testing.T) {
 
 	cloudTool, _ := Definition("count_cloud_resources")
 	assertEnumProp(t, "count_cloud_resources", schemaProperties(t, cloudTool), "group_by", "resource_type", []any{
-		"resource_type", "provider", "account_id", "region", "management_origin",
+		"resource_type", "provider", "service_kind", "account_id", "region", "management_origin",
 	})
 }
 

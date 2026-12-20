@@ -28,6 +28,7 @@ import (
 //   - count_trusted_advisor_checks      -> GET /api/v0/security/trusted-advisor/checks/summary
 //   - list_trusted_advisor_checks       -> GET /api/v0/security/trusted-advisor/checks
 //   - list_trusted_advisor_resources    -> GET /api/v0/security/trusted-advisor/resources
+//   - list_security_group_rules         -> GET /api/v0/cloud/security-groups/rules
 //
 // Present non-nil filter arguments are forwarded verbatim so invalid types or
 // bounds fail loudly at HTTP, while absent/nil arguments are omitted so core
@@ -116,6 +117,12 @@ func Route(toolName string, args routecontract.Arguments) (routecontract.Request
 			Method: "GET",
 			Path:   "/api/v0/security/trusted-advisor/resources",
 			Query:  buildFilterQuery(args, TrustedAdvisorResourcesListFilterKeys),
+		}, true
+	case SecurityGroupRulesListToolName:
+		return routecontract.Request{
+			Method: "GET",
+			Path:   "/api/v0/cloud/security-groups/rules",
+			Query:  buildFilterQuery(args, SecurityGroupRulesListFilterKeys),
 		}, true
 	default:
 		return routecontract.Request{}, false

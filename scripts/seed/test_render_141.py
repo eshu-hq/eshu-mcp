@@ -3,9 +3,9 @@
 # Copyright (c) 2025-2026 eshu-hq
 """render.py tests for the eshu-mcp#141 Wave 12 parity overlay.
 
-strip_141_overlay is the root of the strip chain so every prior reproduction
-test removes the #141 overlay before re-rendering. The overlay adds no
-tools and no sweep rows.
+strip_141_overlay chains strip_144_overlay (the later overlay) so every prior
+reproduction test removes both overlays before re-rendering. The #141 overlay
+adds no tools and no sweep rows.
 """
 
 import copy
@@ -19,13 +19,18 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
 import parity_overlays_141 as overlay  # noqa: E402
+from test_render_144 import strip_144_overlay  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def strip_141_overlay(defs_doc, sweep_doc=None):
-    """Return copies of served docs with the #141 overlay removed."""
-    defs = copy.deepcopy(defs_doc)
+    """Return copies of served docs with the #144 and #141 overlays removed."""
+    if sweep_doc is None:
+        defs = strip_144_overlay(defs_doc)
+    else:
+        defs, sweep_doc = strip_144_overlay(defs_doc, sweep_doc)
+    defs = copy.deepcopy(defs)
 
     for tool in defs.get("registry_tools", []):
         name = tool.get("name")
@@ -104,7 +109,7 @@ class Render141Test(unittest.TestCase):
         defs_doc = json.loads(defs_src.read_text(encoding="utf-8"))
         sweep_doc = json.loads(sweep_src.read_text(encoding="utf-8"))
 
-        self.assertEqual(tools_doc["registry"]["tool_count"], 225)
+        self.assertEqual(tools_doc["registry"]["tool_count"], 228)
 
         pre_defs, pre_sweep = strip_141_overlay(defs_doc, sweep_doc)
         pre_tools = copy.deepcopy(tools_doc)

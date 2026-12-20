@@ -123,10 +123,13 @@ var toolCollectorKinds = map[string][]string{
 	"count_trusted_advisor_checks":      kindsAWS,
 	"list_trusted_advisor_checks":       kindsAWS,
 	"list_trusted_advisor_resources":    kindsAWS,
+	"list_security_group_rules":         kindsAWS,
 
 	// Multi-cloud inventory, DNS, drift, and runtime tracing tools.
 	"list_cloud_resources":              kindsCloud,
 	"count_cloud_resources":             kindsCloud,
+	"list_cloud_resource_types":         kindsCloud,
+	"list_cloud_resource_relationships": kindsCloud,
 	"list_cloud_resource_inventory":     kindsCloud,
 	"list_cloud_runtime_drift_findings": kindsCloud,
 	"export_cloud_runtime_drift_packet": kindsCloud,

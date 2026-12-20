@@ -138,6 +138,12 @@ func summarizeToolText(toolName string, envelope *ResponseEnvelope) string {
 		body = summarizeTrustedAdvisorResourcesList(data)
 	case "count_ssm_host_inventory":
 		body = summarizeSSMHostInventorySummary(data)
+	case "list_cloud_resource_types":
+		body = summarizeCloudResourceTypes(data)
+	case "list_cloud_resource_relationships":
+		body = summarizeCloudResourceRelationships(data)
+	case "list_security_group_rules":
+		body = summarizeSecurityGroupRules(data)
 	default:
 		body = ""
 	}

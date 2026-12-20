@@ -285,6 +285,8 @@
     "list_ci_cd_run_correlations": {},
     "list_ci_cd_runs": {},
     "list_cloud_resource_inventory": {},
+    "list_cloud_resource_relationships": {},
+    "list_cloud_resource_types": {},
     "list_cloud_resources": {},
     "list_cloud_runtime_drift_findings": {},
     "list_code_scanning_alerts": {},
@@ -363,6 +365,7 @@
     "list_secrets_iam_secret_access_paths": {},
     "list_security_alert_reconciliations": {},
     "list_security_findings": {},
+    "list_security_group_rules": {},
     "list_semantic_code_hints": {},
     "list_semantic_documentation_observations": {},
     "list_service_api_endpoints": {
@@ -9781,7 +9784,7 @@
       "title": "List Cloud Resources"
     },
     {
-      "description": "Return grouped counts of cloud provider resources via GET /api/v0/cloud/resources/summary without paging individual rows. Supports group_by in {resource_type (default), provider, account_id, region, management_origin} and optional filters provider, resource_type, region, account_id, service_kind, state, management_origin, owning_repo_id, attributes, attribute_prefix, and q.",
+      "description": "Return grouped counts of cloud provider resources via GET /api/v0/cloud/resources/summary without paging individual rows. Supports group_by in {resource_type (default), provider, service_kind, account_id, region, management_origin} and optional filters provider, resource_type, region, account_id, service_kind, state, management_origin, owning_repo_id, attributes, attribute_prefix, and q. With include_catalog=true and group_by resource_type, service_kind, or provider, supported-type catalog zero-count entries merge over the full observed group set before paging.",
       "inputSchema": {
         "properties": {
           "account_id": {
@@ -9806,15 +9809,21 @@
           },
           "group_by": {
             "default": "resource_type",
-            "description": "Grouping dimension: resource_type (default), provider, account_id, region, or management_origin.",
+            "description": "Grouping dimension: resource_type (default), provider, service_kind, account_id, region, or management_origin.",
             "enum": [
               "resource_type",
               "provider",
+              "service_kind",
               "account_id",
               "region",
               "management_origin"
             ],
             "type": "string"
+          },
+          "include_catalog": {
+            "default": false,
+            "description": "Merge supported-type catalog zero-count entries (resource_type, service_kind, or provider groupings only).",
+            "type": "boolean"
           },
           "limit": {
             "default": 100,
@@ -13041,6 +13050,252 @@
       },
       "name": "get_security_cloudtrail_activity",
       "title": "Get Security CloudTrail Activity"
+    },
+    {
+      "description": "List supported cloud resource types merged with observed active counts via GET /api/v0/cloud/resource-types (bounded, filterable, keyset-paged). Returns every catalog-listed (provider, service_kind, resource_type) triple with its grant-enforced observed count and supported flag, plus grouped rollups by provider and service_kind. With include_catalog=false, only observed non-zero types are returned. Follow next_cursor.after_provider, next_cursor.after_service_kind, and next_cursor.after_resource_type to page.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "description": "Cloud account, project, or subscription identifier filter for observed counts.",
+            "type": "string"
+          },
+          "after_provider": {
+            "description": "Keyset continuation cursor: provider from the previous page's next_cursor. Must be paired with after_service_kind and after_resource_type.",
+            "type": "string"
+          },
+          "after_resource_type": {
+            "description": "Keyset continuation cursor: resource_type from the previous page's next_cursor.",
+            "type": "string"
+          },
+          "after_service_kind": {
+            "description": "Keyset continuation cursor: service_kind from the previous page's next_cursor.",
+            "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "include_catalog": {
+            "default": true,
+            "description": "Merge supported-type catalog zero-count entries over the observed set.",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Maximum types to return per page.",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "management_origin": {
+            "description": "IaC management origin filter for observed counts: declared, applied, or observed.",
+            "enum": [
+              "declared",
+              "applied",
+              "observed"
+            ],
+            "type": "string"
+          },
+          "project_id": {
+            "description": "GCP project ID filter (binds provider=gcp and account_id=project_id).",
+            "type": "string"
+          },
+          "provider": {
+            "description": "Cloud collector provider filter (for example aws, cloudflare).",
+            "type": "string"
+          },
+          "region": {
+            "description": "Cloud region filter for observed counts (for example us-east-1).",
+            "type": "string"
+          },
+          "service_kind": {
+            "description": "Collector service kind filter (for example ec2, dns, waf).",
+            "type": "string"
+          },
+          "subscription_id": {
+            "description": "Azure subscription ID filter (binds provider=azure and account_id=subscription_id).",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "list_cloud_resource_types",
+      "title": "List Cloud Resource Types"
+    },
+    {
+      "description": "List bounded, keyset-paginated 1-hop inbound and outbound graph relationships for a cloud resource anchored by canonical uid, arn, or resource_id via GET /api/v0/cloud/resources/{id}/relationships. Filter by direction (inbound, outbound, both), relationship_type (case-insensitive, e.g. ALLOWS_INGRESS, ALLOWS_EGRESS, CAN_PERFORM, AWS_ec2_network_interface_uses_security_group), target_type (e.g. aws_ec2_security_group, SecurityGroupRule, aws_iam_role, IAMWildcardScope), and optional account_id. Emits only allowlisted non-secret edge and neighbor attributes; private CIDRs and redacted CidrBlock UIDs are omitted in favor of exposure_class.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "description": "Optional cloud account ID to disambiguate bare resource_id lookups.",
+            "type": "string"
+          },
+          "cursor": {
+            "description": "Opaque keyset continuation cursor from the previous page's next_cursor.",
+            "type": "string"
+          },
+          "direction": {
+            "default": "both",
+            "description": "Traversal direction relative to the target resource: inbound, outbound, or both (default).",
+            "enum": [
+              "inbound",
+              "outbound",
+              "both"
+            ],
+            "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "id": {
+            "description": "Cloud resource identifier (canonical uid, arn, or provider resource_id).",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum relationships to return per page.",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "relationship_type": {
+            "description": "Optional relationship verb filter (case-insensitive, e.g. ALLOWS_INGRESS, CAN_PERFORM, AWS_ec2_network_interface_uses_security_group).",
+            "type": "string"
+          },
+          "target_type": {
+            "description": "Optional neighbor resource_type or graph label filter (case-insensitive, e.g. aws_ec2_security_group, SecurityGroupRule, aws_iam_role).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "list_cloud_resource_relationships",
+      "title": "List Cloud Resource Relationships"
+    },
+    {
+      "description": "List structured AWS security-group ingress/egress rules with public-exposure classification via GET /api/v0/cloud/security-groups/rules. Supports account_id, region, vpc_id, security_group_id, security_group_name, direction, protocol, port-range, peer_kind, public_only/is_public and exposure_class filters with bounded deterministic pagination (limit default 50, max 200). Private CIDRs are redacted; only public CIDRs are returned raw alongside cidr_scope/exposure_class and is_public.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "account_id": {
+            "description": "Optional AWS account ID filter.",
+            "type": "string"
+          },
+          "cidr_scope": {
+            "description": "Alias for exposure_class.",
+            "enum": [
+              "public_any",
+              "public_specific",
+              "rfc1918",
+              "link_local",
+              "private_other",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "cursor": {
+            "description": "Optional opaque keyset pagination cursor (next_cursor) returned by a prior page.",
+            "type": "string"
+          },
+          "direction": {
+            "description": "Optional rule direction filter.",
+            "enum": [
+              "ingress",
+              "egress"
+            ],
+            "type": "string"
+          },
+          "exposure_class": {
+            "description": "Optional CIDR exposure class filter.",
+            "enum": [
+              "public_any",
+              "public_specific",
+              "rfc1918",
+              "link_local",
+              "private_other",
+              "unknown"
+            ],
+            "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "is_public": {
+            "description": "Optional public-exposure filter.",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Maximum rules returned per page (1..200, default 50).",
+            "maximum": 200,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "peer_kind": {
+            "description": "Optional peer kind filter.",
+            "enum": [
+              "cidr",
+              "security_group",
+              "prefix_list"
+            ],
+            "type": "string"
+          },
+          "port": {
+            "description": "Optional port matched against the rule from_port..to_port range or all-ports rules.",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "protocol": {
+            "description": "Optional IP protocol filter (for example tcp, udp, -1).",
+            "type": "string"
+          },
+          "public_only": {
+            "description": "When true, return only publicly exposed CIDR rules.",
+            "type": "boolean"
+          },
+          "region": {
+            "description": "Optional AWS region filter.",
+            "type": "string"
+          },
+          "security_group_id": {
+            "description": "Optional security group ID (sg-*) or UID filter.",
+            "type": "string"
+          },
+          "security_group_name": {
+            "description": "Optional security group name filter.",
+            "type": "string"
+          },
+          "vpc_id": {
+            "description": "Optional VPC ID filter (resolved via the security-group-in-VPC edge).",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "list_security_group_rules",
+      "title": "List Security Group Rules"
     }
   ],
   "router_catalog": {
@@ -13177,7 +13432,8 @@
         "count cloud resources",
         "cloud resource summary by type account region",
         "how many ec2 rds s3 resources",
-        "cloud resources grouped by management origin"
+        "cloud resources grouped by management origin",
+        "count cloud resources by service kind"
       ]
     },
     "count_compute_posture": {
@@ -14450,6 +14706,27 @@
         "list cloud resources by provider"
       ]
     },
+    "list_cloud_resource_relationships": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "cloud resource relationships",
+        "what is connected to this cloud resource",
+        "inbound and outbound relationships for aws resource arn",
+        "which network interfaces use this security group",
+        "what can this iam role perform"
+      ]
+    },
+    "list_cloud_resource_types": {
+      "canonical": false,
+      "cost": "low",
+      "intents": [
+        "list supported cloud resource types",
+        "which cloud resource types does eshu support",
+        "cloud resource type catalog with observed counts",
+        "supported aws and cloudflare service kinds"
+      ]
+    },
     "list_cloud_resources": {
       "canonical": false,
       "cost": "moderate",
@@ -14977,6 +15254,16 @@
         "who used access key in security findings",
         "did guardduty finding page pagerduty",
         "security findings by principal arn or role session"
+      ]
+    },
+    "list_security_group_rules": {
+      "canonical": false,
+      "cost": "moderate",
+      "intents": [
+        "list security group rules",
+        "security groups open to the internet",
+        "which security groups allow port 22 from anywhere",
+        "public ingress rules by port and cidr exposure"
       ]
     },
     "list_semantic_code_hints": {
@@ -15526,7 +15813,7 @@
     },
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
     "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
-    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135/#136/#141 overlays; tools/list serves registry_tools in order.",
+    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135/#136/#141/#144 overlays; tools/list serves registry_tools in order.",
     "repo": "github.com/eshu-hq/eshu",
     "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go"
   }

@@ -59,7 +59,7 @@ AFFECTED_106_NEW_TOOLS = (
 )
 EXPECTED_SOURCE_NOTE = (
     "Served definitions are 21101490ed seed facts plus documented post-pin "
-    "#12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135/#136/#141 overlays; tools/list serves registry_tools in order."
+    "#12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135/#136/#141/#144 overlays; tools/list serves registry_tools in order."
 )
 
 
@@ -461,9 +461,9 @@ class RenderTest(unittest.TestCase):
                 rendered_tools["source"]["ownership_map"],
                 "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md",
             )
-            self.assertEqual(rendered_tools["registry"]["tool_count"], 225)
+            self.assertEqual(rendered_tools["registry"]["tool_count"], 228)
             self.assertEqual(
-                rendered_tools["registry"]["tool_order"][-49:],
+                rendered_tools["registry"]["tool_order"][-52:],
                 [
                     "list_dns_records",
                     "list_terraform_providers",
@@ -514,6 +514,9 @@ class RenderTest(unittest.TestCase):
                     "search_documentation",
                     "get_security_findings_coverage",
                     "get_security_cloudtrail_activity",
+                    "list_cloud_resource_types",
+                    "list_cloud_resource_relationships",
+                    "list_security_group_rules",
                 ],
             )
             rendered_defs = json.loads(run1["contracts/tool-registry/v1/tool_definitions.json"])
@@ -1432,6 +1435,7 @@ from test_render_12697 import Render12697Test, strip_12697_overlay  # noqa: E402
 from test_render_wave_c import RenderWaveCTest, strip_wave_c_overlay  # noqa: E402,F401
 from test_render_135 import Render135Test, strip_135_overlay  # noqa: E402,F401
 from test_render_136 import Render136Test, strip_136_overlay  # noqa: E402,F401
+from test_render_144 import Render144Test, strip_144_overlay  # noqa: E402,F401
 from test_render_141 import Render141Test, strip_141_overlay  # noqa: E402,F401
 
 

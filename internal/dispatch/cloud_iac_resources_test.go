@@ -279,7 +279,7 @@ func TestCloudAndIaCResourceRouteForwardedKeysDeclaredInSchema(t *testing.T) {
 			tool:       "count_cloud_resources",
 			stringKeys: cloudResourcesSummaryStringFilterKeys,
 			extraInputs: map[string]any{
-				"group_by": "region", "limit": 25, "offset": 40,
+				"group_by": "region", "limit": 25, "offset": 40, "include_catalog": true,
 				"attributes":       map[string]any{"multi_az": true},
 				"attribute_prefix": map[string]any{"engine": "postgres"},
 			},

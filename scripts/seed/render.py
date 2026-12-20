@@ -108,6 +108,10 @@ from parity_overlays_136 import (
 from parity_overlays_141 import (
     apply_contract_parity_141,
 )
+from parity_overlays_144 import (
+    apply_contract_parity_144,
+    apply_sweep_parity_144,
+)
 
 # Deliberate edge contract (eshu-hq/eshu-mcp#61): unconditional core
 # requirements the source schemas omit, plus the selector sentences that
@@ -547,7 +551,7 @@ def main():
             "commit": args.commit,
             "census_test": "go/internal/mcp/tool_registry_census_test.go",
             "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go",
-            "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135/#136/#141 overlays; tools/list serves registry_tools in order.",
+            "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135/#136/#141/#144 overlays; tools/list serves registry_tools in order.",
             "bounds": {
                 "content_search_max_offset": consts["content_search_max_offset"],
                 "envelope_mime": consts["envelope_mime"],
@@ -589,6 +593,7 @@ def main():
     parity_135_applied = apply_contract_parity_135(definitions)
     parity_136_applied = apply_contract_parity_136(definitions)
     parity_141_applied = apply_contract_parity_141(definitions)
+    parity_144_applied = apply_contract_parity_144(definitions)
 
     final_names = [tool["name"] for tool in definitions["registry_tools"]]
     if len(final_names) != len(set(final_names)):
@@ -638,6 +643,7 @@ def main():
     sweep_parity_12264_applied = apply_sweep_parity_12264(resolutions)
     sweep_parity_135_applied = apply_sweep_parity_135(resolutions)
     sweep_parity_136_applied = apply_sweep_parity_136(resolutions)
+    sweep_parity_144_applied = apply_sweep_parity_144(resolutions)
     dump(
         f"{args.root}/internal/dispatch/testdata/sweep_resolutions.json",
         sort_deep(resolutions),
@@ -691,6 +697,8 @@ def main():
     print(f"contract parity (#136) applications: {len(parity_136_applied)}")
     print(f"sweep parity (#136) applications: {len(sweep_parity_136_applied)}")
     print(f"contract parity (#141) applications: {len(parity_141_applied)}")
+    print(f"contract parity (#144) applications: {len(parity_144_applied)}")
+    print(f"sweep parity (#144) applications: {len(sweep_parity_144_applied)}")
 
 
 if __name__ == "__main__":
