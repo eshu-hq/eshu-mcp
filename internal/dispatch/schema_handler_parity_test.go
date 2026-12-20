@@ -77,6 +77,10 @@ func TestSchemaVsHandlerContractParity(t *testing.T) {
 		args:   map[string]any{},
 		fields: []string{"work_item_key"},
 	}
+	selectorTools["list_cloud_resource_relationships"] = selectorRefusalCase{
+		args:   map[string]any{},
+		fields: []string{"id"},
+	}
 
 	for toolName, tc := range selectorTools {
 		tool, ok := byName[toolName]
@@ -154,6 +158,7 @@ func TestSchemaVsHandlerContractParity(t *testing.T) {
 		{name: securitytools.TrustedAdvisorChecksSummaryToolName},
 		{name: securitytools.TrustedAdvisorChecksListToolName},
 		{name: securitytools.TrustedAdvisorResourcesListToolName},
+		{name: securitytools.SecurityGroupRulesListToolName},
 		{name: "list_ssm_host_inventory"},
 		{name: "count_ssm_host_inventory"},
 		{name: "trace_repo_to_infrastructure", pathParams: []string{"repo_id"}},
@@ -182,6 +187,8 @@ func TestSchemaVsHandlerContractParity(t *testing.T) {
 		{name: "list_secrets_iam_secret_access_paths"},
 		{name: "list_cloud_resource_inventory"},
 		{name: "list_cloud_resources"},
+		{name: "list_cloud_resource_types"},
+		{name: "list_cloud_resource_relationships", pathParams: []string{"id"}},
 		{name: "list_documentation_facts"},
 		{name: "list_documentation_findings"},
 	}

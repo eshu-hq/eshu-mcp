@@ -221,6 +221,39 @@ func TestProjectRowsBucketsAndTopLevel(t *testing.T) {
 		}
 	})
 
+	t.Run("parity_144_relationships_and_resource_types_project_rows", func(t *testing.T) {
+		t.Parallel()
+
+		for _, key := range []string{"relationships", "resource_types", "rules"} {
+			if !fields.IsCollectionKey(key) {
+				t.Errorf("IsCollectionKey(%q) = false, want true for the #144 cloud tools", key)
+			}
+		}
+		set, err := fields.Parse([]string{"resource_type", "count"})
+		if err != nil {
+			t.Fatalf("Parse: %v", err)
+		}
+		data := map[string]any{
+			"resource_types": []any{
+				map[string]any{"provider": "aws", "resource_type": "aws_ec2_instance", "count": float64(3), "supported": true},
+			},
+			"grouped_by_provider": []any{map[string]any{"provider": "aws", "count": float64(3)}},
+			"next_cursor":         map[string]any{"after_provider": "aws", "after_service_kind": "ec2", "after_resource_type": "aws_ec2_instance"},
+			"count":               float64(1),
+		}
+		projected := mustMap(t, set.Project(data), "projected")
+		row := mustMap(t, mustSlice(t, projected["resource_types"], "resource_types")[0], "resource_types[0]")
+		if _, leaked := row["supported"]; leaked || row["resource_type"] != "aws_ec2_instance" {
+			t.Errorf("projected resource type row = %#v, want resource_type and count only", row)
+		}
+		if _, kept := projected["next_cursor"]; !kept {
+			t.Errorf("projection dropped next_cursor: %#v", projected)
+		}
+		if _, kept := projected["grouped_by_provider"]; !kept {
+			t.Errorf("projection dropped grouped_by_provider rollup: %#v", projected)
+		}
+	})
+
 	t.Run("project_raw_preserves_json_numbers", func(t *testing.T) {
 		t.Parallel()
 

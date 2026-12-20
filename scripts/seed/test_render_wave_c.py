@@ -88,7 +88,7 @@ class RenderWaveCTest(unittest.TestCase):
         defs_doc = json.loads(defs_src.read_text(encoding="utf-8"))
         sweep_doc = json.loads(sweep_src.read_text(encoding="utf-8"))
 
-        self.assertEqual(tools_doc["registry"]["tool_count"], 225)
+        self.assertEqual(tools_doc["registry"]["tool_count"], 228)
         pre_defs = strip_wave_c_overlay(defs_doc)
 
         with tempfile.TemporaryDirectory() as tmp:

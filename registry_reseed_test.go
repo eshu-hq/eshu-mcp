@@ -214,17 +214,17 @@ func TestRegistryReseedKnowledgeVault12264(t *testing.T) {
 	if decoded.Source.Commit != "21101490edc904cc23f932a26ce32d2215a62ccd" {
 		t.Errorf("source.commit = %q, want eshu#12223 base commit 21101490ed", decoded.Source.Commit)
 	}
-	if decoded.Source.CensusCountConstant != 225 {
-		t.Errorf("source.census_count_constant = %d, want 225", decoded.Source.CensusCountConstant)
+	if decoded.Source.CensusCountConstant != 228 {
+		t.Errorf("source.census_count_constant = %d, want 228", decoded.Source.CensusCountConstant)
 	}
 	if decoded.Source.OwnershipMap != "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md" {
 		t.Errorf("source.ownership_map = %q, want go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMap)
 	}
-	if decoded.Registry.ToolCount != 225 {
-		t.Errorf("registry.tool_count = %d, want 225", decoded.Registry.ToolCount)
+	if decoded.Registry.ToolCount != 228 {
+		t.Errorf("registry.tool_count = %d, want 228", decoded.Registry.ToolCount)
 	}
-	if len(decoded.Registry.ToolOrder) != 225 {
-		t.Fatalf("len(tool_order) = %d, want 225", len(decoded.Registry.ToolOrder))
+	if len(decoded.Registry.ToolOrder) != 228 {
+		t.Fatalf("len(tool_order) = %d, want 228", len(decoded.Registry.ToolOrder))
 	}
 	if pair := decoded.Registry.ToolOrder[117:119]; len(pair) != 2 || pair[0] != "list_service_api_endpoints" || pair[1] != "list_service_downstream_consumers" {
 		t.Errorf("tool_order[117:119] = %q, want the in-census #10477/#10535 pair", pair)
@@ -342,15 +342,16 @@ func TestRegistryReseedKnowledgeVault12264(t *testing.T) {
 		"get_security_findings_coverage",
 		"get_security_cloudtrail_activity",
 	}
-	if tail := decoded.Registry.ToolOrder[223:]; len(tail) != len(want136) {
-		t.Fatalf("tool_order[223:] len = %d, want %d (%v)", len(tail), len(want136), want136)
-	} else {
-		for i, w := range want136 {
-			if tail[i] != w {
-				t.Errorf("tool_order[%d] = %q, want %q", 223+i, tail[i], w)
-			}
-		}
+	assertToolOrderSlice(t, decoded.Registry.ToolOrder, 223, want136)
+	want144 := []string{
+		"list_cloud_resource_types",
+		"list_cloud_resource_relationships",
+		"list_security_group_rules",
 	}
+	if tail := decoded.Registry.ToolOrder[225:]; len(tail) != len(want144) {
+		t.Fatalf("tool_order[225:] len = %d, want %d (%v)", len(tail), len(want144), want144)
+	}
+	assertToolOrderSlice(t, decoded.Registry.ToolOrder, 225, want144)
 	if decoded.Source.OwnershipMapSHA256 != "945fd4b11eb68d85006585ceb06b31c51728c2e26a2385833a881bd89e97db78" {
 		t.Errorf("ownership_map_sha256 = %q, want the synced CUTOVER_OWNERSHIP.md hash; resync docs/source/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMapSHA256)
 	}
@@ -400,6 +401,19 @@ func TestRegistryReseedKnowledgeVault12264(t *testing.T) {
 	} {
 		if !strings.Contains(string(ownershipRaw), route) {
 			t.Errorf("CUTOVER_OWNERSHIP.md missing route %s", route)
+		}
+	}
+}
+
+// assertToolOrderSlice pins want at order[start:start+len(want)].
+func assertToolOrderSlice(t *testing.T, order []string, start int, want []string) {
+	t.Helper()
+	if len(order) < start+len(want) {
+		t.Fatalf("tool_order len = %d, want at least %d for %v", len(order), start+len(want), want)
+	}
+	for i, w := range want {
+		if order[start+i] != w {
+			t.Errorf("tool_order[%d] = %q, want %q", start+i, order[start+i], w)
 		}
 	}
 }

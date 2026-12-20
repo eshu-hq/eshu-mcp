@@ -53,6 +53,10 @@ const TrustedAdvisorChecksListToolName = "list_trusted_advisor_checks"
 // TrustedAdvisorResourcesListToolName lists bounded flagged AWS Trusted Advisor resources.
 const TrustedAdvisorResourcesListToolName = "list_trusted_advisor_resources"
 
+// SecurityGroupRulesListToolName lists structured AWS security-group rules
+// with public-exposure classification (eshu#13061).
+const SecurityGroupRulesListToolName = "list_security_group_rules"
+
 // FilterKeys lists the exact query parameter keys declared for
 // list_toxic_exposure_combinations.
 var FilterKeys = []string{
@@ -249,4 +253,25 @@ var TrustedAdvisorResourcesListFilterKeys = []string{
 	"include_excluded",
 	"limit",
 	"offset",
+}
+
+// SecurityGroupRulesListFilterKeys lists the exact query parameter keys
+// declared for list_security_group_rules, matching core sgRulesKeys at
+// 2d6bff996b (go/internal/mcp/security/routes.go).
+var SecurityGroupRulesListFilterKeys = []string{
+	"account_id",
+	"region",
+	"vpc_id",
+	"security_group_id",
+	"security_group_name",
+	"direction",
+	"protocol",
+	"port",
+	"peer_kind",
+	"public_only",
+	"is_public",
+	"exposure_class",
+	"cidr_scope",
+	"limit",
+	"cursor",
 }

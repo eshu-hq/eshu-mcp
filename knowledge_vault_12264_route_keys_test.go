@@ -13,7 +13,8 @@ import (
 // censusToolSchemaSnapshot property sets and required lists (excluding the
 // uniform core-side fields projection property) for the four new tools and
 // seven filter-upgraded tools. eshu-mcp#141 adds the eshu#12976
-// attributes/attribute_prefix filters and count_cloud_resources.offset.
+// attributes/attribute_prefix filters and count_cloud_resources.offset;
+// eshu-mcp#144 adds the eshu#13059 count_cloud_resources.include_catalog.
 var knowledgeVault12264Schemas = []struct {
 	name       string
 	properties []string
@@ -94,9 +95,9 @@ var knowledgeVault12264Schemas = []struct {
 		"count_cloud_resources",
 		[]string{
 			"account_id", "attribute_prefix", "attributes", "group_by",
-			"limit", "management_origin", "offset", "owning_repo_id",
-			"project_id", "provider", "q", "region", "resource_type",
-			"service_kind", "state", "subscription_id",
+			"include_catalog", "limit", "management_origin", "offset",
+			"owning_repo_id", "project_id", "provider", "q", "region",
+			"resource_type", "service_kind", "state", "subscription_id",
 		},
 		nil,
 	},
