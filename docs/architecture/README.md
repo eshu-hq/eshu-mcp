@@ -16,7 +16,7 @@ door, `eshu-cli` is the command line (its `mcp setup` command can write
 client config for you), and
 [eshu-deploy](https://github.com/eshu-hq/eshu-deploy) runs the full
 stack. For scope of the current build, see
-[What this build serves](../skeleton.md).
+[What this build serves](../internal/skeleton.md).
 
 ## Components
 

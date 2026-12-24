@@ -1,8 +1,22 @@
 # Getting started with eshu-mcp
 
-Fastest path from nothing to a connected MCP client. You'll need Go
-1.26.10 (see `go.mod`) and a running Eshu core. The shared key below
-is the simplest of the three credential options.
+Fastest path from nothing to a connected MCP client.
+
+## Before you start
+
+You need three things in place first:
+
+1. **Go 1.26.12** (see `go.mod`) to build the server.
+2. **A running Eshu core HTTP backend** (the Eshu API/core read
+   surface). This server holds no data of its own: every tool call
+   becomes an HTTP read against the core given by `--core-base-url`,
+   so start the core first (or point at one you already run).
+3. **A credential.** The server refuses to start with no credential
+   source. The shared key below (`ESHU_API_KEY`) is the simplest of
+   the three options; the others are a per-caller bearer token
+   forwarded to the core and OIDC token verification. Read
+   [Auth setup](../guides/auth-setup.md) before deploying anything
+   shared.
 
 ## 1. Build and run
 

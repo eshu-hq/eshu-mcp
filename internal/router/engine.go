@@ -7,7 +7,7 @@ package router
 // OTEL instruments stay in core: the destination forwards the caller
 // credential so core enforces admission per call, and the seeded contract
 // carries the examples the source computed with its resolver. See
-// docs/parity.md.
+// docs/internal/parity.md.
 
 import (
 	"context"

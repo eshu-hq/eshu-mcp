@@ -3,7 +3,7 @@ package dispatch
 // Dispatch deadline and cancellation errors, ported from
 // go/internal/mcp/dispatch_timeout.go at 9922b49. The partial-envelope path
 // reads the HTTP response body the core answered with instead of the
-// in-process recorder; the verdicts are unchanged. See docs/parity.md.
+// in-process recorder; the verdicts are unchanged. See docs/internal/parity.md.
 
 import (
 	"context"

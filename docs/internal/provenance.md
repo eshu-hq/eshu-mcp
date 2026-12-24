@@ -1,5 +1,8 @@
 # Provenance
 
+> Moved to `docs/internal/` during the public-launch docs cleanup. Historical entries below name the location the file had at the time of that reseed.
+
+
 Refs `eshu-hq/eshu#8873`, part of `eshu-hq/eshu#6707`.
 
 ## Source
@@ -413,7 +416,7 @@ older reproduction test strips `#12264` before re-rendering.
 
 | This file | Source | Class |
 | --- | --- | --- |
-| `docs/source/CUTOVER_OWNERSHIP.md` | `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` at the source commit | Verbatim copy; byte-parity proven in `docs/parity.md` |
+| `docs/internal/source/CUTOVER_OWNERSHIP.md` | `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md` at the source commit | Verbatim copy; byte-parity proven in `docs/internal/parity.md` |
 | `contracts/tool-registry/v1/tools.json` | `censusToolNames` in `go/internal/mcp/tool_registry_census_test.go`, plus router/dispatch/envelope pins from the same file | Derived surface; order and count proven equal in `docs/parity.md` |
 | `contracts/shared-shapes/v1/SHARED_SHAPES.md` | `go/internal/mcp/result/shape/shape.go`, `go/internal/mcp/contract/tool/contract.go`, `go/internal/mcp/contract/route/contract.go`, `go/internal/query/envelope_aliases.go` | References with hashes; no Go code moved |
 

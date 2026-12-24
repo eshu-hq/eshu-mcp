@@ -5,7 +5,7 @@ package dispatch
 // The MCP tool-result wire types live here because they are dispatch's
 // output contract; the transport serves them without re-shaping. Telemetry
 // record calls are dropped; the source keeps no log lines in these paths.
-// See docs/parity.md.
+// See docs/internal/parity.md.
 
 import (
 	"encoding/json"

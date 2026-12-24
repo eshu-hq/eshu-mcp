@@ -1,10 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2025-2026 eshu-hq
 
-// Package readmodel routes the eshu-hq/eshu#12259 advisory-catalog parity
-// tools and the migration 497/498 supply-chain read-model search tools to
-// their core HTTP routes. Ported from go/internal/mcp/supply/chain/readmodel
-// at eshu#12259; see docs/parity.md.
 package readmodel
 
 import (

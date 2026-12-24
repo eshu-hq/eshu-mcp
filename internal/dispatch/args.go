@@ -4,7 +4,7 @@ package dispatch
 // 9922b49 with one adaptation: required-argument lookup reads the versioned
 // tool definitions in the root registry package instead of the in-tree
 // ReadOnlyTools catalog, so the refusal text stays byte-identical while the
-// source of names moves to the contract. See docs/parity.md.
+// source of names moves to the contract. See docs/internal/parity.md.
 
 import (
 	"fmt"

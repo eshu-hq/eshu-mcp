@@ -9,7 +9,7 @@ package router
 // are unchanged, so a malformed find_tool fails identically with or without
 // a ranker. Admission checks stay in core: the destination forwards the
 // caller credential so core enforces admission per call, and allowed carries
-// only the profile-visibility filter. See docs/parity.md.
+// only the profile-visibility filter. See docs/internal/parity.md.
 
 import (
 	"context"

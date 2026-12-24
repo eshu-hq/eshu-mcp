@@ -1,4 +1,4 @@
-// TrimWalk ported from go/internal/query/search/rank/trim.go at 9922b49; the Page.Block constructor stays in core. See docs/parity.md.
+// TrimWalk ported from go/internal/query/search/rank/trim.go at 9922b49; the Page.Block constructor stays in core. See docs/internal/parity.md.
 
 package rankwalk
 

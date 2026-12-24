@@ -1,4 +1,4 @@
-// Ported from go/internal/mcp/result/shape/shape.go at 9922b49; unchanged. See docs/parity.md.
+// Ported from go/internal/mcp/result/shape/shape.go at 9922b49; unchanged. See docs/internal/parity.md.
 
 package resultshape
 

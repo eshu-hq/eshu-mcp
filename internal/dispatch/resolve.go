@@ -4,7 +4,7 @@ package dispatch
 // selectRoute chain with its inline arms, and the family adapters. Only
 // import paths changed here; the HTTP execution half of that file lives in
 // runner.go and calls core over the network instead of in-process. See
-// docs/parity.md.
+// docs/internal/parity.md.
 
 import (
 	"errors"

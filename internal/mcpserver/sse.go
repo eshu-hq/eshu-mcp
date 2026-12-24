@@ -6,7 +6,7 @@ package mcpserver
 // and shape query parameters, and every status code and error body are
 // unchanged. OTEL metric calls and the query route-denial signal are
 // replaced with slog lines: the denial reasons stay visible to operators
-// without a telemetry bootstrap. See docs/parity.md.
+// without a telemetry bootstrap. See docs/internal/parity.md.
 
 import (
 	"bytes"

@@ -24,21 +24,14 @@ These pages predate the tree above and stay where they are:
 
 - [Operating: SSE session limits](operations.md) — read before any
   shared-key deploy or re-pin at v0.2.8 or later.
-- [What this build serves](skeleton.md) — scope of the current build.
 - [Release](release.md) — tags, images, and how to check a published
   digest.
 - [Tool registry contract](../contracts/tool-registry/v1/tools.json) —
-  the 223 tools, in contract order, with pinned read bounds.
+  the 228 tools, in contract order, with pinned read bounds.
 - [Shared shapes](../contracts/shared-shapes/v1/SHARED_SHAPES.md) —
   wire shapes shared with the other Eshu surfaces.
 
-## Maintainer history
-
-Extraction records, kept for provenance rather than day-to-day reading:
-
-- [Parity](parity.md) and [Provenance](provenance.md) — what moved
-  where, with source pins.
-- [Cutover ownership](source/CUTOVER_OWNERSHIP.md) and the QA notes in
-  `qa/` (for example `qa/0.2.9-parity-20261103.md`).
-
 The repo [README](../README.md) has the one-screen version.
+Maintainer extraction and parity records live under `internal/`
+(see [Internal records](internal/README.md)); they are history, not
+day-to-day reader documentation.

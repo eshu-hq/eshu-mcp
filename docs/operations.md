@@ -108,4 +108,4 @@ the number of replicas that receive its connections.
   knowledge and is not recorded in this tree.
 
 The mechanism, the key canonicalization, and the tests behind it are in
-[parity](parity.md#sse-session-bound-eshu-hqeshu-mcp50).
+[parity](internal/parity.md#sse-session-bound-eshu-hqeshu-mcp50).

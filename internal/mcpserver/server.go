@@ -8,7 +8,7 @@ package mcpserver
 // query-profile filter keeps the production hide set from the versioned
 // contract. Telemetry lines are slog; the Prometheus handler, pprof, OTEL
 // providers, governance audit, and stdio transport stay in core. See
-// docs/parity.md.
+// docs/internal/parity.md.
 
 import (
 	"context"
