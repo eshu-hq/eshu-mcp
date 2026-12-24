@@ -19,15 +19,13 @@ package mcpserver
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
-	"strconv"
 	"strings"
-	"time"
+
+	"github.com/eshu-hq/eshu-sdk/wirecontract/httpwire"
 )
 
 // principalContextKey carries the edge principal through the request.
@@ -174,40 +172,6 @@ func edgeAuthMiddleware(sharedKey, unrecognizedChallenge, postMatchChallenge str
 	}
 }
 
-// writeJSON writes one JSON response with the core content type and encoder
-// settings: application/json with charset, HTML escaping off, trailing
-// newline.
-func writeJSON(w http.ResponseWriter, status int, value any) {
-	w.Header().Set("Content-Type", "application/json; charset=utf-8")
-	w.WriteHeader(status)
-	enc := json.NewEncoder(w)
-	enc.SetEscapeHTML(false)
-	if err := enc.Encode(value); err != nil {
-		return
-	}
-}
-
-// acceptsEnvelope reports whether the caller asked for the canonical eshu
-// envelope, mirroring core's content negotiation.
-func acceptsEnvelope(r *http.Request) bool {
-	return r != nil && strings.Contains(r.Header.Get("Accept"), "application/eshu.envelope+json")
-}
-
-// correlationID returns the caller's correlation id when it passed one, or a
-// fresh random one. It mirrors core's DocumentationCorrelationID.
-func correlationID(r *http.Request) string {
-	for _, header := range []string{"X-Correlation-ID", "X-Request-ID"} {
-		if value := strings.TrimSpace(r.Header.Get(header)); value != "" {
-			return value
-		}
-	}
-	var raw [16]byte
-	if _, err := rand.Read(raw[:]); err != nil {
-		return strconv.FormatInt(time.Now().UTC().UnixNano(), 10)
-	}
-	return hex.EncodeToString(raw[:])
-}
-
 // writeUnauthorized writes the 401 refusal byte-identical in shape to
 // core's: the bare Bearer challenge, the same status, content type, and JSON
 // body with a correlation id, in envelope form when the caller asked for the
@@ -221,22 +185,22 @@ func writeUnauthorized(w http.ResponseWriter, r *http.Request) {
 // OAuth discovery is enabled, the bare challenge otherwise.
 func writeUnauthorizedWithChallenge(w http.ResponseWriter, r *http.Request, challenge string) {
 	w.Header().Set("WWW-Authenticate", challenge)
-	if acceptsEnvelope(r) {
-		writeJSON(w, http.StatusUnauthorized, map[string]any{
+	if httpwire.AcceptsEnvelope(r) {
+		httpwire.WriteJSON(w, http.StatusUnauthorized, map[string]any{
 			"data":  nil,
 			"truth": nil,
 			"error": map[string]any{
 				"code":           "unauthenticated",
 				"message":        "authentication is required",
-				"correlation_id": correlationID(r),
+				"correlation_id": httpwire.CorrelationID(r),
 			},
 		})
 		return
 	}
-	writeJSON(w, http.StatusUnauthorized, map[string]string{
+	httpwire.WriteJSON(w, http.StatusUnauthorized, map[string]string{
 		"error_code":     "unauthenticated",
 		"message":        "authentication is required",
-		"correlation_id": correlationID(r),
+		"correlation_id": httpwire.CorrelationID(r),
 	})
 }
 

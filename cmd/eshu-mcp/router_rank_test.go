@@ -13,8 +13,8 @@ import (
 
 	registry "github.com/eshu-hq/eshu-mcp"
 	"github.com/eshu-hq/eshu-mcp/internal/mcpserver"
-	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
 	"github.com/eshu-hq/eshu-mcp/internal/router"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
 // postFindTool calls find_tool through the server's message endpoint and

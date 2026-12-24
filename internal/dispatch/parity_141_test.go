@@ -9,7 +9,7 @@ import (
 	"testing"
 
 	"github.com/eshu-hq/eshu-mcp/internal/fields"
-	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
 func mustRowMap(t *testing.T, value any, what string) map[string]any {

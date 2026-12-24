@@ -8,7 +8,7 @@ import (
 
 	registry "github.com/eshu-hq/eshu-mcp"
 	"github.com/eshu-hq/eshu-mcp/internal/dispatch"
-	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
 // Required-argument wire shape (eshu-hq/eshu-mcp#61): a call_tool target

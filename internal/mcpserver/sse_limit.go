@@ -33,6 +33,8 @@ import (
 	"net/http"
 	"strconv"
 	"sync/atomic"
+
+	"github.com/eshu-hq/eshu-sdk/wirecontract/httpwire"
 )
 
 const (
@@ -190,7 +192,7 @@ func (s *Server) refuseSessionOverLimit(w http.ResponseWriter, why sseAdmission)
 			"outcome", "sse_session_cap_reached", "limit", s.maxSSEPerPrincipal())
 	}
 	w.Header().Set("Retry-After", strconv.Itoa(sseSessionLimitRetryAfterSeconds))
-	writeJSON(w, http.StatusTooManyRequests, jsonrpcResponse{
+	httpwire.WriteJSON(w, http.StatusTooManyRequests, jsonrpcResponse{
 		JSONRPC: "2.0",
 		Error:   &jsonrpcError{Code: sseSessionLimitErrorCode, Message: "too many open sessions; close one or retry shortly"},
 	})

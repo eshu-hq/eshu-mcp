@@ -10,7 +10,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/httpwire"
+
+	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
 // acceptsEventStream reports whether the request's Accept header explicitly
@@ -113,7 +115,7 @@ func (s *Server) handleStreamablePost(w http.ResponseWriter, r *http.Request) {
 		sessionID, mintErr := newSessionID()
 		if mintErr != nil {
 			s.logger.Error("streamable session id minting failed", "error", mintErr)
-			writeJSON(w, http.StatusInternalServerError, jsonrpcResponse{
+			httpwire.WriteJSON(w, http.StatusInternalServerError, jsonrpcResponse{
 				JSONRPC: "2.0",
 				Error:   &jsonrpcError{Code: -32603, Message: "internal error"},
 			})

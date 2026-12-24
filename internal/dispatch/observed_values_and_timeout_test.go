@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
 func TestObservedValuesHintsOnEmptyFilteredResponses(t *testing.T) {

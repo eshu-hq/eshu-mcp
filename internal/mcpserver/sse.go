@@ -21,8 +21,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/httpwire"
+
 	"github.com/eshu-hq/eshu-mcp/internal/router"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
 // sseSession holds the response channel for one SSE client. principal
@@ -150,7 +152,7 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 	sessionID, err := newSessionID()
 	if err != nil {
 		s.logger.Error("sse session id minting failed", "error", err)
-		writeJSON(w, http.StatusInternalServerError, jsonrpcResponse{
+		httpwire.WriteJSON(w, http.StatusInternalServerError, jsonrpcResponse{
 			JSONRPC: "2.0",
 			Error:   &jsonrpcError{Code: -32603, Message: "internal error"},
 		})

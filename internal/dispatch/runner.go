@@ -20,7 +20,7 @@ import (
 
 	"github.com/eshu-hq/eshu-mcp/internal/fields"
 	"github.com/eshu-hq/eshu-mcp/internal/readcontract"
-	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
 // Options tunes one dispatch.

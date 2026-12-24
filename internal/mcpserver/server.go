@@ -23,8 +23,8 @@ import (
 	registry "github.com/eshu-hq/eshu-mcp"
 	"github.com/eshu-hq/eshu-mcp/internal/dispatch"
 	"github.com/eshu-hq/eshu-mcp/internal/fields"
-	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
 	"github.com/eshu-hq/eshu-mcp/internal/router"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
 // Dispatcher runs one registered tool through the HTTP dispatch boundary and

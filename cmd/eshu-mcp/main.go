@@ -15,9 +15,9 @@ import (
 	"github.com/eshu-hq/eshu-mcp/internal/dispatch"
 	"github.com/eshu-hq/eshu-mcp/internal/mcpserver"
 	"github.com/eshu-hq/eshu-mcp/internal/readcontract"
-	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
 	"github.com/eshu-hq/eshu-mcp/internal/router"
 	"github.com/eshu-hq/eshu-mcp/internal/router/rank"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
 // version identifies this build in initialize serverInfo. Release wiring

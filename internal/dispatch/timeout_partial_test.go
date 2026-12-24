@@ -5,7 +5,7 @@ import (
 
 	registry "github.com/eshu-hq/eshu-mcp"
 
-	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
 func partialBody(data string) []byte {

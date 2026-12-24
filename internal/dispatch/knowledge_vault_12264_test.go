@@ -9,8 +9,8 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
 	"github.com/eshu-hq/eshu-mcp/internal/routecontract"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
 func TestKnowledgeVault12264RoutingAndFilterParity(t *testing.T) {

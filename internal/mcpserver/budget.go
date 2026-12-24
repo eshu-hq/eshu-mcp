@@ -11,8 +11,8 @@ import (
 
 	"github.com/eshu-hq/eshu-mcp/internal/dispatch"
 	"github.com/eshu-hq/eshu-mcp/internal/fields"
-	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
 	"github.com/eshu-hq/eshu-mcp/internal/router"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
 // WithResponseByteBudget sets the server's tools/call response byte budget,

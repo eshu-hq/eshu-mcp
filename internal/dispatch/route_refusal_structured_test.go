@@ -6,8 +6,8 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
 	"github.com/eshu-hq/eshu-mcp/internal/routecontract"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
 // Missing-selector refusals (eshu-hq/eshu-mcp#73): the schema gate cannot

@@ -14,7 +14,7 @@ import (
 	"github.com/eshu-hq/eshu-mcp/internal/fields"
 	"github.com/eshu-hq/eshu-mcp/internal/rankwalk"
 	"github.com/eshu-hq/eshu-mcp/internal/resultpage"
-	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
 // legacySearchPagedTools names the three code/content search tools whose
