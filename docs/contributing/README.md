@@ -40,6 +40,10 @@ which lanes.
 
 ## Security and license
 
-There's no `SECURITY.md` or `LICENSE` file here. If you find a
-security issue, please tell the maintainers privately rather than
-opening a public issue. And never commit credentials.
+The license is MIT; see [LICENSE](../../LICENSE). Report security
+problems privately through [GitHub Private Vulnerability
+Reporting](https://github.com/eshu-hq/eshu/security/advisories/new); see
+the [organization security
+policy](https://github.com/eshu-hq/.github/blob/main/SECURITY.md). Do
+not open a public issue for a vulnerability. And never commit
+credentials.
