@@ -10,8 +10,8 @@ does the workflow push `ghcr.io/eshu-hq/eshu-mcp` for
 to the image. Main pushes publish the moving `main`, `latest`, and
 `sha-<full-sha>` tags; tag runs publish the semver tags and then cut a
 GitHub Release carrying the SBOM (the Release cut stays tag-only).
-Nothing here deploys: QA wiring lives in `iac-eks-eshu` (the
-`mcpServer.image` knob). QA deploys for transport/auth/envelope proof are
+Nothing here deploys: cluster wiring lives in your GitOps deployment
+repository (the `mcpServer.image` knob). Staging deploys for transport/auth/envelope proof are
 live (see `docs/qa/`); the router-surface/ranker delta (blocker 3 on
 #9521) gates cutover and full ranker-truth parity, not the QA deploy
 itself.
