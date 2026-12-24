@@ -17,7 +17,7 @@ package mcpserver
 // segments as a JWT and lets every other shape fall through to its token
 // registries. The edge treats any dotted Bearer as a JWT attempt, so a
 // file-registry token (ESHU_SCOPED_TOKENS_FILE) that contains a dot is
-// refused at the door; see docs/parity.md.
+// refused at the door; see docs/internal/parity.md.
 
 import (
 	"crypto/sha256"

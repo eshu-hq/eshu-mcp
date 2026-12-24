@@ -13,5 +13,5 @@ at the commit pinned in `tools.json`.
   source census tests pin. Do not change them without the matching source
   proof.
 - Family-to-backing-route attribution lives in the verbatim ownership map at
-  `docs/source/CUTOVER_OWNERSHIP.md`, not here. This file carries the
+  `docs/internal/source/CUTOVER_OWNERSHIP.md`, not here. This file carries the
   machine-checked surface; the map carries the human-readable ownership.

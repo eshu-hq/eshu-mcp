@@ -251,7 +251,7 @@ func TestKubernetesLiveTruncatedPageSummaryAndBudget(t *testing.T) {
 // segment, so an explicitly empty object_id resolves to the bare topology
 // prefix rather than a selector refusal. An absent object_id is refused
 // earlier by the schema's required list (see the mcpserver test). If this
-// starts failing because the guard was widened, update docs/parity.md.
+// starts failing because the guard was widened, update docs/internal/parity.md.
 func TestKubernetesTopologyEmptyObjectIDKnownGap(t *testing.T) {
 	t.Parallel()
 

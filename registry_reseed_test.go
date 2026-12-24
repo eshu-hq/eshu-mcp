@@ -45,7 +45,7 @@ func loadToolsContract(t *testing.T) (toolsContractSnapshot, string) {
 // (eshu-hq/eshu#12224 and eshu-hq/eshu#12225 on top of eshu#12223 commit
 // 21101490ed): list_dns_records, list_terraform_providers, and
 // list_terraform_modules remain pinned at registration positions 176..178 and
-// their three GET routes remain in docs/source/CUTOVER_OWNERSHIP.md.
+// their three GET routes remain in docs/internal/source/CUTOVER_OWNERSHIP.md.
 func TestRegistryReseedDNSAndTerraformCatalog(t *testing.T) {
 	t.Parallel()
 
@@ -62,7 +62,7 @@ func TestRegistryReseedDNSAndTerraformCatalog(t *testing.T) {
 	if wave3Tail := decoded.Registry.ToolOrder[176:179]; len(wave3Tail) != 3 || wave3Tail[0] != "list_dns_records" || wave3Tail[1] != "list_terraform_providers" || wave3Tail[2] != "list_terraform_modules" {
 		t.Errorf("tool_order[176:179] = %q, want the #12224/#12225 DNS and Terraform catalog tail", wave3Tail)
 	}
-	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "source", "CUTOVER_OWNERSHIP.md"))
+	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "internal", "source", "CUTOVER_OWNERSHIP.md"))
 	if err != nil {
 		t.Fatalf("os.ReadFile(CUTOVER_OWNERSHIP.md) failed: %v", err)
 	}
@@ -82,7 +82,7 @@ func TestRegistryReseedDNSAndTerraformCatalog(t *testing.T) {
 // (eshu-hq/eshu#12222 on top of Wave 3 #12224/#12225 and eshu#12223 base
 // commit 21101490ed): trace_repo_to_infrastructure remains pinned at
 // registration position 179 and its GET route remains in
-// docs/source/CUTOVER_OWNERSHIP.md.
+// docs/internal/source/CUTOVER_OWNERSHIP.md.
 func TestRegistryReseedDeployedInfrastructure(t *testing.T) {
 	t.Parallel()
 
@@ -99,7 +99,7 @@ func TestRegistryReseedDeployedInfrastructure(t *testing.T) {
 	if decoded.Registry.ToolOrder[179] != "trace_repo_to_infrastructure" {
 		t.Errorf("tool_order[179] = %q, want trace_repo_to_infrastructure", decoded.Registry.ToolOrder[179])
 	}
-	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "source", "CUTOVER_OWNERSHIP.md"))
+	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "internal", "source", "CUTOVER_OWNERSHIP.md"))
 	if err != nil {
 		t.Fatalf("os.ReadFile(CUTOVER_OWNERSHIP.md) failed: %v", err)
 	}
@@ -112,7 +112,7 @@ func TestRegistryReseedDeployedInfrastructure(t *testing.T) {
 // (eshu-hq/eshu#12308 on top of Wave 4 #12222, Wave 3 #12224/#12225, and
 // eshu#12223 base commit 21101490ed): list_deployment_config_inventory remains
 // pinned at registration position 180 and its POST route remains in
-// docs/source/CUTOVER_OWNERSHIP.md.
+// docs/internal/source/CUTOVER_OWNERSHIP.md.
 func TestRegistryReseedDeploymentConfigInventory(t *testing.T) {
 	t.Parallel()
 
@@ -129,7 +129,7 @@ func TestRegistryReseedDeploymentConfigInventory(t *testing.T) {
 	if decoded.Registry.ToolOrder[180] != "list_deployment_config_inventory" {
 		t.Errorf("tool_order[180] = %q, want list_deployment_config_inventory", decoded.Registry.ToolOrder[180])
 	}
-	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "source", "CUTOVER_OWNERSHIP.md"))
+	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "internal", "source", "CUTOVER_OWNERSHIP.md"))
 	if err != nil {
 		t.Fatalf("os.ReadFile(CUTOVER_OWNERSHIP.md) failed: %v", err)
 	}
@@ -143,7 +143,7 @@ func TestRegistryReseedDeploymentConfigInventory(t *testing.T) {
 // #12224/#12225, and eshu#12223 base commit 21101490ed):
 // list_toxic_exposure_combinations and investigate_host_blast_radius remain
 // pinned at registration positions 181..182 and their routes remain in
-// docs/source/CUTOVER_OWNERSHIP.md.
+// docs/internal/source/CUTOVER_OWNERSHIP.md.
 func TestRegistryReseedToxicCombinationsAndHostBlastRadius(t *testing.T) {
 	t.Parallel()
 
@@ -160,7 +160,7 @@ func TestRegistryReseedToxicCombinationsAndHostBlastRadius(t *testing.T) {
 	if pair := decoded.Registry.ToolOrder[181:183]; len(pair) != 2 || pair[0] != "list_toxic_exposure_combinations" || pair[1] != "investigate_host_blast_radius" {
 		t.Errorf("tool_order[181:183] = %q, want [list_toxic_exposure_combinations investigate_host_blast_radius]", pair)
 	}
-	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "source", "CUTOVER_OWNERSHIP.md"))
+	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "internal", "source", "CUTOVER_OWNERSHIP.md"))
 	if err != nil {
 		t.Fatalf("os.ReadFile(CUTOVER_OWNERSHIP.md) failed: %v", err)
 	}
@@ -179,7 +179,7 @@ func TestRegistryReseedToxicCombinationsAndHostBlastRadius(t *testing.T) {
 // (eshu-hq/eshu#12406 on top of #12306, #12308, Wave 4 #12222, Wave 3
 // #12224/#12225, and eshu#12223 base commit 21101490ed):
 // list_security_findings remains pinned at registration position 183 and its
-// route remains in docs/source/CUTOVER_OWNERSHIP.md.
+// route remains in docs/internal/source/CUTOVER_OWNERSHIP.md.
 func TestRegistryReseedCloudSecurityFindings(t *testing.T) {
 	t.Parallel()
 
@@ -190,7 +190,7 @@ func TestRegistryReseedCloudSecurityFindings(t *testing.T) {
 	if decoded.Registry.ToolOrder[183] != "list_security_findings" {
 		t.Errorf("tool_order[183] = %q, want list_security_findings", decoded.Registry.ToolOrder[183])
 	}
-	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "source", "CUTOVER_OWNERSHIP.md"))
+	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "internal", "source", "CUTOVER_OWNERSHIP.md"))
 	if err != nil {
 		t.Fatalf("os.ReadFile(CUTOVER_OWNERSHIP.md) failed: %v", err)
 	}
@@ -353,9 +353,9 @@ func TestRegistryReseedKnowledgeVault12264(t *testing.T) {
 	}
 	assertToolOrderSlice(t, decoded.Registry.ToolOrder, 225, want144)
 	if decoded.Source.OwnershipMapSHA256 != "945fd4b11eb68d85006585ceb06b31c51728c2e26a2385833a881bd89e97db78" {
-		t.Errorf("ownership_map_sha256 = %q, want the synced CUTOVER_OWNERSHIP.md hash; resync docs/source/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMapSHA256)
+		t.Errorf("ownership_map_sha256 = %q, want the synced CUTOVER_OWNERSHIP.md hash; resync docs/internal/source/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMapSHA256)
 	}
-	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "source", "CUTOVER_OWNERSHIP.md"))
+	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "internal", "source", "CUTOVER_OWNERSHIP.md"))
 	if err != nil {
 		t.Fatalf("os.ReadFile(CUTOVER_OWNERSHIP.md) failed: %v", err)
 	}

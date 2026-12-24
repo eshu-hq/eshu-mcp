@@ -1,7 +1,7 @@
 // Ported from go/internal/mcp/summaries.go and summaries_families.go at 9922b49.
 // query.* value helpers are local ports (see values.go); the map-only
 // answer-metadata branch is kept because dispatch only ever sees JSON-decoded
-// maps. See docs/parity.md.
+// maps. See docs/internal/parity.md.
 
 package dispatch
 

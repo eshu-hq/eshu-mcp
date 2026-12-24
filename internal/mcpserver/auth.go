@@ -7,7 +7,7 @@ package mcpserver
 // challenge is the bare Bearer challenge augmented with the RFC 9728
 // resource_metadata and scope directives when OAuth discovery is enabled
 // (see DiscoveryConfig). The credential model differs by necessity and is recorded in
-// docs/parity.md: the edge refuses a headerless request, binds SSE sessions
+// docs/internal/parity.md: the edge refuses a headerless request, binds SSE sessions
 // to the presenting principal, and forwards the caller credential verbatim
 // to core on every dispatch, where core remains the admission authority.
 // When discovery is configured, dotted Bearer credentials (JWT attempts) are
@@ -15,7 +15,7 @@ package mcpserver
 // Bearer and non-Bearer credentials forward to core. See
 // EdgeAuthMiddlewareWithVerifier.
 // A constant-time shared-key comparison recognizes the deployment key as
-// the "shared" principal for stable session binding. See docs/parity.md.
+// the "shared" principal for stable session binding. See docs/internal/parity.md.
 
 import (
 	"context"

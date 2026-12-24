@@ -1,5 +1,8 @@
 # Parity
 
+> Moved to `docs/internal/` during the public-launch docs cleanup. Historical entries below name the location the file had at the time of that reseed.
+
+
 Refs `eshu-hq/eshu#8873`. Seed-time parity proof for the versioned
 tool-contract surface.
 

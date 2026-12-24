@@ -5,7 +5,7 @@ package dispatch
 // go/internal/query/querycontract/truth.go at that commit field for field,
 // so a passed-through envelope re-marshals byte-identically; Data stays any
 // so new payload keys survive without a type change. OTEL record calls are
-// replaced by the slog lines the source keeps. See docs/parity.md.
+// replaced by the slog lines the source keeps. See docs/internal/parity.md.
 
 import (
 	"encoding/json"

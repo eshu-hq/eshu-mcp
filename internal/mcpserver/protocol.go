@@ -5,7 +5,7 @@ package mcpserver
 // Supported versions, negotiation, and truncation bound are unchanged. The
 // serverInfo name and version are the destination's own: this is an
 // independently released binary, so initialize identifies it honestly rather
-// than echoing core's build. See docs/parity.md.
+// than echoing core's build. See docs/internal/parity.md.
 
 import (
 	"encoding/json"

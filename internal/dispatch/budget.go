@@ -12,7 +12,7 @@ package dispatch
 // instruments (per-tool histogram, over-budget/fallback/page counters) stay in
 // core: the destination has no telemetry bootstrap yet (NOT_CHECKED under
 // #9498), so the record calls are dropped and the operator-visible slog lines
-// are kept. See docs/parity.md.
+// are kept. See docs/internal/parity.md.
 
 import (
 	"bytes"

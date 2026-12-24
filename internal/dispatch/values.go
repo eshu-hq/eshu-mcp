@@ -5,7 +5,7 @@ package dispatch
 // (StringVal, BoolVal, IntVal, StringSliceVal). The summaries only ever read
 // JSON-decoded maps, so the driver shapes collapse to these four. Freshness
 // fresh state matches querycontract.FreshnessFresh at that commit. See
-// docs/parity.md.
+// docs/internal/parity.md.
 
 import "fmt"
 

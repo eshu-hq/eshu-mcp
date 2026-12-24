@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted. Recorded from [What this build serves](../skeleton.md),
+Accepted. Recorded from [What this build serves](../internal/skeleton.md),
 which states that the server reaches core truth only through versioned
 HTTP read contracts and imports no core implementation packages.
 
@@ -32,5 +32,5 @@ than serving wide open.
   halfway through a session.
 - The cost is a hop per call and a hard dependency on a reachable
   core (`--core-base-url` is required). The
-  [parity record](../parity.md) tracks the evidence that the hop
+  [parity record](../internal/parity.md) tracks the evidence that the hop
   preserves behaviour.

@@ -6,7 +6,7 @@ package dispatch
 // execution calls core over the network through readcontract instead of an
 // in-process handler. Every verdict — envelope pass-through, plain payload,
 // timeout/cancelled typing, deadline-partial, 3xx warning, over-budget
-// replacement — matches the source decision for decision. See docs/parity.md.
+// replacement — matches the source decision for decision. See docs/internal/parity.md.
 
 import (
 	"bytes"

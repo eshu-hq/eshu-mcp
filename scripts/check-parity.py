@@ -276,7 +276,7 @@ def main():
         "router limits are 5/10",
     )
 
-    src_copy = ROOT / "docs" / "source" / "CUTOVER_OWNERSHIP.md"
+    src_copy = ROOT / "docs" / "internal" / "source" / "CUTOVER_OWNERSHIP.md"
     digest = hashlib.sha256(src_copy.read_bytes()).hexdigest()
     check(
         digest == doc["source"]["ownership_map_sha256"],

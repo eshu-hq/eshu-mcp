@@ -4,7 +4,7 @@ package router
 // 9922b49. The request validation, refusal, registry lookup, unknown-tool
 // suggestions, argument validation, and verbatim-argument dispatch are
 // unchanged. Two source checks have no destination equivalent and are
-// documented deltas (see docs/parity.md): the credential admission re-checks
+// documented deltas (see docs/internal/parity.md): the credential admission re-checks
 // (acc.admits on the registry-time and argument-selected route classes) and
 // the OTEL spans/metrics. Core remains the admission authority: the
 // destination forwards the caller credential on every dispatch, so a scoped

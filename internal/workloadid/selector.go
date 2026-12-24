@@ -1,4 +1,4 @@
-// Ported from go/internal/workloadid/selector.go at 9922b49; imports unchanged. See docs/parity.md.
+// Ported from go/internal/workloadid/selector.go at 9922b49; imports unchanged. See docs/internal/parity.md.
 
 package workloadid
 

@@ -39,8 +39,21 @@ API (use `eshu-api` or the core), changes to stored data or access rules
 
 ## Quickstart
 
-You'll need Go 1.26.12 (see `go.mod`) and a running core. The shared key
-below is the simplest of the three credential options.
+Before you start, you need three things in place:
+
+1. **Go 1.26.12** (see `go.mod`) to build the server.
+2. **A running Eshu core HTTP backend** (the Eshu API/core read
+   surface). This server holds no data of its own: every tool call
+   becomes an HTTP read against the core given by `--core-base-url`,
+   so with no reachable core there is nothing to serve.
+3. **A credential.** The server refuses to start with no credential
+   source. Pick one of the three documented options — a shared key
+   (`ESHU_API_KEY`, used below), a per-caller bearer token forwarded to
+   the core, or OIDC token verification — and see
+   [Auth setup](docs/guides/auth-setup.md) before you deploy anything
+   shared.
+
+The shared key below is the simplest of the three credential options.
 
 ```bash
 go build -o /tmp/eshu-mcp ./cmd/eshu-mcp
@@ -68,11 +81,35 @@ with an `Authorization: Bearer <token>` header on both.
 | [Architecture](docs/architecture/README.md) | Place in Eshu, components, and stack |
 | [Diagrams](docs/diagrams/README.md) | Every diagram, with captions and text versions |
 | [Operating: SSE session limits](docs/operations.md) | Session caps, refusal shape, and what to watch — read before a shared-key deploy |
-| [What this build serves](docs/skeleton.md) | Scope of the current build |
 | [Release](docs/release.md) | Tags, images, and how to check a published digest |
 | [Tool registry contract](contracts/tool-registry/v1/tools.json) | The 228 tools, in contract order, with pinned read bounds |
 | [Shared shapes](contracts/shared-shapes/v1/SHARED_SHAPES.md) | Wire shapes shared with the other Eshu surfaces |
-| Maintainer history: [parity](docs/parity.md), [provenance](docs/provenance.md), [cutover ownership](docs/source/CUTOVER_OWNERSHIP.md), and QA notes in `docs/qa/` | What moved where, source pins, and parity evidence |
+
+Maintainer extraction and parity records live under
+[docs/internal/](docs/internal/README.md) and stay out of the public
+navigation above.
+
+## Canonical wire shapes
+
+The canonical source of truth for HTTP/API and MCP wire shapes is
+**Eshu core** (`eshu-hq/eshu`): `go/internal/query/querycontract` for
+HTTP API envelopes, truth, freshness, and profiles, and
+`go/internal/mcp/contract/` plus `go/internal/mcp/result/shape/` for
+MCP shapes.
+
+This repo and its siblings publish pinned mirrors of that source —
+they do not redefine it:
+
+- `eshu-mcp` (this repo, `contracts/shared-shapes/v1`) publishes the
+  pinned MCP shared-shapes reference mirror (per arbiter ruling
+  `eshu-hq/eshu#9498`, not the upstream Go definition).
+- `eshu-sdk` (`wirecontract` / `apicontract`) publishes the pinned Go
+  client mirror.
+- `eshu-api` is the HTTP API server implementation serving
+  core-derived OpenAPI/contract mirrors.
+
+When a shape here disagrees with core, core wins and the mirror is
+re-pinned at the new source commit.
 
 ## Related repos
 

@@ -1,4 +1,4 @@
-// Ported from go/internal/query/search/rank/cursor.go at 9922b49; package renamed for the destination layout. See docs/parity.md.
+// Ported from go/internal/query/search/rank/cursor.go at 9922b49; package renamed for the destination layout. See docs/internal/parity.md.
 
 package rankwalk
 

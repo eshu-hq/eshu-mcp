@@ -12,7 +12,7 @@ to the image. Main pushes publish the moving `main`, `latest`, and
 GitHub Release carrying the SBOM (the Release cut stays tag-only).
 Nothing here deploys: cluster wiring lives in your GitOps deployment
 repository (the `mcpServer.image` knob). Staging deploys for transport/auth/envelope proof are
-live (see `docs/qa/`); the router-surface/ranker delta (blocker 3 on
+live (see `docs/internal/qa/`); the router-surface/ranker delta (blocker 3 on
 #9521) gates cutover and full ranker-truth parity, not the QA deploy
 itself.
 
@@ -187,4 +187,4 @@ The workflow has cut real releases: `v0.2.7` (auto), `v0.2.8`
 (manual) and `v0.2.9` (auto), each with Trivy, provenance, SBOM, and
 `verify-published` green (see above). The router-surface/ranker delta (blocker 3 on
 `eshu-hq/eshu#9521`) still gates cutover and full ranker-truth parity; QA
-deploys for transport/auth/envelope proof are live (see `docs/qa/`).
+deploys for transport/auth/envelope proof are live (see `docs/internal/qa/`).
