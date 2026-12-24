@@ -18,7 +18,7 @@ import (
 	"testing"
 
 	"github.com/eshu-hq/eshu-mcp/internal/readcontract"
-	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
 func TestRawOverBudgetAdaptiveLimitHalving(t *testing.T) {

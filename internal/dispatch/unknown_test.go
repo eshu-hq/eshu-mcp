@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
 // TestUnknownToolErrorCarriesSuggestions proves an unclaimed name refuses

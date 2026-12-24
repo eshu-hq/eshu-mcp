@@ -13,7 +13,7 @@ import (
 	"log/slog"
 
 	"github.com/eshu-hq/eshu-mcp/internal/fields"
-	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
 // ErrorCode is a stable machine-readable query error code.

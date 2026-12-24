@@ -28,6 +28,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/eshu-hq/eshu-sdk/wirecontract/httpwire"
 )
 
 const (
@@ -281,21 +283,21 @@ func writeAdmissionUnavailable(w http.ResponseWriter, r *http.Request) {
 }
 
 func writeAdmissionError(w http.ResponseWriter, r *http.Request, status int, code, message string) {
-	if acceptsEnvelope(r) {
-		writeJSON(w, status, map[string]any{
+	if httpwire.AcceptsEnvelope(r) {
+		httpwire.WriteJSON(w, status, map[string]any{
 			"data":  nil,
 			"truth": nil,
 			"error": map[string]any{
 				"code":           code,
 				"message":        message,
-				"correlation_id": correlationID(r),
+				"correlation_id": httpwire.CorrelationID(r),
 			},
 		})
 		return
 	}
-	writeJSON(w, status, map[string]string{
+	httpwire.WriteJSON(w, status, map[string]string{
 		"error_code":     code,
 		"message":        message,
-		"correlation_id": correlationID(r),
+		"correlation_id": httpwire.CorrelationID(r),
 	})
 }

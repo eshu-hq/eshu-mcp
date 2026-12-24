@@ -12,8 +12,8 @@ import (
 	"log/slog"
 	"time"
 
-	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
 	"github.com/eshu-hq/eshu-mcp/internal/routecontract"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
 // invalidArgumentsCode is the canonical machine-readable code for a call

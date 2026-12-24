@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/eshu-hq/eshu-mcp/internal/resultshape"
 	"github.com/eshu-hq/eshu-mcp/internal/router"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
 const (

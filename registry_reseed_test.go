@@ -1,4 +1,4 @@
-package registry
+package eshumcp
 
 import (
 	"encoding/json"

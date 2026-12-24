@@ -1,2 +1,4 @@
+github.com/eshu-hq/eshu-sdk/wirecontract v0.1.0 h1:PGmAALqQn/uzl1EiOOo2kxiFk4mPZDGDDkBc9Y5nd4w=
+github.com/eshu-hq/eshu-sdk/wirecontract v0.1.0/go.mod h1:/sMu0A7JwWLvxsFqKTQz28N/pZ0rgAN638eyUfprvfM=
 github.com/golang-jwt/jwt/v5 v5.4.0 h1:jJN4zDEjOuLrf58D7fEGYMrWDiGczMt+IavHmCc8lvM=
 github.com/golang-jwt/jwt/v5 v5.4.0/go.mod h1:fxCRLWMO43lRc8nhHWY6LGqRcf+1gQWArsqaEUEa5bE=
