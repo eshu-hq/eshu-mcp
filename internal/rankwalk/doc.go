@@ -1,3 +1,6 @@
-package rankwalk
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025-2026 eshu-hq
 
-// Rank-walk cursor codec and page trimming for budget paging.
+// Package rankwalk implements the rank-walk cursor codec and page trimming for
+// budget paging.
+package rankwalk

@@ -1,3 +1,5 @@
-package routecontract
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025-2026 eshu-hq
 
-// MCP tool-to-HTTP-route request contract.
+// Package routecontract defines the MCP tool-to-HTTP-route request contract.
+package routecontract
