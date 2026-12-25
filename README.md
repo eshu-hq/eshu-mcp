@@ -27,9 +27,10 @@ flowchart LR
 ```
 
 In short: your client connects here, lists tools, and calls one. The
-server registers **228 read-only MCP tools** (224 are advertised under the
-default `production` query profile, which hides four experimental
-code-divergence tools). It defaults to the **`full`** tool surface
+server registers **228 read-only MCP tools** (224 are advertised when
+`ESHU_MCP_QUERY_PROFILE=production` is set, which hides four experimental
+code-divergence tools; with the default empty profile, all 228 are
+advertised). It defaults to the **`full`** tool surface
 (`ESHU_MCP_TOOL_SURFACE=full`), which advertises every tool. To keep an
 assistant's context small, switch to `router` (3 tools: `find_tool`,
 `call_tool`, and `batch_call_tools`) or `core_router` (a core subset plus
@@ -95,9 +96,11 @@ plus `POST /mcp/message`. `GET /mcp` is not offered: it answers
 `405 Method Not Allowed` with a JSON-RPC `-32600` error. Every request
 carries `Authorization: Bearer <token>`.
 
-The snippets below assume `eshu-mcp` runs on `localhost:8081` and export
-the token as `ESHU_MCP_TOKEN` first. Each uses an environment-variable
-reference, so no secret lands in a config file.
+The snippets below assume `eshu-mcp` runs on `localhost:8081`. Export the
+token as `ESHU_MCP_TOKEN` first (if you followed the local Quickstart above,
+that is the shared key, `change-me`). Claude Code, Cursor, and Antigravity
+use an environment-variable reference; VS Code prompts for the token
+through an input reference. Either way, no secret lands in a config file.
 
 **Claude Code** (`.mcp.json` in your project, or via `claude mcp add`):
 

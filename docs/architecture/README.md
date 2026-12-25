@@ -5,9 +5,9 @@
 `eshu-mcp` is the interpreter between AI assistants and Eshu. An MCP
 client (editor or agent) talks Streamable HTTP (`2025-06-18`) or legacy
 HTTP + SSE (`2024-11-05`) to this repo; we turn each
-tool call into a versioned HTTP read against the Eshu core, forwarding
-the caller's credential; the core alone holds the graph and durable
-stores, and keeps the final say on who's allowed in. The repo
+tool call into a versioned HTTP read against `eshu-api`, forwarding
+the caller's credential; `eshu-api` alone reads the graph and durable
+stores (PostgreSQL and Neo4j), and keeps the final say on who's allowed in. The repo
 [README](../../README.md) keeps the one-screen version, and
 [Diagrams](../diagrams/README.md) draws the topology.
 
@@ -15,8 +15,7 @@ Sibling repos: `eshu` holds the core, `eshu-api` is the HTTP front
 door, `eshu-cli` is the command line (its `mcp setup` command can write
 client config for you), and
 [eshu-deploy](https://github.com/eshu-hq/eshu-deploy) runs the full
-stack. For scope of the current build, see
-[What this build serves](../internal/skeleton.md).
+stack.
 
 ## Components
 
@@ -37,7 +36,7 @@ How a call travels through these parts is told in
 
 ## Stack
 
-- Go 1.26.10 (see `go.mod`), module `github.com/eshu-hq/eshu-mcp`.
+- Go 1.26.12 (see `go.mod`), module `github.com/eshu-hq/eshu-mcp`.
   Bearer JWT verification uses `github.com/golang-jwt/jwt/v5`.
 - Image: multi-arch (`linux/amd64,linux/arm64`) build stamping the
   release version, onto a distroless non-root base with no shell;

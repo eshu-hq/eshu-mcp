@@ -14,6 +14,7 @@ They don't replace the core's call.
 
 ```bash
 ESHU_API_KEY='change-me' /tmp/eshu-mcp \
+  --addr :8081 \
   --core-base-url http://localhost:8080
 ```
 

@@ -28,7 +28,7 @@ independent build, test, and image steps.
   (`internal/router/rank`, built from the versioned registry tools alone;
   a nil ranker still answers ranker-unavailable).
 - `internal/mcpserver/`: the HTTP transports — Streamable HTTP `2025-06-18`
-  (`POST/DELETE/GET /mcp`, `MCP-Protocol-Version`, `Mcp-Session-Id`,
+  (`POST /mcp` and `DELETE /mcp`, `MCP-Protocol-Version`, `Mcp-Session-Id`,
   `outputSchema`, `notifications/progress`) alongside legacy `2024-11-05`
   (`GET /sse`, `POST /mcp/message`) plus `GET /health` — with edge auth that
   refuses credential-less callers

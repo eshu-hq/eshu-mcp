@@ -32,6 +32,7 @@ The simplest working setup:
 
 ```bash
 ESHU_API_KEY='change-me' /tmp/eshu-mcp \
+  --addr :8081 \
   --core-base-url http://localhost:8080
 ```
 
@@ -67,7 +68,9 @@ or loopback work and logs a warning at startup so you can't set it by
 accident and forget. Never expose this port publicly with it set.
 
 Your client sends its credential as `Authorization: Bearer <token>` on
-both `GET /sse` and `POST /mcp/message`. Store the URL and header in
+every request: `POST /mcp` and `DELETE /mcp` for Streamable HTTP (the
+primary transport), or `GET /sse` and `POST /mcp/message` for legacy
+SSE. Store the URL and header in
 your client's own config format, and use an env-var reference for the
 token if your client supports one. Don't paste raw secrets into shared
 config files. (`eshu mcp setup` in `eshu-cli` will generate this
