@@ -24,8 +24,8 @@ stack. For scope of the current build, see
 | --- | --- |
 | `cmd/eshu-mcp` | The binary. Parses `--addr` / `--core-base-url`, folds the credential posture from env, wires admission and SSE limits, serves. Also exposes `GET /healthz`. |
 | `doc.go`, `registry.go`, `definitions.go` | The served tool registry (root package `eshumcp`), embedded from [tools.json](../../contracts/tool-registry/v1/tools.json). Names and order are contractual. |
-| `internal/mcpserver/` | The HTTP transports: Streamable HTTP `2025-06-18` (`POST/DELETE/GET /mcp`, `MCP-Protocol-Version`, `Mcp-Session-Id`, `outputSchema`, `notifications/progress`) alongside legacy `2024-11-05` (`GET /sse`, `POST /mcp/message`), plus `GET /health`, edge auth, and the OAuth discovery document. |
-| `internal/router/` | Request validation, surface advertisement, and the `find_tool` / `call_tool` engine. |
+| `internal/mcpserver/` | The HTTP transports: Streamable HTTP `2025-06-18` (`POST /mcp` and `DELETE /mcp`, `MCP-Protocol-Version`, `Mcp-Session-Id`, `outputSchema`, `notifications/progress`) alongside legacy `2024-11-05` (`GET /sse`, `POST /mcp/message`), plus `GET /health`, edge auth, and the OAuth discovery document. |
+| `internal/router/` | Request validation, surface advertisement, and the `find_tool` / `call_tool` / `batch_call_tools` engine. |
 | `internal/dispatch/` | The tool families: turning a call into a core route, within the pinned time and byte budgets, and rendering the envelope reply. |
 | `internal/readcontract/` | The versioned HTTP client seam to the core (`30s`, `262144` bytes, envelope `Accept`). |
 | `internal/routecontract/`, `internal/sourcetool/` | Route contracts and source-tool plumbing. Result-layout choice (`resultshape`) and the HTTP JSON/envelope/correlation helpers (`httpwire`) come from `github.com/eshu-hq/eshu-sdk/wirecontract`. |

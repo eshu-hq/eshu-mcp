@@ -9,7 +9,7 @@ wait until you have a reason. For a walkthrough, see
 | Setting | Required | Default | What it does |
 | --- | --- | --- | --- |
 | `--addr` | No | `:8080` | Address and port to listen on |
-| `--core-base-url` | Yes | none | Core read-API origin, for example `https://core:8443` |
+| `--core-base-url` | Yes | none | `eshu-api` origin, for example `https://eshu-api:8443` |
 | `ESHU_API_KEY` (env) | One of three* | empty | Shared key. Everyone who presents it shares one identity |
 | `ESHU_SCOPED_TOKENS_FILE` (env) | One of three* | empty | Path to the scoped-token file |
 | `ESHU_AUTH_RESOURCE_URI` (env) | One of three* | empty | OAuth resource URI. Pairs with the issuers below |
@@ -78,9 +78,11 @@ config for you, env-var reference included.)
 These three knobs shape what clients see, and all three fail fast on a
 typo rather than falling back silently:
 
-- `ESHU_MCP_TOOL_SURFACE` takes `full` (all 228 tools advertised),
-  `router` (just `find_tool` and `call_tool`), or `core_router`
-  (10 core tools plus the pair). Matching is case-insensitive. Direct
+- `ESHU_MCP_TOOL_SURFACE` takes `full` (the default; all 228 registered
+  tools advertised, 224 under the `production` profile),
+  `router` (just the three router tools: `find_tool`, `call_tool`, and
+  `batch_call_tools`), or `core_router` (10 core tools plus the router
+  tools). Matching is case-insensitive. Direct
   calls to registered tools work on every surface.
 - `ESHU_MCP_RESULT_SHAPE` takes `dual` or `structured`,
   case-insensitive. `dual` sends text plus structured content;
