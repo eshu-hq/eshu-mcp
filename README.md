@@ -26,16 +26,20 @@ flowchart LR
     C --> G[(PostgreSQL and Neo4j)]
 ```
 
-In short: your client connects here, lists tools, and calls one. The
-server registers **228 read-only MCP tools** (224 are advertised when
+In short: your client connects here, lists tools, and calls one. On
+**`eshu-mcp` `main` (source build / next release)**, the server registers
+**228 read-only MCP tools** (224 are advertised when
 `ESHU_MCP_QUERY_PROFILE=production` is set, which hides four experimental
 code-divergence tools; with the default empty profile, all 228 are
-advertised). It defaults to the **`full`** tool surface
+advertised) and serves Streamable HTTP (`POST /mcp`, `DELETE /mcp`) alongside
+legacy HTTP+SSE. It defaults to the **`full`** tool surface
 (`ESHU_MCP_TOOL_SURFACE=full`), which advertises every tool. To keep an
-assistant's context small, switch to `router` (3 tools: `find_tool`,
+assistant's context small, switch to `router` (3 tools on `main`: `find_tool`,
 `call_tool`, and `batch_call_tools`) or `core_router` (a core subset plus
-the router tools). We forward your credential to `eshu-api` with each
-call, and `eshu-api` has the final say on access.
+the router tools). By contrast, the latest tagged release **`v0.2.18`** serves
+HTTP+SSE (`GET /sse`, `POST /mcp/message`) with **180 tools** and a **2-tool
+router** (`find_tool`, `call_tool`). We forward your credential to `eshu-api`
+with each call, and `eshu-api` has the final say on access.
 
 ## Is this the repo you want?
 
@@ -89,12 +93,22 @@ non-zero tool count, point your client at `POST /mcp` with an
 
 ## Connect your client
 
-`eshu-mcp` speaks **Streamable HTTP** (`2025-06-18`) as its primary
-transport: `POST /mcp` to send requests and `DELETE /mcp` to end a
-session. Legacy HTTP+SSE (`2024-11-05`) stays available as `GET /sse`
-plus `POST /mcp/message`. `GET /mcp` is not offered: it answers
-`405 Method Not Allowed` with a JSON-RPC `-32600` error. Every request
-carries `Authorization: Bearer <token>`.
+On **`eshu-mcp` `main` (source build / next release)**, `eshu-mcp` speaks
+**Streamable HTTP** (`2025-06-18`) as its primary transport: `POST /mcp` to
+send requests and `DELETE /mcp` to end a session. Legacy HTTP+SSE
+(`2024-11-05`) stays available as `GET /sse` plus `POST /mcp/message`.
+`GET /mcp` is not offered: it answers `405 Method Not Allowed` with a
+JSON-RPC `-32600` error. Every request carries
+`Authorization: Bearer <token>`.
+
+> **Tagged release `v0.2.18`:** If you are running the latest tagged release
+> **`v0.2.18`** (including pinned container images) instead of building from
+> `main`, connect over **HTTP+SSE** (`GET /sse` and `POST /mcp/message`) —
+> Streamable HTTP (`POST /mcp`, `DELETE /mcp`), the 228-tool catalog (224
+> under `ESHU_MCP_QUERY_PROFILE=production`), and the 3-tool router
+> (`find_tool`, `call_tool`, `batch_call_tools`) apply to `main` (next
+> release), whereas `v0.2.18` ships 180 tools and the 2-tool router
+> (`find_tool`, `call_tool`).
 
 The snippets below assume `eshu-mcp` runs on `localhost:8081`. Export the
 token as `ESHU_MCP_TOKEN` first (if you followed the local Quickstart above,
@@ -168,8 +182,11 @@ Streamable HTTP only, so point `url` at `/mcp`, not `/sse`:
 Config keys and environment-variable expansion differ between clients and
 versions, so check your client's MCP documentation if a snippet is
 rejected, and never paste a raw token into a shared config file.
-`eshu mcp setup` in `eshu-cli` can also generate this configuration for
-you.
+`eshu mcp setup` in `eshu-cli` can also generate client config, but
+`eshu mcp setup --hosted` currently has URL/port issues and lacks
+`--platform antigravity`
+([`eshu-hq/eshu#13284`](https://github.com/eshu-hq/eshu/issues/13284)), so
+prefer the inline client snippets above until `#13284` lands.
 
 ## Documentation
 
