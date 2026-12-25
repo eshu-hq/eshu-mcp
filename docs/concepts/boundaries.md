@@ -13,11 +13,11 @@ translation. The picture is in [Diagrams](../diagrams/README.md).
   `v1`, `registry.tool_count: 228`), embedded at build time. If that
   file fails to load, the server refuses to start rather than
   cheerfully serving health with zero tools.
-- The protocol handling: Streamable HTTP `2025-06-18` (`POST/DELETE/GET /mcp`,
+- The protocol handling: Streamable HTTP `2025-06-18` (`POST /mcp` and `DELETE /mcp`,
   `MCP-Protocol-Version`, `Mcp-Session-Id`, `outputSchema`,
   `notifications/progress`) alongside legacy `2024-11-05` (`GET /sse`,
   `POST /mcp/message`), `initialize`, `tools/list`, `tools/call` — including
-  the router pair `find_tool` and `call_tool`, which help clients search the
+  the router tools `find_tool`, `call_tool`, and `batch_call_tools`, which help clients search the
   full list instead of swallowing it whole.
 - Dispatch and reply shaping: each call becomes a bounded HTTP read,
   and the core's envelope reply becomes an MCP tool result.

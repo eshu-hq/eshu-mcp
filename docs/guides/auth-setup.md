@@ -14,6 +14,7 @@ They don't replace the core's call.
 
 ```bash
 ESHU_API_KEY='change-me' /tmp/eshu-mcp \
+  --addr :8081 \
   --core-base-url http://localhost:8080
 ```
 
@@ -49,7 +50,7 @@ it set.
 ## Connect your client
 
 Your client sends its credential as `Authorization: Bearer <token>` on
-Streamable HTTP `2025-06-18` (`POST/DELETE/GET /mcp`, with
+Streamable HTTP `2025-06-18` (`POST /mcp` and `DELETE /mcp`, with
 `MCP-Protocol-Version`, principal-bound `Mcp-Session-Id`, `outputSchema`,
 and `notifications/progress`) as well as legacy `2024-11-05` (`GET /sse`
 and `POST /mcp/message`). Store the URL and header in
