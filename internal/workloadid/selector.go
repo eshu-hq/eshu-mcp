@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025-2026 eshu-hq
+
 // Ported from go/internal/workloadid/selector.go at 9922b49; imports unchanged. See docs/internal/parity.md.
 
 package workloadid

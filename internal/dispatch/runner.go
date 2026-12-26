@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025-2026 eshu-hq
+
 package dispatch
 
 // Dispatch over HTTP read contracts, replacing the in-tree runner half of

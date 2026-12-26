@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025-2026 eshu-hq
+
 package mcpserver
 
 // Negative kid cache and singleflight refetch: one crafted token must not
