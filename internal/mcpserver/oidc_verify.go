@@ -302,9 +302,19 @@ func kidOf(token *jwt.Token) string {
 // signingKey resolves the verification key for iss. A fresh cache answers
 // inline; otherwise exactly one goroutine refetches while the rest wait,
 // and a kid proven absent denies from the negative cache without egress.
+//
+// The shared fetch runs on a context detached from every waiter's request
+// context: one client's disconnect cancels only that waiter's wait, and the
+// fetch itself is canceled only once the last waiter goes away. A canceled
+// waiter fails closed in the fetch bucket, never in the signature bucket.
 func (v *TokenVerifier) signingKey(ctx context.Context, iss, kid string) (any, error) {
 	if !v.issuers[iss] {
 		return nil, fmt.Errorf("unknown issuer")
+	}
+	// Fail fast before joining: a dead request never becomes a waiter, so
+	// it cannot hold the shared fetch or be miscounted on abandon.
+	if err := ctx.Err(); err != nil {
+		return nil, &fetchError{err}
 	}
 	v.mu.Lock()
 	if entry, ok := lookupKey(v.freshSetLocked(iss), kid); ok {
@@ -318,7 +328,51 @@ func (v *TokenVerifier) signingKey(ctx context.Context, iss, kid string) (any, e
 	call, leader := v.joinFetchLocked(iss)
 	v.mu.Unlock()
 	if !leader {
-		<-call.done
+		select {
+		case <-call.done:
+			v.mu.Lock()
+			defer v.mu.Unlock()
+			if entry, ok := lookupKey(v.freshSetLocked(iss), kid); ok {
+				return entry.key, nil
+			}
+			if call.err != nil {
+				return nil, &fetchError{call.err}
+			}
+			// A follower's kid stays unproven by the shared fetch: record it
+			// so it denies from cache instead of fetching on its own turn.
+			v.recordNegLocked(iss, kid)
+			return nil, fmt.Errorf("no key for kid %q", truncateForLog(kid))
+		case <-ctx.Done():
+			v.abandonFetch(call)
+			return nil, &fetchError{ctx.Err()}
+		}
+	}
+	// The leader detaches the fetch from its own request context (still
+	// bounded by the client's 5s timeout): its disconnect must not deny
+	// healthy followers sharing this call.
+	fetchCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	v.mu.Lock()
+	call.cancel = cancel
+	v.mu.Unlock()
+	go func() {
+		defer cancel()
+		err := v.refetch(fetchCtx, iss)
+		v.mu.Lock()
+		defer v.mu.Unlock()
+		if err == nil {
+			if _, ok := lookupKey(v.freshSetLocked(iss), kid); ok {
+				v.finishFetchLocked(iss, call, nil)
+				return
+			}
+			// Record the leader's absent kid before waking the followers:
+			// the negative entry lands atomically with the fetch result,
+			// so the next sight denies from cache without a refetch.
+			v.recordNegLocked(iss, kid)
+		}
+		v.finishFetchLocked(iss, call, err)
+	}()
+	select {
+	case <-call.done:
 		v.mu.Lock()
 		defer v.mu.Unlock()
 		if entry, ok := lookupKey(v.freshSetLocked(iss), kid); ok {
@@ -327,26 +381,24 @@ func (v *TokenVerifier) signingKey(ctx context.Context, iss, kid string) (any, e
 		if call.err != nil {
 			return nil, &fetchError{call.err}
 		}
-		// A follower's kid stays unproven by the shared fetch: record it
-		// so it denies from cache instead of fetching on its own turn.
-		v.recordNegLocked(iss, kid)
 		return nil, fmt.Errorf("no key for kid %q", truncateForLog(kid))
+	case <-ctx.Done():
+		v.abandonFetch(call)
+		return nil, &fetchError{ctx.Err()}
 	}
-	err := v.refetch(ctx, iss)
+}
+
+// abandonFetch unregisters one waiter from a shared fetch. The last waiter
+// out cancels the detached fetch context; call.cancel is nil-safe so direct
+// join/finish users that never attach a context keep working. Callers must
+// not hold v.mu.
+func (v *TokenVerifier) abandonFetch(call *fetchCall) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	if err == nil {
-		if entry, ok := lookupKey(v.freshSetLocked(iss), kid); ok {
-			v.finishFetchLocked(iss, call, nil)
-			return entry.key, nil
-		}
-		v.recordNegLocked(iss, kid)
+	call.waiters--
+	if call.waiters == 0 && call.cancel != nil {
+		call.cancel()
 	}
-	v.finishFetchLocked(iss, call, err)
-	if err != nil {
-		return nil, &fetchError{err}
-	}
-	return nil, fmt.Errorf("no key for kid %q", truncateForLog(kid))
 }
 
 // freshSetLocked returns the cached set for iss, or nil when absent or

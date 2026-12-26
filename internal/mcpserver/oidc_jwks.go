@@ -33,9 +33,16 @@ type cachedKeys struct {
 
 // fetchCall is one in-flight refetch; followers wait on done instead of
 // fetching, so N concurrent unknown-kid requests cause one egress fetch.
+// waiters counts the leader plus every joined follower; the shared fetch
+// runs on its own detached context and is canceled only once the last
+// waiter goes away, so one client's disconnect cannot deny healthy
+// followers. Callers must hold v.mu to read or write waiters and cancel.
 type fetchCall struct {
 	done chan struct{}
 	err  error
+
+	waiters int
+	cancel  context.CancelFunc
 }
 
 // negKidTTL bounds a negative kid entry so a rotation lands promptly.
@@ -85,12 +92,17 @@ func lookupNeg(set *cachedKeys, kid string) (time.Time, bool) {
 }
 
 // joinFetchLocked joins the in-flight refetch for iss, or starts one.
-// Callers must hold v.mu; leadership is reported.
+// Every join (leader or follower) registers one waiter; a waiter that
+// abandons the call decrements it (see signingKey). cancel stays nil until
+// the leader attaches the shared fetch context, so direct join/finish users
+// (tests) keep working with no cancel wired. Callers must hold v.mu;
+// leadership is reported.
 func (v *TokenVerifier) joinFetchLocked(iss string) (*fetchCall, bool) {
 	if call, ok := v.inflight[iss]; ok {
+		call.waiters++
 		return call, false
 	}
-	call := &fetchCall{done: make(chan struct{})}
+	call := &fetchCall{done: make(chan struct{}), waiters: 1}
 	if v.inflight == nil {
 		v.inflight = make(map[string]*fetchCall)
 	}
@@ -190,7 +202,7 @@ func (v *TokenVerifier) refetch(ctx context.Context, iss string) error {
 func (v *TokenVerifier) getJSON(ctx context.Context, url string, value any) error {
 	// The URL is operator config (a trusted issuer allowlist entry), not
 	// client input: only its own origin is ever fetched (see sameOrigin).
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil) //nolint:gosec // operator-configured URL, bounded client
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return err
 	}
