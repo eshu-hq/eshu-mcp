@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025-2026 eshu-hq
+
 // Ported from go/internal/mcp/summaries.go and summaries_families.go at 9922b49.
 // query.* value helpers are local ports (see values.go); the map-only
 // answer-metadata branch is kept because dispatch only ever sees JSON-decoded

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025-2026 eshu-hq
+
 package rankwalk
 
 // ReasonMalformed: the token failed to decode or its checksum failed.

@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025-2026 eshu-hq
+
 package mcpserver
 
 // Per-principal bound on concurrent SSE sessions (eshu-hq/eshu-mcp#50).

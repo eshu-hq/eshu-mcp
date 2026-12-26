@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025-2026 eshu-hq
+
 package runtimedeclarationtools
 
 // Ported from go/internal/mcp/runtime/declaration/tools.go at 9922b49:

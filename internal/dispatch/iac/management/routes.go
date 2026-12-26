@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025-2026 eshu-hq
+
 package iacmanagementtools
 
 import "github.com/eshu-hq/eshu-mcp/internal/routecontract"

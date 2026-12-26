@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025-2026 eshu-hq
+
 package dispatch
 
 // Ported from go/internal/mcp/dispatch.go at 9922b49: ResolveRoute, the

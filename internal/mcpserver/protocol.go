@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025-2026 eshu-hq
+
 package mcpserver
 
 // JSON-RPC and MCP wire types plus initialize version negotiation, ported
