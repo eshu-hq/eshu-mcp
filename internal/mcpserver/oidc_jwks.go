@@ -111,10 +111,14 @@ func (v *TokenVerifier) joinFetchLocked(iss string) (*fetchCall, bool) {
 }
 
 // finishFetchLocked publishes a finished refetch and wakes the followers.
+// Deletion is guarded so a stale canceled fetch finishing late cannot
+// evict the replacement call a newcomer started after the last abandon.
 // Callers must hold v.mu.
 func (v *TokenVerifier) finishFetchLocked(iss string, call *fetchCall, err error) {
 	call.err = err
-	delete(v.inflight, iss)
+	if v.inflight[iss] == call {
+		delete(v.inflight, iss)
+	}
 	close(call.done)
 }
 

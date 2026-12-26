@@ -15,6 +15,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -94,18 +95,21 @@ func TestVerifyLeaderCancelFollowerStillSucceeds(t *testing.T) {
 	key := testRSAKey(t)
 	release := make(chan struct{})
 	var releaseOnce sync.Once
-	t.Cleanup(func() { releaseOnce.Do(func() { close(release) }) })
 	fetchStarted := make(chan struct{})
 
 	var srv *httptest.Server
 	mux := http.NewServeMux()
-	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
+	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-fetchStarted:
 		default:
 			close(fetchStarted)
 		}
-		<-release
+		select {
+		case <-release:
+		case <-r.Context().Done():
+			return
+		}
 		w.Header().Set("Content-Type", "application/json")
 		if err := json.NewEncoder(w).Encode(map[string]any{
 			"issuer":   srv.URL,
@@ -121,7 +125,11 @@ func TestVerifyLeaderCancelFollowerStillSucceeds(t *testing.T) {
 		}
 	})
 	srv = httptest.NewServer(mux)
+	// srv.Close registers before the release cleanup so LIFO cleanup
+	// closes release first: an early t.Fatal can never hang srv.Close
+	// on a handler still blocked on release.
 	t.Cleanup(srv.Close)
+	t.Cleanup(func() { releaseOnce.Do(func() { close(release) }) })
 
 	v := testVerifier(t, srv)
 	token := mintToken(t, key, testKid, srv.URL, testResource, time.Now().Add(time.Hour))
@@ -177,7 +185,6 @@ func TestVerifyFollowerCancelReleasesPromptly(t *testing.T) {
 	key := testRSAKey(t)
 	release := make(chan struct{})
 	var releaseOnce sync.Once
-	t.Cleanup(func() { releaseOnce.Do(func() { close(release) }) })
 	fetchStarted := make(chan struct{})
 	fetchCanceled := make(chan struct{}, 1)
 
@@ -213,7 +220,11 @@ func TestVerifyFollowerCancelReleasesPromptly(t *testing.T) {
 		}
 	})
 	srv = httptest.NewServer(mux)
+	// srv.Close registers before the release cleanup so LIFO cleanup
+	// closes release first: an early t.Fatal can never hang srv.Close
+	// on a handler still blocked on release.
 	t.Cleanup(srv.Close)
+	t.Cleanup(func() { releaseOnce.Do(func() { close(release) }) })
 
 	v := testVerifier(t, srv)
 	token := mintToken(t, key, testKid, srv.URL, testResource, time.Now().Add(time.Hour))
@@ -260,5 +271,115 @@ func TestVerifyFollowerCancelReleasesPromptly(t *testing.T) {
 	case <-fetchCanceled:
 	case <-time.After(4 * time.Second):
 		t.Fatal("shared fetch not canceled after all waiters went away (gate still closed)")
+	}
+}
+
+// TestVerifyNewcomerAfterSoleLeaderCancelStartsFreshFetch proves a canceled
+// sole-leader fetch cannot poison later arrivals: the leader cancels while
+// the discovery handler is still blocked, so the shared call is already
+// canceled but its fetch goroutine has not unwound yet. A healthy newcomer
+// arriving in that window must start a fresh fetch (a second discovery hit)
+// and succeed with DenyNone once the issuer responds, instead of joining
+// the dead call and failing with jwks_fetch_failure.
+func TestVerifyNewcomerAfterSoleLeaderCancelStartsFreshFetch(t *testing.T) {
+	t.Parallel()
+
+	key := testRSAKey(t)
+	release := make(chan struct{})
+	var releaseOnce sync.Once
+	fetchStarted := make(chan struct{})
+	var discoveryHits atomic.Int64
+
+	var srv *httptest.Server
+	mux := http.NewServeMux()
+	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
+		if discoveryHits.Add(1) == 1 {
+			select {
+			case <-fetchStarted:
+			default:
+				close(fetchStarted)
+			}
+		}
+		select {
+		case <-release:
+		case <-r.Context().Done():
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if err := json.NewEncoder(w).Encode(map[string]any{
+			"issuer":   srv.URL,
+			"jwks_uri": srv.URL + "/jwks",
+		}); err != nil {
+			t.Errorf("encode discovery doc: %v", err)
+		}
+	})
+	mux.HandleFunc("/jwks", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if _, err := w.Write([]byte(jwksDoc(t, &key.PublicKey, testKid))); err != nil {
+			t.Errorf("write jwks doc: %v", err)
+		}
+	})
+	srv = httptest.NewServer(mux)
+	// srv.Close registers before the release cleanup so LIFO cleanup
+	// closes release first: an early t.Fatal can never hang srv.Close
+	// on a handler still blocked on release.
+	t.Cleanup(srv.Close)
+	t.Cleanup(func() { releaseOnce.Do(func() { close(release) }) })
+
+	v := testVerifier(t, srv)
+	token := mintToken(t, key, testKid, srv.URL, testResource, time.Now().Add(time.Hour))
+
+	leaderCtx, cancel := context.WithCancel(context.Background())
+	leaderDone := make(chan VerifyResult, 1)
+	go func() { leaderDone <- v.Verify(leaderCtx, token) }()
+
+	select {
+	case <-fetchStarted:
+	case <-time.After(5 * time.Second):
+		cancel()
+		t.Fatal("leader never started the shared fetch")
+	}
+
+	cancel()
+	select {
+	case result := <-leaderDone:
+		if result.Denial != DenyPostMatch || result.Outcome != outcomeJWKSFetchFailure {
+			t.Fatalf("leader after cancel = (%v, %q), want (post-match, jwks_fetch_failure)",
+				result.Denial, result.Outcome)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("leader did not return promptly after cancel (gate still closed)")
+	}
+
+	// The last abandon evicts the call while the canceled fetch goroutine
+	// is still unwinding, so a newcomer can never join the dead call.
+	v.mu.Lock()
+	_, stillInflight := v.inflight[srv.URL]
+	v.mu.Unlock()
+	if stillInflight {
+		t.Fatal("canceled sole-leader fetch still registered: newcomer would join a dead call")
+	}
+
+	newcomerDone := make(chan VerifyResult, 1)
+	go func() { newcomerDone <- v.Verify(context.Background(), token) }()
+
+	// The newcomer must start its own fetch (a second discovery hit),
+	// proving it did not join the canceled call.
+	deadline := time.Now().Add(5 * time.Second)
+	for discoveryHits.Load() < 2 {
+		if time.Now().After(deadline) {
+			t.Fatal("healthy newcomer did not start a fresh fetch (joined the canceled call?)")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	releaseOnce.Do(func() { close(release) })
+	select {
+	case result := <-newcomerDone:
+		if result.Denial != DenyNone {
+			t.Fatalf("healthy newcomer = (%v, %q), want admit", result.Denial, result.Outcome)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("healthy newcomer did not succeed after the issuer responded")
 	}
 }

@@ -343,7 +343,7 @@ func (v *TokenVerifier) signingKey(ctx context.Context, iss, kid string) (any, e
 			v.recordNegLocked(iss, kid)
 			return nil, fmt.Errorf("no key for kid %q", truncateForLog(kid))
 		case <-ctx.Done():
-			v.abandonFetch(call)
+			v.abandonFetch(iss, call)
 			return nil, &fetchError{ctx.Err()}
 		}
 	}
@@ -383,21 +383,30 @@ func (v *TokenVerifier) signingKey(ctx context.Context, iss, kid string) (any, e
 		}
 		return nil, fmt.Errorf("no key for kid %q", truncateForLog(kid))
 	case <-ctx.Done():
-		v.abandonFetch(call)
+		v.abandonFetch(iss, call)
 		return nil, &fetchError{ctx.Err()}
 	}
 }
 
 // abandonFetch unregisters one waiter from a shared fetch. The last waiter
-// out cancels the detached fetch context; call.cancel is nil-safe so direct
-// join/finish users that never attach a context keep working. Callers must
-// not hold v.mu.
-func (v *TokenVerifier) abandonFetch(call *fetchCall) {
+// out evicts the call from inflight and then cancels the detached fetch
+// context, so a newcomer arriving while the canceled fetch goroutine still
+// unwinds starts a fresh fetch instead of joining a dead call. Eviction is
+// guarded so a waiter abandoning a call the fetch already published cannot
+// evict its replacement; call.cancel is nil-safe so direct join/finish
+// users that never attach a context keep working. Callers must not hold
+// v.mu.
+func (v *TokenVerifier) abandonFetch(iss string, call *fetchCall) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	call.waiters--
-	if call.waiters == 0 && call.cancel != nil {
-		call.cancel()
+	if call.waiters == 0 {
+		if v.inflight[iss] == call {
+			delete(v.inflight, iss)
+		}
+		if call.cancel != nil {
+			call.cancel()
+		}
 	}
 }
 
