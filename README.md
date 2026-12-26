@@ -5,10 +5,10 @@
 > [Glossary](https://github.com/eshu-hq/eshu/blob/main/docs/public/glossary.md).
 > Eshu is a self-hosted context graph; this repo is its MCP server.
 
-Status: pre-release. You can build and run it today, but don't treat it
-as the final production setup yet.
+`eshu-mcp` is the standalone MCP server deployed alongside Eshu core in
+live [`eshu-deploy`](https://github.com/eshu-hq/eshu-deploy) deployments.
 
-`eshu-mcp` lets AI assistants use Eshu as tools. MCP (Model Context
+It lets AI assistants use Eshu as tools. MCP (Model Context
 Protocol) is the standard way assistants call tools, where a tool is one
 named action like "find this code" or "list repositories". Eshu maps
 code and cloud systems into a graph, and this server puts that map
