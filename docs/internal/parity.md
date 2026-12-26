@@ -60,9 +60,9 @@ require a `github.com/eshu-hq/eshu` checkout and `scripts/seed/render.py`.
 ## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
 
 Tool descriptions state, per family, which selector wins and when to choose one
-repository tool over another. The arbiter ruling (`#75`) is: reject conflicting
-selectors, accept identical or agreeing values, and keep first-wins only where
-it is already pinned.
+repository tool over another. The recorded contract rule (`eshu-hq/eshu-mcp#75`)
+is: reject conflicting selectors, accept identical or agreeing values, and keep
+first-wins only where it is already pinned.
 
 - **Service selectors** (`get_service_story`, `list_service_api_endpoints`,
   `list_service_downstream_consumers`, `get_service_intelligence_report`):
