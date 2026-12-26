@@ -20,6 +20,7 @@ package mcpserver
 // refused at the door; see docs/internal/parity.md.
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
@@ -125,7 +126,7 @@ type VerifyResult struct {
 // shape, and core still admits on dispatch. Only a dotted Bearer - a
 // JWT attempt - is verified against the configured issuers (issuer,
 // audience, lifetime, signature).
-func (v *TokenVerifier) Verify(authHeader string) VerifyResult {
+func (v *TokenVerifier) Verify(ctx context.Context, authHeader string) VerifyResult {
 	credential := strings.TrimSpace(authHeader)
 	// RFC 7235 schemes are case-insensitive: a Bearer is recognized
 	// whatever its case. Only a dotted Bearer (a JWT attempt) is verified
@@ -157,7 +158,7 @@ func (v *TokenVerifier) Verify(authHeader string) VerifyResult {
 	}
 	// iss comes from classification: a failed parse leaves claims empty,
 	// and attribution must survive crypto failure.
-	claims, err := v.parseVerified(raw)
+	claims, err := v.parseVerified(ctx, raw)
 	if err != nil {
 		// Recognized issuer, unverifiable token: fail closed. An issuer
 		// whose keys cannot be loaded lands in the fetch bucket (core's
@@ -262,7 +263,7 @@ func audienceContains(aud any, resource string) bool {
 // from the unverified claims, which is sound because the signature check
 // binds it: keys are fetched per-issuer, so a token cannot borrow another
 // issuer's audience.
-func (v *TokenVerifier) parseVerified(raw string) (jwt.MapClaims, error) {
+func (v *TokenVerifier) parseVerified(ctx context.Context, raw string) (jwt.MapClaims, error) {
 	claims := jwt.MapClaims{}
 	token, err := jwt.ParseWithClaims(raw, claims,
 		func(token *jwt.Token) (any, error) {
@@ -273,7 +274,7 @@ func (v *TokenVerifier) parseVerified(raw string) (jwt.MapClaims, error) {
 			if !ok {
 				return nil, fmt.Errorf("unexpected claims type %T", token.Claims)
 			}
-			return v.signingKey(claimString(tokenClaims, "iss"), kidOf(token))
+			return v.signingKey(ctx, claimString(tokenClaims, "iss"), kidOf(token))
 		},
 		jwt.WithValidMethods([]string{"RS256"}),
 		jwt.WithAudience(v.resource),
@@ -301,7 +302,7 @@ func kidOf(token *jwt.Token) string {
 // signingKey resolves the verification key for iss. A fresh cache answers
 // inline; otherwise exactly one goroutine refetches while the rest wait,
 // and a kid proven absent denies from the negative cache without egress.
-func (v *TokenVerifier) signingKey(iss, kid string) (any, error) {
+func (v *TokenVerifier) signingKey(ctx context.Context, iss, kid string) (any, error) {
 	if !v.issuers[iss] {
 		return nil, fmt.Errorf("unknown issuer")
 	}
@@ -331,7 +332,7 @@ func (v *TokenVerifier) signingKey(iss, kid string) (any, error) {
 		v.recordNegLocked(iss, kid)
 		return nil, fmt.Errorf("no key for kid %q", truncateForLog(kid))
 	}
-	err := v.refetch(iss)
+	err := v.refetch(ctx, iss)
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if err == nil {

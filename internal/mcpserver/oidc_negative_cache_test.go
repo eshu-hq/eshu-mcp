@@ -4,6 +4,7 @@ package mcpserver
 // trigger egress per request, however its kids alternate or concur.
 
 import (
+	"context"
 	"crypto/rsa"
 	"encoding/json"
 	"net/http"
@@ -51,7 +52,7 @@ func TestVerifyUnknownKidRefetchThenDeny(t *testing.T) {
 	srv := testIssuerServer(t, key, testKid)
 	v := testVerifier(t, srv)
 
-	result := v.Verify(mintToken(t, key, "rotated-key", srv.URL, testResource, time.Now().Add(time.Hour)))
+	result := v.Verify(context.Background(), mintToken(t, key, "rotated-key", srv.URL, testResource, time.Now().Add(time.Hour)))
 	if result.Denial != DenyPostMatch {
 		t.Fatalf("result.Denial = %v, want post-match", result.Denial)
 	}
@@ -65,11 +66,11 @@ func TestUnknownKidSecondSightNoRefetch(t *testing.T) {
 	v := testVerifier(t, srv)
 
 	bad := mintToken(t, key, "rotated-key", srv.URL, testResource, time.Now().Add(time.Hour))
-	if result := v.Verify(bad); result.Denial != DenyPostMatch {
+	if result := v.Verify(context.Background(), bad); result.Denial != DenyPostMatch {
 		t.Fatalf("first sight: result.Denial = %v", result.Denial)
 	}
 	firstHits := hits.Load()
-	if result := v.Verify(bad); result.Denial != DenyPostMatch {
+	if result := v.Verify(context.Background(), bad); result.Denial != DenyPostMatch {
 		t.Fatalf("second sight: result.Denial = %v", result.Denial)
 	}
 	if got := hits.Load(); got != firstHits {
@@ -90,7 +91,7 @@ func TestUnknownKidConcurrentSingleFetch(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if result := v.Verify(bad); result.Denial != DenyPostMatch {
+			if result := v.Verify(context.Background(), bad); result.Denial != DenyPostMatch {
 				t.Errorf("result.Denial = %v, want post-match", result.Denial)
 			}
 		}()
@@ -112,18 +113,18 @@ func TestUnknownKidsAlternateWithoutRefetch(t *testing.T) {
 
 	ghostA := mintToken(t, key, "ghost-a", srv.URL, testResource, time.Now().Add(time.Hour))
 	ghostB := mintToken(t, key, "ghost-b", srv.URL, testResource, time.Now().Add(time.Hour))
-	if result := v.Verify(ghostA); result.Denial != DenyPostMatch {
+	if result := v.Verify(context.Background(), ghostA); result.Denial != DenyPostMatch {
 		t.Fatalf("first ghost-a: result.Denial = %v", result.Denial)
 	}
-	if result := v.Verify(ghostB); result.Denial != DenyPostMatch {
+	if result := v.Verify(context.Background(), ghostB); result.Denial != DenyPostMatch {
 		t.Fatalf("first ghost-b: result.Denial = %v", result.Denial)
 	}
 	warm := hits.Load()
 	for range 5 {
-		if result := v.Verify(ghostA); result.Denial != DenyPostMatch {
+		if result := v.Verify(context.Background(), ghostA); result.Denial != DenyPostMatch {
 			t.Fatalf("repeat ghost-a: result.Denial = %v", result.Denial)
 		}
-		if result := v.Verify(ghostB); result.Denial != DenyPostMatch {
+		if result := v.Verify(context.Background(), ghostB); result.Denial != DenyPostMatch {
 			t.Fatalf("repeat ghost-b: result.Denial = %v", result.Denial)
 		}
 	}

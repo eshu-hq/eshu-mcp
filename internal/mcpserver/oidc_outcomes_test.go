@@ -5,6 +5,7 @@ package mcpserver
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"log/slog"
@@ -116,7 +117,7 @@ func TestVerifyOutcomeVocabulary(t *testing.T) {
 		{"unsigned full claims", unsigned(), "bad_signature", srv.URL, DenyPostMatch},
 	}
 	for _, tc := range cases {
-		result := v.Verify(tc.header)
+		result := v.Verify(context.Background(), tc.header)
 		if result.Denial != tc.denial || result.Outcome != tc.outcome || result.Issuer != tc.iss {
 			t.Fatalf("%s: got (%v, %q, %q), want (%v, %q, %q)",
 				tc.name, result.Denial, result.Outcome, result.Issuer, tc.denial, tc.outcome, tc.iss)

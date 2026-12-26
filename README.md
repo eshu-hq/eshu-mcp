@@ -231,7 +231,7 @@ the full stack.
 ## Development
 
 `make ci` runs the same checks as CI (vet, lint, fmt, tidy, cap, build,
-test, race). It needs `golangci-lint` v2.12.2, and Go files stay at or
+test, race). It needs `golangci-lint` v2.13.0, and Go files stay at or
 under 500 lines.
 
 ## Contributing, security, and license

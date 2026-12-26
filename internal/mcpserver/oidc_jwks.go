@@ -5,6 +5,7 @@ package mcpserver
 // triggering egress per request.
 
 import (
+	"context"
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
@@ -121,12 +122,12 @@ func (v *TokenVerifier) recordNegLocked(iss, kid string) {
 // refetch reloads iss from its OIDC discovery document. The issuer comes
 // from operator config, so plain HTTP is accepted: the allowlist is the
 // trust root, not the transport.
-func (v *TokenVerifier) refetch(iss string) error {
+func (v *TokenVerifier) refetch(ctx context.Context, iss string) error {
 	docURL := strings.TrimSuffix(iss, "/") + "/.well-known/openid-configuration"
 	var doc struct {
 		JWKSURI string `json:"jwks_uri"`
 	}
-	if err := v.getJSON(docURL, &doc); err != nil {
+	if err := v.getJSON(ctx, docURL, &doc); err != nil {
 		return err
 	}
 	if strings.TrimSpace(doc.JWKSURI) == "" {
@@ -146,7 +147,7 @@ func (v *TokenVerifier) refetch(iss string) error {
 			E   string `json:"e"`
 		} `json:"keys"`
 	}
-	if err := v.getJSON(doc.JWKSURI, &set); err != nil {
+	if err := v.getJSON(ctx, doc.JWKSURI, &set); err != nil {
 		return err
 	}
 	fresh := &cachedKeys{byKid: make(map[string]*keyEntry), expires: time.Now().Add(jwksCacheTTL)}
@@ -186,8 +187,14 @@ func (v *TokenVerifier) refetch(iss string) error {
 
 // getJSON fetches one JSON document with a bounded client. Error text never
 // includes response bodies, which could carry attacker content into logs.
-func (v *TokenVerifier) getJSON(url string, value any) error {
-	resp, err := v.client.Get(url) //nolint:gosec,noctx // bounded client, operator-configured URL
+func (v *TokenVerifier) getJSON(ctx context.Context, url string, value any) error {
+	// The URL is operator config (a trusted issuer allowlist entry), not
+	// client input: only its own origin is ever fetched (see sameOrigin).
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil) //nolint:gosec // operator-configured URL, bounded client
+	if err != nil {
+		return err
+	}
+	resp, err := v.client.Do(req)
 	if err != nil {
 		return err
 	}

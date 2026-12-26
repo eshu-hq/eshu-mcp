@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"context"
 	"strings"
 	"testing"
 )
@@ -33,7 +34,7 @@ func TestVerifyOpaqueBearerPassesThrough(t *testing.T) {
 		"Bearer eshu_personal_token_value",
 		"Bearer not-a-jwt",
 	} {
-		result := v.Verify(header)
+		result := v.Verify(context.Background(), header)
 		if result.Denial != DenyNone {
 			t.Fatalf("%q: result.Denial = %v, want none (legacy forward)", header, result.Denial)
 		}
