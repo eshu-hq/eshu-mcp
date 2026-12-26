@@ -3,7 +3,7 @@
 # CI; use `go tool cover` locally for the same numbers.
 #
 # The first go.mod has landed, so every Go target below runs for real.
-# golangci-lint must be v2.12.2, the version Eshu uses and CI installs.
+# golangci-lint must be v2.13.0, the version Eshu uses and CI installs.
 GOLANGCI_LINT := golangci-lint
 
 .PHONY: ci vet lint fmt tidy cap build test race

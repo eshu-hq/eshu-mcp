@@ -134,7 +134,7 @@ func edgeAuthMiddleware(sharedKey, unrecognizedChallenge, postMatchChallenge str
 					denial = DenyUnrecognized
 				}
 			} else {
-				result := verifier.Verify(header)
+				result := verifier.Verify(r.Context(), header)
 				principal, denial, iss, outcome = result.Principal, result.Denial, result.Issuer, result.Outcome
 			}
 			if denial != DenyNone {

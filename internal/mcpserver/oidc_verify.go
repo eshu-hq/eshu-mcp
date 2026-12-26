@@ -20,6 +20,7 @@ package mcpserver
 // refused at the door; see docs/internal/parity.md.
 
 import (
+	"context"
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
@@ -125,7 +126,7 @@ type VerifyResult struct {
 // shape, and core still admits on dispatch. Only a dotted Bearer - a
 // JWT attempt - is verified against the configured issuers (issuer,
 // audience, lifetime, signature).
-func (v *TokenVerifier) Verify(authHeader string) VerifyResult {
+func (v *TokenVerifier) Verify(ctx context.Context, authHeader string) VerifyResult {
 	credential := strings.TrimSpace(authHeader)
 	// RFC 7235 schemes are case-insensitive: a Bearer is recognized
 	// whatever its case. Only a dotted Bearer (a JWT attempt) is verified
@@ -157,7 +158,7 @@ func (v *TokenVerifier) Verify(authHeader string) VerifyResult {
 	}
 	// iss comes from classification: a failed parse leaves claims empty,
 	// and attribution must survive crypto failure.
-	claims, err := v.parseVerified(raw)
+	claims, err := v.parseVerified(ctx, raw)
 	if err != nil {
 		// Recognized issuer, unverifiable token: fail closed. An issuer
 		// whose keys cannot be loaded lands in the fetch bucket (core's
@@ -262,7 +263,7 @@ func audienceContains(aud any, resource string) bool {
 // from the unverified claims, which is sound because the signature check
 // binds it: keys are fetched per-issuer, so a token cannot borrow another
 // issuer's audience.
-func (v *TokenVerifier) parseVerified(raw string) (jwt.MapClaims, error) {
+func (v *TokenVerifier) parseVerified(ctx context.Context, raw string) (jwt.MapClaims, error) {
 	claims := jwt.MapClaims{}
 	token, err := jwt.ParseWithClaims(raw, claims,
 		func(token *jwt.Token) (any, error) {
@@ -273,7 +274,7 @@ func (v *TokenVerifier) parseVerified(raw string) (jwt.MapClaims, error) {
 			if !ok {
 				return nil, fmt.Errorf("unexpected claims type %T", token.Claims)
 			}
-			return v.signingKey(claimString(tokenClaims, "iss"), kidOf(token))
+			return v.signingKey(ctx, claimString(tokenClaims, "iss"), kidOf(token))
 		},
 		jwt.WithValidMethods([]string{"RS256"}),
 		jwt.WithAudience(v.resource),
@@ -301,9 +302,19 @@ func kidOf(token *jwt.Token) string {
 // signingKey resolves the verification key for iss. A fresh cache answers
 // inline; otherwise exactly one goroutine refetches while the rest wait,
 // and a kid proven absent denies from the negative cache without egress.
-func (v *TokenVerifier) signingKey(iss, kid string) (any, error) {
+//
+// The shared fetch runs on a context detached from every waiter's request
+// context: one client's disconnect cancels only that waiter's wait, and the
+// fetch itself is canceled only once the last waiter goes away. A canceled
+// waiter fails closed in the fetch bucket, never in the signature bucket.
+func (v *TokenVerifier) signingKey(ctx context.Context, iss, kid string) (any, error) {
 	if !v.issuers[iss] {
 		return nil, fmt.Errorf("unknown issuer")
+	}
+	// Fail fast before joining: a dead request never becomes a waiter, so
+	// it cannot hold the shared fetch or be miscounted on abandon.
+	if err := ctx.Err(); err != nil {
+		return nil, &fetchError{err}
 	}
 	v.mu.Lock()
 	if entry, ok := lookupKey(v.freshSetLocked(iss), kid); ok {
@@ -317,7 +328,51 @@ func (v *TokenVerifier) signingKey(iss, kid string) (any, error) {
 	call, leader := v.joinFetchLocked(iss)
 	v.mu.Unlock()
 	if !leader {
-		<-call.done
+		select {
+		case <-call.done:
+			v.mu.Lock()
+			defer v.mu.Unlock()
+			if entry, ok := lookupKey(v.freshSetLocked(iss), kid); ok {
+				return entry.key, nil
+			}
+			if call.err != nil {
+				return nil, &fetchError{call.err}
+			}
+			// A follower's kid stays unproven by the shared fetch: record it
+			// so it denies from cache instead of fetching on its own turn.
+			v.recordNegLocked(iss, kid)
+			return nil, fmt.Errorf("no key for kid %q", truncateForLog(kid))
+		case <-ctx.Done():
+			v.abandonFetch(iss, call)
+			return nil, &fetchError{ctx.Err()}
+		}
+	}
+	// The leader detaches the fetch from its own request context (still
+	// bounded by the client's 5s timeout): its disconnect must not deny
+	// healthy followers sharing this call.
+	fetchCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	v.mu.Lock()
+	call.cancel = cancel
+	v.mu.Unlock()
+	go func() {
+		defer cancel()
+		err := v.refetch(fetchCtx, iss)
+		v.mu.Lock()
+		defer v.mu.Unlock()
+		if err == nil {
+			if _, ok := lookupKey(v.freshSetLocked(iss), kid); ok {
+				v.finishFetchLocked(iss, call, nil)
+				return
+			}
+			// Record the leader's absent kid before waking the followers:
+			// the negative entry lands atomically with the fetch result,
+			// so the next sight denies from cache without a refetch.
+			v.recordNegLocked(iss, kid)
+		}
+		v.finishFetchLocked(iss, call, err)
+	}()
+	select {
+	case <-call.done:
 		v.mu.Lock()
 		defer v.mu.Unlock()
 		if entry, ok := lookupKey(v.freshSetLocked(iss), kid); ok {
@@ -326,26 +381,33 @@ func (v *TokenVerifier) signingKey(iss, kid string) (any, error) {
 		if call.err != nil {
 			return nil, &fetchError{call.err}
 		}
-		// A follower's kid stays unproven by the shared fetch: record it
-		// so it denies from cache instead of fetching on its own turn.
-		v.recordNegLocked(iss, kid)
 		return nil, fmt.Errorf("no key for kid %q", truncateForLog(kid))
+	case <-ctx.Done():
+		v.abandonFetch(iss, call)
+		return nil, &fetchError{ctx.Err()}
 	}
-	err := v.refetch(iss)
+}
+
+// abandonFetch unregisters one waiter from a shared fetch. The last waiter
+// out evicts the call from inflight and then cancels the detached fetch
+// context, so a newcomer arriving while the canceled fetch goroutine still
+// unwinds starts a fresh fetch instead of joining a dead call. Eviction is
+// guarded so a waiter abandoning a call the fetch already published cannot
+// evict its replacement; call.cancel is nil-safe so direct join/finish
+// users that never attach a context keep working. Callers must not hold
+// v.mu.
+func (v *TokenVerifier) abandonFetch(iss string, call *fetchCall) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
-	if err == nil {
-		if entry, ok := lookupKey(v.freshSetLocked(iss), kid); ok {
-			v.finishFetchLocked(iss, call, nil)
-			return entry.key, nil
+	call.waiters--
+	if call.waiters == 0 {
+		if v.inflight[iss] == call {
+			delete(v.inflight, iss)
 		}
-		v.recordNegLocked(iss, kid)
+		if call.cancel != nil {
+			call.cancel()
+		}
 	}
-	v.finishFetchLocked(iss, call, err)
-	if err != nil {
-		return nil, &fetchError{err}
-	}
-	return nil, fmt.Errorf("no key for kid %q", truncateForLog(kid))
 }
 
 // freshSetLocked returns the cached set for iss, or nil when absent or

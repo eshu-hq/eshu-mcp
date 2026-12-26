@@ -8,6 +8,7 @@ package mcpserver
 // (see oidc_passthrough_test.go) and are admitted by it (admission_test.go).
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/rsa"
@@ -125,14 +126,14 @@ func TestVerifyValidTokenPasses(t *testing.T) {
 	srv := testIssuerServer(t, key, testKid)
 	v := testVerifier(t, srv)
 
-	result := v.Verify(mintToken(t, key, testKid, srv.URL, testResource, time.Now().Add(time.Hour)))
+	result := v.Verify(context.Background(), mintToken(t, key, testKid, srv.URL, testResource, time.Now().Add(time.Hour)))
 	if result.Denial != DenyNone {
 		t.Fatalf("result.Denial = %v, want none", result.Denial)
 	}
 	if result.Principal == "" {
 		t.Fatal("empty result.Principal for a valid token")
 	}
-	againResult := v.Verify(mintToken(t, key, testKid, srv.URL, testResource, time.Now().Add(time.Hour)))
+	againResult := v.Verify(context.Background(), mintToken(t, key, testKid, srv.URL, testResource, time.Now().Add(time.Hour)))
 	if againResult.Principal != result.Principal {
 		t.Fatalf("result.Principal unstable: %q vs %q", result.Principal, againResult.Principal)
 	}
@@ -145,7 +146,7 @@ func TestVerifyWrongAudiencePostMatch(t *testing.T) {
 	srv := testIssuerServer(t, key, testKid)
 	v := testVerifier(t, srv)
 
-	result := v.Verify(mintToken(t, key, testKid, srv.URL, "http://someone-else/", time.Now().Add(time.Hour)))
+	result := v.Verify(context.Background(), mintToken(t, key, testKid, srv.URL, "http://someone-else/", time.Now().Add(time.Hour)))
 	if result.Denial != DenyPostMatch {
 		t.Fatalf("result.Denial = %v, want post-match", result.Denial)
 	}
@@ -159,7 +160,7 @@ func TestVerifyUnknownIssuerUnrecognized(t *testing.T) {
 	other := testIssuerServer(t, testRSAKey(t), "other-key")
 	v := testVerifier(t, srv)
 
-	result := v.Verify(mintToken(t, testRSAKey(t), "other-key", other.URL, testResource, time.Now().Add(time.Hour)))
+	result := v.Verify(context.Background(), mintToken(t, testRSAKey(t), "other-key", other.URL, testResource, time.Now().Add(time.Hour)))
 	if result.Denial != DenyUnrecognized {
 		t.Fatalf("result.Denial = %v, want unrecognized", result.Denial)
 	}
@@ -178,7 +179,7 @@ func TestVerifyMalformedUnrecognized(t *testing.T) {
 	// non-shaped credentials pass through (see
 	// TestVerifyOpaqueBearerPassesThrough).
 	for _, header := range []string{"Bearer ", "Bearer aaaa.bbbb.cccc", "Bearer x.y.z"} {
-		result := v.Verify(header)
+		result := v.Verify(context.Background(), header)
 		if result.Denial != DenyUnrecognized {
 			t.Fatalf("%q: result.Denial = %v, want unrecognized", header, result.Denial)
 		}
@@ -195,7 +196,7 @@ func TestVerifyNonBearerPassesThrough(t *testing.T) {
 	srv := testIssuerServer(t, key, testKid)
 	v := testVerifier(t, srv)
 
-	if result := v.Verify("Token opaque-value"); result.Denial != DenyNone {
+	if result := v.Verify(context.Background(), "Token opaque-value"); result.Denial != DenyNone {
 		t.Fatalf("result.Denial = %v, want none (legacy forward)", result.Denial)
 	}
 }
@@ -207,7 +208,7 @@ func TestVerifyExpiredPostMatch(t *testing.T) {
 	srv := testIssuerServer(t, key, testKid)
 	v := testVerifier(t, srv)
 
-	result := v.Verify(mintToken(t, key, testKid, srv.URL, testResource, time.Now().Add(-time.Hour)))
+	result := v.Verify(context.Background(), mintToken(t, key, testKid, srv.URL, testResource, time.Now().Add(-time.Hour)))
 	if result.Denial != DenyPostMatch {
 		t.Fatalf("result.Denial = %v, want post-match", result.Denial)
 	}
@@ -220,7 +221,7 @@ func TestVerifyWrongKeySignaturePostMatch(t *testing.T) {
 	srv := testIssuerServer(t, key, testKid)
 	v := testVerifier(t, srv)
 
-	result := v.Verify(mintToken(t, testRSAKey(t), testKid, srv.URL, testResource, time.Now().Add(time.Hour)))
+	result := v.Verify(context.Background(), mintToken(t, testRSAKey(t), testKid, srv.URL, testResource, time.Now().Add(time.Hour)))
 	if result.Denial != DenyPostMatch {
 		t.Fatalf("result.Denial = %v, want post-match", result.Denial)
 	}
@@ -235,7 +236,7 @@ func TestVerifyNoneAlgRefused(t *testing.T) {
 
 	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"none","typ":"JWT"}`))
 	payload := base64.RawURLEncoding.EncodeToString([]byte(`{"iss":"` + srv.URL + `"}`))
-	if result := v.Verify("Bearer " + header + "." + payload + "."); result.Denial == DenyNone {
+	if result := v.Verify(context.Background(), "Bearer "+header+"."+payload+"."); result.Denial == DenyNone {
 		t.Fatal("unsigned token accepted")
 	}
 }
@@ -249,7 +250,7 @@ func TestVerifyIssuerDownFailClosed(t *testing.T) {
 	srv.Close()
 
 	v := NewTokenVerifier(testResource, []string{iss}, "")
-	result := v.Verify(mintToken(t, key, testKid, iss, testResource, time.Now().Add(time.Hour)))
+	result := v.Verify(context.Background(), mintToken(t, key, testKid, iss, testResource, time.Now().Add(time.Hour)))
 	if result.Denial == DenyNone {
 		t.Fatal("unverifiable token accepted when the issuer is down")
 	}
@@ -282,7 +283,7 @@ func TestVerifySingleflightFollowerFetchFailure(t *testing.T) {
 	// mintToken already prefixes "Bearer " (unlike a raw SignedString).
 	raw := mintToken(t, key, "ghost-kid", iss, testResource, time.Now().Add(time.Hour))
 	done := make(chan VerifyResult, 1)
-	go func() { done <- v.Verify(raw) }()
+	go func() { done <- v.Verify(context.Background(), raw) }()
 
 	time.Sleep(500 * time.Millisecond)
 	v.mu.Lock()
@@ -307,7 +308,7 @@ func TestVerifySharedKeyFastPath(t *testing.T) {
 	srv := testIssuerServer(t, key, testKid)
 	v := NewTokenVerifier(testResource, []string{srv.URL}, "deployment-key")
 
-	result := v.Verify("Bearer deployment-key")
+	result := v.Verify(context.Background(), "Bearer deployment-key")
 	if result.Denial != DenyNone || result.Principal != "shared" {
 		t.Fatalf("got (%q, %v), want (shared, none)", result.Principal, result.Denial)
 	}
@@ -359,20 +360,20 @@ func TestVerifySchemeCaseInsensitive(t *testing.T) {
 	v := testVerifier(t, srv)
 
 	expired := mintToken(t, key, testKid, srv.URL, testResource, time.Now().Add(-time.Hour))
-	if result := v.Verify("bearer " + strings.TrimPrefix(expired, "Bearer ")); result.Denial == DenyNone {
+	if result := v.Verify(context.Background(), "bearer "+strings.TrimPrefix(expired, "Bearer ")); result.Denial == DenyNone {
 		t.Fatal("lowercase bearer expired token admitted")
 	}
 	wrongAud := mintToken(t, key, testKid, srv.URL, "http://someone-else/", time.Now().Add(time.Hour))
-	if result := v.Verify("BEARER " + strings.TrimPrefix(wrongAud, "Bearer ")); result.Denial != DenyPostMatch {
+	if result := v.Verify(context.Background(), "BEARER "+strings.TrimPrefix(wrongAud, "Bearer ")); result.Denial != DenyPostMatch {
 		t.Fatalf("uppercase bearer wrong-audience: result.Denial = %v, want post-match", result.Denial)
 	}
 	// Dotted malformed input keeps the verification path whatever the
 	// scheme case; a dotless opaque credential forwards under a lowercase
 	// scheme exactly like its canonical-case twin.
-	if result := v.Verify("bearer aaaa.bbbb.cccc"); result.Denial != DenyUnrecognized {
+	if result := v.Verify(context.Background(), "bearer aaaa.bbbb.cccc"); result.Denial != DenyUnrecognized {
 		t.Fatalf("lowercase bearer malformed JWT: result.Denial = %v, want unrecognized", result.Denial)
 	}
-	if result := v.Verify("bearer garbage"); result.Denial != DenyNone {
+	if result := v.Verify(context.Background(), "bearer garbage"); result.Denial != DenyNone {
 		t.Fatalf("lowercase bearer opaque credential denied: %v", result.Denial)
 	}
 }
@@ -405,11 +406,11 @@ func TestVerifyNoneAlgFullClaimsRefused(t *testing.T) {
 		return "Bearer " + unsigned + "." + base64.RawURLEncoding.EncodeToString(mac)
 	}
 	// Unsigned, but otherwise fully valid: must die on crypto, not on shape.
-	if result := v.Verify(encode(map[string]any{"alg": "none", "typ": "JWT"}, fullClaims, "")); result.Denial == DenyNone {
+	if result := v.Verify(context.Background(), encode(map[string]any{"alg": "none", "typ": "JWT"}, fullClaims, "")); result.Denial == DenyNone {
 		t.Fatal("unsigned full-claims token admitted")
 	}
 	// Symmetric signature under an unknown secret: only RS256 is trusted.
-	if result := v.Verify(encode(map[string]any{"alg": "HS256", "typ": "JWT", "kid": testKid}, fullClaims, "attacker-secret")); result.Denial == DenyNone {
+	if result := v.Verify(context.Background(), encode(map[string]any{"alg": "HS256", "typ": "JWT", "kid": testKid}, fullClaims, "attacker-secret")); result.Denial == DenyNone {
 		t.Fatal("HS256 token admitted")
 	}
 }
@@ -431,7 +432,7 @@ func TestVerifyEmptySubDenied(t *testing.T) {
 	if err != nil {
 		t.Fatalf("sign token: %v", err)
 	}
-	result := v.Verify("Bearer " + raw)
+	result := v.Verify(context.Background(), "Bearer "+raw)
 	if result.Denial != DenyPostMatch || result.Outcome != "malformed" || result.Issuer != srv.URL {
 		t.Fatalf("result = (%v, %q, %q), want (post-match, malformed, %q)",
 			result.Denial, result.Outcome, result.Issuer, srv.URL)

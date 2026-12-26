@@ -5,6 +5,7 @@ package mcpserver
 // triggering egress per request.
 
 import (
+	"context"
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
@@ -32,9 +33,16 @@ type cachedKeys struct {
 
 // fetchCall is one in-flight refetch; followers wait on done instead of
 // fetching, so N concurrent unknown-kid requests cause one egress fetch.
+// waiters counts the leader plus every joined follower; the shared fetch
+// runs on its own detached context and is canceled only once the last
+// waiter goes away, so one client's disconnect cannot deny healthy
+// followers. Callers must hold v.mu to read or write waiters and cancel.
 type fetchCall struct {
 	done chan struct{}
 	err  error
+
+	waiters int
+	cancel  context.CancelFunc
 }
 
 // negKidTTL bounds a negative kid entry so a rotation lands promptly.
@@ -84,12 +92,17 @@ func lookupNeg(set *cachedKeys, kid string) (time.Time, bool) {
 }
 
 // joinFetchLocked joins the in-flight refetch for iss, or starts one.
-// Callers must hold v.mu; leadership is reported.
+// Every join (leader or follower) registers one waiter; a waiter that
+// abandons the call decrements it (see signingKey). cancel stays nil until
+// the leader attaches the shared fetch context, so direct join/finish users
+// (tests) keep working with no cancel wired. Callers must hold v.mu;
+// leadership is reported.
 func (v *TokenVerifier) joinFetchLocked(iss string) (*fetchCall, bool) {
 	if call, ok := v.inflight[iss]; ok {
+		call.waiters++
 		return call, false
 	}
-	call := &fetchCall{done: make(chan struct{})}
+	call := &fetchCall{done: make(chan struct{}), waiters: 1}
 	if v.inflight == nil {
 		v.inflight = make(map[string]*fetchCall)
 	}
@@ -98,10 +111,14 @@ func (v *TokenVerifier) joinFetchLocked(iss string) (*fetchCall, bool) {
 }
 
 // finishFetchLocked publishes a finished refetch and wakes the followers.
+// Deletion is guarded so a stale canceled fetch finishing late cannot
+// evict the replacement call a newcomer started after the last abandon.
 // Callers must hold v.mu.
 func (v *TokenVerifier) finishFetchLocked(iss string, call *fetchCall, err error) {
 	call.err = err
-	delete(v.inflight, iss)
+	if v.inflight[iss] == call {
+		delete(v.inflight, iss)
+	}
 	close(call.done)
 }
 
@@ -121,12 +138,12 @@ func (v *TokenVerifier) recordNegLocked(iss, kid string) {
 // refetch reloads iss from its OIDC discovery document. The issuer comes
 // from operator config, so plain HTTP is accepted: the allowlist is the
 // trust root, not the transport.
-func (v *TokenVerifier) refetch(iss string) error {
+func (v *TokenVerifier) refetch(ctx context.Context, iss string) error {
 	docURL := strings.TrimSuffix(iss, "/") + "/.well-known/openid-configuration"
 	var doc struct {
 		JWKSURI string `json:"jwks_uri"`
 	}
-	if err := v.getJSON(docURL, &doc); err != nil {
+	if err := v.getJSON(ctx, docURL, &doc); err != nil {
 		return err
 	}
 	if strings.TrimSpace(doc.JWKSURI) == "" {
@@ -146,7 +163,7 @@ func (v *TokenVerifier) refetch(iss string) error {
 			E   string `json:"e"`
 		} `json:"keys"`
 	}
-	if err := v.getJSON(doc.JWKSURI, &set); err != nil {
+	if err := v.getJSON(ctx, doc.JWKSURI, &set); err != nil {
 		return err
 	}
 	fresh := &cachedKeys{byKid: make(map[string]*keyEntry), expires: time.Now().Add(jwksCacheTTL)}
@@ -186,8 +203,14 @@ func (v *TokenVerifier) refetch(iss string) error {
 
 // getJSON fetches one JSON document with a bounded client. Error text never
 // includes response bodies, which could carry attacker content into logs.
-func (v *TokenVerifier) getJSON(url string, value any) error {
-	resp, err := v.client.Get(url) //nolint:gosec,noctx // bounded client, operator-configured URL
+func (v *TokenVerifier) getJSON(ctx context.Context, url string, value any) error {
+	// The URL is operator config (a trusted issuer allowlist entry), not
+	// client input: only its own origin is ever fetched (see sameOrigin).
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := v.client.Do(req)
 	if err != nil {
 		return err
 	}

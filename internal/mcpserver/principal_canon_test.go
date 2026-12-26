@@ -1,6 +1,7 @@
 package mcpserver
 
 import (
+	"context"
 	"net/http"
 	"strings"
 	"testing"
@@ -37,7 +38,7 @@ func TestForwardedPrincipalIsCanonicalAcrossSpellings(t *testing.T) {
 		if got, _ := edgeAuth("deploy-key", header); got != want {
 			t.Errorf("edgeAuth(%q) = %q, want %q", header, got, want)
 		}
-		if got := verifier.Verify(header).Principal; got != want {
+		if got := verifier.Verify(context.Background(), header).Principal; got != want {
 			t.Errorf("Verify(%q) = %q, want %q", header, got, want)
 		}
 	}
@@ -71,7 +72,7 @@ func TestEdgeAuthSharedKeySchemeCaseMatchesVerify(t *testing.T) {
 		if edge != "shared" {
 			t.Errorf("edgeAuth(%q) = %q, want shared", header, edge)
 		}
-		if got := verifier.Verify(header).Principal; got != "shared" {
+		if got := verifier.Verify(context.Background(), header).Principal; got != "shared" {
 			t.Errorf("Verify(%q) = %q, want shared", header, got)
 		}
 	}
@@ -155,7 +156,7 @@ func TestSchemeTrimmedLikeCore(t *testing.T) {
 		if got, _ := edgeAuth("deploy-key", header); got != "shared" {
 			t.Errorf("edgeAuth(%q) = %q, want shared", header, got)
 		}
-		if got := verifier.Verify(header).Principal; got != "shared" {
+		if got := verifier.Verify(context.Background(), header).Principal; got != "shared" {
 			t.Errorf("Verify(%q) = %q, want shared", header, got)
 		}
 	}
@@ -178,7 +179,7 @@ func TestSharedKeySecretIsCaseSensitive(t *testing.T) {
 		if edge == "shared" || !strings.HasPrefix(edge, "fwd:") {
 			t.Errorf("edgeAuth(%q) = %q, want a fwd: principal (secret is case-sensitive)", header, edge)
 		}
-		if got := verifier.Verify(header).Principal; got == "shared" || !strings.HasPrefix(got, "fwd:") {
+		if got := verifier.Verify(context.Background(), header).Principal; got == "shared" || !strings.HasPrefix(got, "fwd:") {
 			t.Errorf("Verify(%q) = %q, want a fwd: principal (secret is case-sensitive)", header, got)
 		}
 	}

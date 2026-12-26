@@ -6,7 +6,7 @@
 `golangci-lint run` plus the gofumpt format check, `go mod tidy -diff`,
 the 500-line `.go` file cap, `go build`, the full test suite, and the
 race suite. Run it before every push. It needs Go 1.26.10 or newer and
-golangci-lint v2.12.2 (the version Eshu uses and CI installs).
+golangci-lint v2.13.0 (the version Eshu uses and CI installs).
 
 The first `go.mod` has landed, so every Go target runs for real and every
 `setup-go` step in `ci.yml` reads `go-version-file: go.mod`. The coverage
