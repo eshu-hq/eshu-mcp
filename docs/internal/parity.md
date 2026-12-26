@@ -2,8 +2,9 @@
 
 > Moved to `docs/internal/` during the public-launch docs cleanup. Per-wave
 > historical reseed logs (173 -> 228 tools) are preserved in git history;
-> source commits and hashes per wave are summarized in
-> [provenance.md](provenance.md).
+> source commits and hashes through `#12264` (223 tools) are summarized in
+> [provenance.md](provenance.md), and later additions (`#135`/`#136`/`#141`/`#144`,
+> reaching 228 tools) are pinned in `scripts/check-parity.py` and git history.
 
 Refs `eshu-hq/eshu#8873`. Live parity summary and active edge-contract rules
 for the versioned `v1` tool-contract surface.
