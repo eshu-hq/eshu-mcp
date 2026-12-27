@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -116,7 +117,7 @@ func createFixtureDB(t *testing.T, dbPath string, userVersion int, seed func(db 
 				t.Fatalf("exec schema: %v", err)
 			}
 		}
-		if _, err := db.Exec("PRAGMA user_version = " + string(rune('0'+userVersion))); err != nil {
+		if _, err := db.Exec(fmt.Sprintf("PRAGMA user_version = %d", userVersion)); err != nil {
 			t.Fatalf("set user_version: %v", err)
 		}
 	}
@@ -188,11 +189,11 @@ func TestOpenFailClosedCases(t *testing.T) {
 	})
 
 	t.Run("user_version mismatch returns ErrSchemaMismatch", func(t *testing.T) {
-		dbPath := filepath.Join(t.TempDir(), "v2.sqlite")
-		createFixtureDB(t, dbPath, 2, nil)
+		dbPath := filepath.Join(t.TempDir(), "v3.sqlite")
+		createFixtureDB(t, dbPath, 3, nil)
 		_, err := Open(ctx, dbPath)
 		if !errors.Is(err, ErrSchemaMismatch) {
-			t.Fatalf("Open(v2) error = %v, want ErrSchemaMismatch", err)
+			t.Fatalf("Open(v3) error = %v, want ErrSchemaMismatch", err)
 		}
 	})
 
@@ -285,9 +286,9 @@ func TestQueriesAndTraversal(t *testing.T) {
 	}
 
 	// FindDeadCode (excludes main, TestCompute, Compute, Handle, run_job; excludes @route when requested)
-	dead, dTotal, err := store.FindDeadCode(ctx, DeadCodeQuery{ExcludeDecoratedWith: []string{"@route"}, Limit: 10})
-	if err != nil || dTotal != 1 || len(dead) != 1 || dead[0].Name != "unusedHelper" {
-		t.Fatalf("FindDeadCode = (%+v, %d, %v)", dead, dTotal, err)
+	deadRes, err := store.FindDeadCode(ctx, DeadCodeQuery{ExcludeDecoratedWith: []string{"@route"}, Limit: 10})
+	if err != nil || deadRes.Total != 1 || len(deadRes.Items) != 1 || deadRes.Items[0].Name != "unusedHelper" || deadRes.SymbolRootsExcluded != 0 {
+		t.Fatalf("FindDeadCode = (%+v, %v)", deadRes, err)
 	}
 
 	// TopHubs & ModuleClusters

@@ -59,8 +59,8 @@ func (r *schemaTestReader) FindCallChains(_ context.Context, _, _ string, _, _, 
 	return nil, 0, nil
 }
 
-func (r *schemaTestReader) FindDeadCode(_ context.Context, _ localsqlite.DeadCodeQuery) ([]localsqlite.SymbolRecord, int, error) {
-	return nil, 0, nil
+func (r *schemaTestReader) FindDeadCode(_ context.Context, _ localsqlite.DeadCodeQuery) (localsqlite.DeadCodeResult, error) {
+	return localsqlite.DeadCodeResult{}, nil
 }
 
 func (r *schemaTestReader) TopHubs(_ context.Context, _ int) ([]localsqlite.HubRecord, error) {

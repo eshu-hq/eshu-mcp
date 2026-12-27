@@ -208,9 +208,7 @@ func (s *Service) runTraversal(
 	}
 	for _, h := range hits {
 		evidence.add(h.Symbol.Extractor)
-		if h.AllHopsSCIP || strings.TrimSpace(h.ResolutionMethod) == localsqlite.ResolutionSCIP {
-			evidence.add(localsqlite.ExtractorSCIP)
-		}
+		evidence.addEdgeResolution(h.ResolutionMethod, h.AllHopsSCIP)
 	}
 	nextOff, truncated := nextOffsetPtr(normalized.Offset, len(hits), total)
 	fullResultSet := isFullResultSet(normalized.Offset, len(hits), total, truncated)
@@ -242,7 +240,7 @@ func (s *Service) runTraversal(
 		TargetUID:  targetUID,
 		Target:     targetSym,
 		MaxDepth:   normalized.MaxDepth,
-		Items:      nonNilHits(hits),
+		Items:      normalizeTraversalHitsForWire(hits, symbolPath(targetSym)),
 		Count:      len(hits),
 		Total:      total,
 		Limit:      normalized.Limit,
@@ -476,20 +474,6 @@ func nonEmptyStrings(in []string) []string {
 func nonNilSymbols(in []localsqlite.SymbolRecord) []localsqlite.SymbolRecord {
 	if in == nil {
 		return []localsqlite.SymbolRecord{}
-	}
-	return in
-}
-
-func nonNilHits(in []localsqlite.TraversalHit) []localsqlite.TraversalHit {
-	if in == nil {
-		return []localsqlite.TraversalHit{}
-	}
-	return in
-}
-
-func nonNilChains(in []localsqlite.CallChain) []localsqlite.CallChain {
-	if in == nil {
-		return []localsqlite.CallChain{}
 	}
 	return in
 }

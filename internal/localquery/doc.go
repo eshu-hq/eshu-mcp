@@ -12,5 +12,6 @@
 // and validate against its validators and Draft 2020-12 JSON Schemas. All
 // responses wrap payloads in wirecontract.ResponseEnvelope with honest
 // local_lightweight truth envelopes across go_ast, tree_sitter (C3.8
-// per-language parity allowlist), lexical, and SCIP call-edge provenance.
+// per-language parity allowlist), lexical, SCIP, and storage-only compiler_go
+// (normalized before wire serialization, never promoted to exact) provenance.
 package localquery
