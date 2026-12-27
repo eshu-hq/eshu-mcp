@@ -81,6 +81,14 @@ func TestSchemaVsHandlerContractParity(t *testing.T) {
 		args:   map[string]any{},
 		fields: []string{"id"},
 	}
+	selectorTools["detect_changes"] = selectorRefusalCase{
+		args:   map[string]any{},
+		fields: []string{"repo_id"},
+	}
+	selectorTools["get_repo_map"] = selectorRefusalCase{
+		args:   map[string]any{},
+		fields: []string{"repo_id"},
+	}
 
 	for toolName, tc := range selectorTools {
 		tool, ok := byName[toolName]

@@ -147,6 +147,10 @@ func summarizeToolText(toolName string, envelope *ResponseEnvelope) string {
 		body = summarizeCloudResourceRelationships(data)
 	case "list_security_group_rules":
 		body = summarizeSecurityGroupRules(data)
+	case "detect_changes":
+		body = summarizeDetectChanges(data)
+	case "get_repo_map":
+		body = summarizeRepoMap(data)
 	default:
 		body = ""
 	}

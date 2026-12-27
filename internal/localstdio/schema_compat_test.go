@@ -142,6 +142,10 @@ func TestUnsupportedHostedParametersReturnInvalidArgument(t *testing.T) {
 		{tool: ToolFindFunctionCallChain, args: map[string]any{"start": "A", "end": "B", "start_repo_id": "r1"}},
 		{tool: ToolFindFunctionCallChain, args: map[string]any{"start": "A", "end": "B", "end_repo_id": "r2"}},
 		{tool: ToolGetIndexStatus, args: map[string]any{"repo_id": "org/repo"}},
+		{tool: ToolDetectChanges, args: map[string]any{"repo_id": "org/repo"}},
+		{tool: ToolDetectChanges, args: map[string]any{"commit_range": "HEAD~1..HEAD"}},
+		{tool: ToolDetectChanges, args: map[string]any{"changed_files": []any{}}},
+		{tool: ToolGetRepoMap, args: map[string]any{"repo_id": "org/repo"}},
 	}
 
 	for _, tc := range cases {
@@ -221,4 +225,82 @@ func toStringSlice(t *testing.T, v any) []string {
 		out = append(out, s)
 	}
 	return out
+}
+
+// TestCodeGraphLocalSchemasAreCompatibleSubsetsOfHosted verifies that local
+// stdio detect_changes and get_repo_map schemas remain strict compatible
+// subsets of their hosted registry definitions: every local property exists in
+// hosted with identical type, enum, maxItems, default, and compatible bounds,
+// while hosted adds repo_id as its single-worktree-unneeded required selector.
+func TestCodeGraphLocalSchemasAreCompatibleSubsetsOfHosted(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range []string{ToolDetectChanges, ToolGetRepoMap} {
+		t.Run(name, func(t *testing.T) {
+			hostedDef, ok := eshuregistry.Definition(name)
+			if !ok {
+				t.Fatalf("embedded eshu-mcp definitions.go missing %q", name)
+			}
+			localDef, ok := LookupTool(name)
+			if !ok {
+				t.Fatalf("localstdio catalog missing %q", name)
+			}
+
+			localSchema := normalizeSchemaJSON(t, localDef.InputSchema)
+			hostedSchema := normalizeSchemaJSON(t, hostedDef.InputSchema)
+
+			if localSchema["type"] != hostedSchema["type"] {
+				t.Fatalf("schema type = %v, want %v", localSchema["type"], hostedSchema["type"])
+			}
+
+			localReq := toStringSlice(t, localSchema["required"])
+			hostedReq := toStringSlice(t, hostedSchema["required"])
+			if len(localReq) != 0 {
+				t.Fatalf("local %s required = %v, want empty", name, localReq)
+			}
+			if !slices.Equal(hostedReq, []string{"repo_id"}) {
+				t.Fatalf("hosted %s required = %v, want [repo_id]", name, hostedReq)
+			}
+
+			localProps, ok := localSchema["properties"].(map[string]any)
+			if !ok || len(localProps) == 0 {
+				t.Fatalf("local %s properties missing or empty", name)
+			}
+			hostedProps, ok := hostedSchema["properties"].(map[string]any)
+			if !ok || len(hostedProps) == 0 {
+				t.Fatalf("hosted %s properties missing or empty", name)
+			}
+
+			for propName, rawLocalProp := range localProps {
+				rawHostedProp, exists := hostedProps[propName]
+				if !exists {
+					t.Errorf("property %q exists in local %s schema but not in embedded hosted definition", propName, name)
+					continue
+				}
+				localProp, ok := rawLocalProp.(map[string]any)
+				if !ok {
+					t.Fatalf("%s.%s local prop not map: %T", name, propName, rawLocalProp)
+				}
+				hostedProp, ok := rawHostedProp.(map[string]any)
+				if !ok {
+					t.Fatalf("%s.%s hosted prop not map: %T", name, propName, rawHostedProp)
+				}
+				for _, key := range []string{"type", "enum", "maxItems", "default"} {
+					if !reflect.DeepEqual(localProp[key], hostedProp[key]) {
+						t.Errorf("%s.%s.%s = %#v, want hosted %#v", name, propName, key, localProp[key], hostedProp[key])
+					}
+				}
+				if hostedMin, ok := hostedProp["minimum"].(float64); ok {
+					if localMin, lok := localProp["minimum"].(float64); !lok || localMin < hostedMin {
+						t.Errorf("%s.%s.minimum = %v, want >= hosted %v", name, propName, localProp["minimum"], hostedMin)
+					}
+				}
+				if hostedMax, ok := hostedProp["maximum"].(float64); ok {
+					if localMax, lok := localProp["maximum"].(float64); !lok || localMax > hostedMax {
+						t.Errorf("%s.%s.maximum = %v, want <= hosted %v", name, propName, localProp["maximum"], hostedMax)
+					}
+				}
+			}
+		})
+	}
 }

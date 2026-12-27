@@ -51,8 +51,8 @@ func TestResolveSweepMatchesSeed(t *testing.T) {
 		t.Fatalf("parse sweep_resolutions.json: %v", err)
 	}
 
-	if len(argsTable.Tools) != 228 {
-		t.Fatalf("sweep table covers %d tools, want all 228", len(argsTable.Tools))
+	if len(argsTable.Tools) != 230 {
+		t.Fatalf("sweep table covers %d tools, want all 230", len(argsTable.Tools))
 	}
 	for name := range expected {
 		if _, ok := argsTable.Tools[name]; !ok {

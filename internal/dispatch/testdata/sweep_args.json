@@ -2226,6 +2226,28 @@
           "limit": 5
         }
       }
+    ],
+    "detect_changes": [
+      {
+        "label": "default",
+        "arguments": {
+          "repo_id": "eshu-hq/eshu",
+          "base_ref": "origin/main",
+          "max_depth": 3,
+          "limit": 10
+        }
+      }
+    ],
+    "get_repo_map": [
+      {
+        "label": "default",
+        "arguments": {
+          "repo_id": "eshu-hq/eshu",
+          "max_hubs": 10,
+          "max_clusters": 10,
+          "max_bytes": 4096
+        }
+      }
     ]
   }
 }

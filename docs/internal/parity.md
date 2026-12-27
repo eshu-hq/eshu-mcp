@@ -1,10 +1,10 @@
 # Parity
 
 > Moved to `docs/internal/` during the public-launch docs cleanup. Per-wave
-> historical reseed logs (173 -> 228 tools) are preserved in git history;
+> historical reseed logs (173 -> 230 tools) are preserved in git history;
 > source commits and hashes through `#12264` (223 tools) are summarized in
-> [provenance.md](provenance.md), and later additions (`#135`/`#136`/`#141`/`#144`,
-> reaching 228 tools) are pinned in `scripts/check-parity.py` and git history.
+> [provenance.md](provenance.md), and later additions (`#135`/`#136`/`#141`/`#144`/`#914`,
+> reaching 230 tools) are pinned in `scripts/check-parity.py` and git history.
 
 Refs `eshu-hq/eshu#8873`. Live parity summary and active edge-contract rules
 for the versioned `v1` tool-contract surface.
@@ -26,15 +26,15 @@ Live pins enforced by `scripts/check-parity.py` on the `v1` contract:
 | Surface | Pinned value | Source of truth |
 | --- | --- | --- |
 | Contract version | `v1` | `contracts/tool-registry/v1/tools.json`, `tool_definitions.json` |
-| Registry tool count | `228` unique tools (`registry.tool_count`, `tool_order`, `census_count_constant`) | `contracts/tool-registry/v1/tools.json` |
+| Registry tool count | `230` unique tools (`registry.tool_count`, `tool_order`, `census_count_constant`) | `contracts/tool-registry/v1/tools.json` |
 | Router tool count | `3` tools (`find_tool`, `call_tool`, `batch_call_tools`) | `contracts/tool-registry/v1/tool_definitions.json` |
-| Ordering pins | First `find_code`; `list_service_api_endpoints` and `list_service_downstream_consumers` at `117-118`; prior census tail at `169-172` (`list_runtime_version_declarations`, `search_dockerfile_installs`, `search_php_configuration`, `list_ssm_host_inventory`); appended parity overlays at `173-227` ending with `#144` (`list_cloud_resource_types`, `list_cloud_resource_relationships`, `list_security_group_rules`) | `contracts/tool-registry/v1/tools.json` |
+| Ordering pins | First `find_code`; `list_service_api_endpoints` and `list_service_downstream_consumers` at `117-118`; prior census tail at `169-172` (`list_runtime_version_declarations`, `search_dockerfile_installs`, `search_php_configuration`, `list_ssm_host_inventory`); appended parity overlays at `173-229` ending with `#914` (`detect_changes`, `get_repo_map`) | `contracts/tool-registry/v1/tools.json` |
 | Base source commit | `21101490edc904cc23f932a26ce32d2215a62ccd` (`github.com/eshu-hq/eshu`) plus deterministic post-pin overlays in `scripts/seed/parity_overlays*.py` | `contracts/tool-registry/v1/tools.json`, `scripts/seed/render.py` |
 | Ownership map | Verbatim copy of `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md`, SHA-256 `945fd4b11eb68d85006585ceb06b31c51728c2e26a2385833a881bd89e97db78` | [source/CUTOVER_OWNERSHIP.md](source/CUTOVER_OWNERSHIP.md) |
 | Envelope MIME | `application/eshu.envelope+json` | `contracts/tool-registry/v1/tools.json` |
 | Dispatch bounds | Default timeout `30s`, default response byte budget `65536` bytes | `contracts/tool-registry/v1/tools.json` |
 | Router `find_tool` limits | `default_limit: 5`, `max_limit: 10` | `contracts/tool-registry/v1/tools.json` |
-| Router catalog | `228` rows (one per ordered tool), closed-set `cost` (`low`, `moderate`, `high`), `42` canonical marks, non-empty `intents` of at most `8` phrases | `contracts/tool-registry/v1/tool_definitions.json` |
+| Router catalog | `230` rows (one per ordered tool), closed-set `cost` (`low`, `moderate`, `high`), `42` canonical marks, non-empty `intents` of at most `8` phrases | `contracts/tool-registry/v1/tool_definitions.json` |
 | Titles and universal `fields` | Every tool in `registry_tools` and `router_tools` carries a non-empty `title` and declares the universal `fields` array property | `contracts/tool-registry/v1/tool_definitions.json` |
 
 ## Re-running verification

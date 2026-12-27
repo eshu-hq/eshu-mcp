@@ -80,7 +80,7 @@ func TestBuildServerRouterSurfacesBootAndRank(t *testing.T) {
 		advertised int
 	}{
 		{router.SurfaceRouter, 3},
-		{router.SurfaceCoreRouter, 13},
+		{router.SurfaceCoreRouter, 15},
 	} {
 		server, extra, summary := buildServer(quietLogger(), testClient(t), "https://core:8443",
 			"deploy-key", mcpserver.DiscoveryConfig{}, true, tc.surface, resultshape.Mode(""), "")

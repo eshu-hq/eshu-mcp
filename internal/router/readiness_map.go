@@ -35,6 +35,8 @@ var (
 // so they are never softly downranked when a domain collector is disabled.
 var toolCollectorKinds = map[string][]string{
 	// Code, repository, symbol, and service intelligence (git collector).
+	"detect_changes":                        kindsGit,
+	"get_repo_map":                          kindsGit,
 	"find_code":                             kindsGit,
 	"find_symbol":                           kindsGit,
 	"inspect_code_inventory":                kindsGit,

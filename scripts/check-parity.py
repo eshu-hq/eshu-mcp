@@ -126,8 +126,8 @@ def main():
     doc = json.loads(tools_path.read_text())
     order = doc["registry"]["tool_order"]
     check(doc["contract_version"] == "v1", "contract version is v1")
-    check(doc["registry"]["tool_count"] == 228, "registry count is 228")
-    check(len(order) == 228, "tool_order has 228 entries")
+    check(doc["registry"]["tool_count"] == 230, "registry count is 230")
+    check(len(order) == 230, "tool_order has 230 entries")
     check(len(set(order)) == len(order), "tool names are unique")
     check(order[0] == "find_code", "first tool is find_code")
     check(
@@ -235,20 +235,27 @@ def main():
         "#136 Wave 3 security triage parity tools stay at positions 223-224",
     )
     check(
-        order[225:] == [
+        order[225:228] == [
             "list_cloud_resource_types",
             "list_cloud_resource_relationships",
             "list_security_group_rules",
         ],
-        "tail tools are the three #144 cloud catalog, relationship, and security-group rule parity tools at positions 225-227",
+        "#144 cloud catalog, relationship, and security-group rule parity tools stay at positions 225-227",
+    )
+    check(
+        order[228:] == [
+            "detect_changes",
+            "get_repo_map",
+        ],
+        "tail tools are the two #914 hosted codegraph parity tools at positions 228-229",
     )
     check(
         order[117:119] == ["list_service_api_endpoints", "list_service_downstream_consumers"],
         "list_service_api_endpoints and list_service_downstream_consumers sit at positions 117-118 per the source census",
     )
     check(
-        doc["source"]["census_count_constant"] == 228,
-        "census count constant is 228",
+        doc["source"]["census_count_constant"] == 230,
+        "census count constant is 230",
     )
     check(
         doc["source"]["commit"] == SOURCE_COMMIT,

@@ -4,9 +4,8 @@
 """render.py tests for the eshu-mcp#144 cloud catalog, relationship, and
 security-group rule parity overlay.
 
-strip_144_overlay is the root of the strip chain: strip_141_overlay calls it
-first, so every prior reproduction test removes the #144 overlay before
-re-rendering.
+strip_144_overlay chains strip_914_overlay (the later overlay) so every prior
+reproduction test removes both overlays before re-rendering.
 """
 
 import copy
@@ -20,14 +19,19 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
 import parity_overlays_144 as overlay  # noqa: E402
+from test_render_914 import strip_914_overlay  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 NEW_TOOLS = overlay.TOOL_NAMES
 
 
 def strip_144_overlay(defs_doc, sweep_doc=None):
-    """Return copies of served docs with the #144 overlay removed."""
-    defs = copy.deepcopy(defs_doc)
+    """Return copies of served docs with the #914 and #144 overlays removed."""
+    if sweep_doc is None:
+        defs = strip_914_overlay(defs_doc)
+    else:
+        defs, sweep_doc = strip_914_overlay(defs_doc, sweep_doc)
+    defs = copy.deepcopy(defs)
     defs["registry_tools"] = [
         tool for tool in defs.get("registry_tools", []) if tool.get("name") not in NEW_TOOLS
     ]
@@ -101,8 +105,8 @@ class Render144Test(unittest.TestCase):
     def test_render_cli_reproduces_144_parity_from_pre_144_seed_facts(self):
         (tools_src, tools_doc), (defs_src, defs_doc), (sweep_src, sweep_doc) = _load_served()
 
-        self.assertEqual(tools_doc["registry"]["tool_count"], 228)
-        self.assertEqual(tools_doc["registry"]["tool_order"][225:], list(NEW_TOOLS))
+        self.assertEqual(tools_doc["registry"]["tool_count"], 230)
+        self.assertEqual(tools_doc["registry"]["tool_order"][225:228], list(NEW_TOOLS))
 
         pre_defs, pre_sweep = strip_144_overlay(defs_doc, sweep_doc)
         self.assertEqual(len(pre_defs["registry_tools"]), 225)

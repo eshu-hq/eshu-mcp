@@ -28,9 +28,9 @@ flowchart LR
 
 In short: your client connects here, lists tools, and calls one. On
 **`eshu-mcp` `main` (source build / next release)**, the server registers
-**228 read-only MCP tools** (224 are advertised when
+**230 read-only MCP tools** (226 are advertised when
 `ESHU_MCP_QUERY_PROFILE=production` is set, which hides four experimental
-code-divergence tools; with the default empty profile, all 228 are
+code-divergence tools; with the default empty profile, all 230 are
 advertised) and serves Streamable HTTP (`POST /mcp`, `DELETE /mcp`) alongside
 legacy HTTP+SSE. It defaults to the **`full`** tool surface
 (`ESHU_MCP_TOOL_SURFACE=full`), which advertises every tool. To keep an
@@ -104,7 +104,7 @@ JSON-RPC `-32600` error. Every request carries
 > **Tagged release `v0.2.18`:** If you are running the latest tagged release
 > **`v0.2.18`** (including pinned container images) instead of building from
 > `main`, connect over **HTTP+SSE** (`GET /sse` and `POST /mcp/message`) —
-> Streamable HTTP (`POST /mcp`, `DELETE /mcp`), the 228-tool catalog (224
+> Streamable HTTP (`POST /mcp`, `DELETE /mcp`), the 230-tool catalog (226
 > under `ESHU_MCP_QUERY_PROFILE=production`), and the 3-tool router
 > (`find_tool`, `call_tool`, `batch_call_tools`) apply to `main` (next
 > release), whereas `v0.2.18` ships 180 tools and the 2-tool router
@@ -201,7 +201,7 @@ prefer the inline client snippets above until `#13284` lands.
 | [Diagrams](docs/diagrams/README.md) | Every diagram, with captions and text versions |
 | [Operating: SSE session limits](docs/operations.md) | Session caps, refusal shape, and what to watch — read before a shared-key deploy |
 | [Release](docs/release.md) | Tags, images, and how to check a published digest |
-| [Tool registry contract](contracts/tool-registry/v1/tools.json) | The 228 registered tools, in contract order, with pinned read bounds |
+| [Tool registry contract](contracts/tool-registry/v1/tools.json) | The 230 registered tools, in contract order, with pinned read bounds |
 | [Shared shapes](contracts/shared-shapes/v1/SHARED_SHAPES.md) | Wire shapes shared with the other Eshu surfaces |
 
 ## Canonical wire shapes
