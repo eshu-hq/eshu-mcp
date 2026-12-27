@@ -6,8 +6,8 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"flag"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"os"
@@ -39,12 +39,30 @@ func isTruthy(value string) bool {
 }
 
 func run(args []string, logOut *slog.Logger) error {
-	getenv := func(key string) string { return os.Getenv(key) }
+	return runWithIO(context.Background(), args, os.Getenv, os.Stdin, os.Stdout, os.Stderr, logOut)
+}
+
+func runWithIO(
+	ctx context.Context,
+	args []string,
+	getenv func(string) string,
+	in io.Reader,
+	out io.Writer,
+	errOut io.Writer,
+	logOut *slog.Logger,
+) error {
+	opts, err := parseCLIOptions(args, getenv)
+	if err != nil {
+		return err
+	}
+	if opts.transport == "stdio" {
+		return runLocalStdio(ctx, opts, in, out, errOut, logOut)
+	}
 	addr, server, extra, err := wireServer(args, getenv, logOut)
 	if err != nil {
 		return err
 	}
-	return server.RunHTTP(context.Background(), addr, extra)
+	return server.RunHTTP(ctx, addr, extra)
 }
 
 // wireServer parses flags and operator env and wires the full serving
@@ -52,21 +70,15 @@ func run(args []string, logOut *slog.Logger) error {
 // path run serves: any wiring break here fails the wire-level tests
 // rather than hiding behind a unit-tested predicate.
 func wireServer(args []string, getenv func(string) string, logOut *slog.Logger) (string, *mcpserver.Server, *http.ServeMux, error) {
-	flags := flag.NewFlagSet("eshu-mcp", flag.ContinueOnError)
-	addr := flags.String("addr", ":8080", "listen address for the MCP surface")
-	coreBaseURL := flags.String("core-base-url", "", "core read-API origin, for example https://core:8443")
-	if err := flags.Parse(args); err != nil {
+	opts, err := parseCLIOptions(args, getenv)
+	if err != nil {
 		return "", nil, nil, err
 	}
-	if *coreBaseURL == "" {
-		return "", nil, nil, fmt.Errorf("eshu-mcp: --core-base-url is required")
+	if opts.transport != "http" {
+		return "", nil, nil, fmt.Errorf("eshu-mcp: wireServer only wires http transport, got %q", opts.transport)
 	}
-
-	// The destination serves HTTP only: stdio is the local embedded flow in
-	// core, while this binary is a network service. Refuse a stdio request
-	// instead of silently serving HTTP.
-	if transport := strings.ToLower(strings.TrimSpace(getenv("ESHU_MCP_TRANSPORT"))); transport != "" && transport != "http" {
-		return "", nil, nil, fmt.Errorf("eshu-mcp: ESHU_MCP_TRANSPORT=%q is not supported (want http or unset)", transport)
+	if opts.coreBaseURL == "" {
+		return "", nil, nil, fmt.Errorf("eshu-mcp: --core-base-url is required")
 	}
 
 	apiKey := getenv("ESHU_API_KEY")
@@ -115,7 +127,7 @@ func wireServer(args []string, getenv func(string) string, logOut *slog.Logger) 
 			"Every dispatch still forwards the caller credential to core for admission. Dev/loopback use only; " +
 			"never expose this port publicly with the escape hatch set.")
 	}
-	clientCfg := readcontract.DefaultConfig(*coreBaseURL, "")
+	clientCfg := readcontract.DefaultConfig(opts.coreBaseURL, "")
 	if responseByteBudget > clientCfg.ResponseByteBudget {
 		clientCfg.ResponseByteBudget = responseByteBudget
 	}
@@ -129,17 +141,17 @@ func wireServer(args []string, getenv func(string) string, logOut *slog.Logger) 
 			"resource", discovery.Resource,
 			"metadata_url", discovery.MetadataURL)
 	}
-	server, extra, summary := buildServerWithBudget(logOut, client, *coreBaseURL, apiKey, discovery, credentialConfigured, surface, shape, profile, responseByteBudget, serverOpts...)
+	server, extra, summary := buildServerWithBudget(logOut, client, opts.coreBaseURL, apiKey, discovery, credentialConfigured, surface, shape, profile, responseByteBudget, serverOpts...)
 	logOut.Info("eshu-mcp serving",
 		"contract", eshuregistry.ContractVersion(),
 		"tools", summary.advertised,
 		"tool_surface", string(summary.surface),
 		"tools_list_bytes", summary.listBytes,
 		"router_catalog", summary.catalog,
-		"core", *coreBaseURL,
-		"addr", *addr,
+		"core", opts.coreBaseURL,
+		"addr", opts.addr,
 	)
-	return *addr, server, extra, nil
+	return opts.addr, server, extra, nil
 }
 
 const (
@@ -302,7 +314,11 @@ func buildServerWithBudget(logOut *slog.Logger, client *readcontract.Client, cor
 }
 
 func main() {
-	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
+	logWriter := os.Stdout
+	if isStdioTransport(os.Args[1:], os.Getenv) {
+		logWriter = os.Stderr
+	}
+	logger := slog.New(slog.NewJSONHandler(logWriter, nil))
 	if err := run(os.Args[1:], logger); err != nil {
 		logger.Error("eshu-mcp exited", "error", err)
 		os.Exit(1)
