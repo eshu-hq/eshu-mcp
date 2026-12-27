@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2025-2026 eshu-hq
+
+// Package localsqlite provides a pure-Go, read-only SQLite v1 reader for the
+// local code-graph cache produced by `eshu local index`.
+//
+// It resolves canonical git common-dir / worktree identities under
+// `${ESHU_HOME}/local/codegraph/<common_dir_id>/<worktree_id>/graph.sqlite`,
+// opens existing databases strictly read-only (`mode=ro`, `query_only=ON`,
+// `foreign_keys=ON`, `busy_timeout=5000`), fails closed on missing databases
+// ([ErrNotIndexed]) or schema version mismatches ([ErrSchemaMismatch]), and
+// executes bounded recursive CTE queries plus read-only working-tree freshness
+// verification across go_ast, tree_sitter, and lexical extractors.
+package localsqlite
