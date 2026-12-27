@@ -85,11 +85,18 @@ func parseSCIPCoveredFiles(raw string) ([]string, bool) {
 	}
 
 	var items []string
-	if strings.HasPrefix(trimmed, "[") {
+	switch {
+	case strings.HasPrefix(trimmed, "["):
 		if err := json.Unmarshal([]byte(trimmed), &items); err != nil {
 			return nil, false
 		}
-	} else {
+	case strings.HasPrefix(trimmed, "{"),
+		strings.HasPrefix(trimmed, "\""),
+		trimmed == "null",
+		trimmed == "true",
+		trimmed == "false":
+		return nil, false
+	default:
 		items = strings.Split(trimmed, "\n")
 	}
 

@@ -282,6 +282,18 @@ func TestStatusReadsSCIPCoveredFilesMeta(t *testing.T) {
 			wantCovered: nil,
 			wantAll:     false,
 		},
+		{
+			name:        "non-array JSON object fails closed without polluting covered files",
+			metaValue:   `{"files":["pkg/a.go"]}`,
+			wantCovered: nil,
+			wantAll:     false,
+		},
+		{
+			name:        "JSON string or null fails closed without polluting covered files",
+			metaValue:   `null`,
+			wantCovered: nil,
+			wantAll:     false,
+		},
 	}
 
 	for _, tc := range cases {

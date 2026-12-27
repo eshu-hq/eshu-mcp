@@ -110,8 +110,10 @@ func describeSymbolBasis(eff extractorEvidence, exactProven bool) string {
 			return "pure-Go go/ast and tree-sitter symbol definitions (parity-proven, fresh local index)"
 		}
 		return "pure-Go go/ast and tree-sitter symbol definitions"
-	case eff.hasSCIP && !eff.hasLexical:
+	case !eff.hasGoAST && !eff.hasTreeSitter && eff.hasSCIP && !eff.hasLexical:
 		return "SCIP compiler-indexed symbol definitions"
+	case eff.hasSCIP && !eff.hasLexical:
+		return "SCIP and local syntax symbol definitions"
 	case !eff.hasGoAST && !eff.hasTreeSitter && eff.hasLexical && !eff.hasSCIP:
 		return "lexical extractor symbol definitions"
 	case eff.hasGoAST && !eff.hasTreeSitter && eff.hasLexical:

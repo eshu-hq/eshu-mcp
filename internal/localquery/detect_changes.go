@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 
 	"github.com/eshu-hq/eshu-mcp/internal/localsqlite"
 	"github.com/eshu-hq/eshu-sdk/wirecontract"
@@ -130,6 +131,14 @@ func (s *Service) validateDetectChangesRequest(
 	ctx context.Context,
 	req DetectChangesRequest,
 ) (DetectChangesRequest, [][]string, *wirecontract.ResponseEnvelope) {
+	if strings.TrimSpace(req.CommitRange) != "" {
+		env := errorEnvelope(ToolDetectChanges, wirecontract.ErrorCodeInvalidArgument, "commit_range is not supported in local SQLite mode; use base_ref or staged", nil)
+		return req, nil, &env
+	}
+	if len(req.ChangedFiles) > 0 {
+		env := errorEnvelope(ToolDetectChanges, wirecontract.ErrorCodeInvalidArgument, "changed_files is not supported in local SQLite mode; local mode inspects the worktree git diff", nil)
+		return req, nil, &env
+	}
 	if err := validateBaseRef(req.BaseRef); err != nil {
 		env := errorEnvelope(ToolDetectChanges, wirecontract.ErrorCodeInvalidArgument, err.Error(), nil)
 		return req, nil, &env

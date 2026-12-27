@@ -5,6 +5,7 @@ package localquery
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/eshu-hq/eshu-mcp/internal/localsqlite"
@@ -218,4 +219,100 @@ func TestSCIPTruthHelpersAndEdgeBranches(t *testing.T) {
 			t.Errorf("isFindSymbolExactProven(%s) = %v, want %v", tc.name, got, tc.want)
 		}
 	}
+}
+
+func TestAdversarialReviewRegressions(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	t.Run("out-of-range offset over non-SCIP callers stays derived even when AllFilesSCIPCovered", func(t *testing.T) {
+		store, wtRoot := createLocalQueryTestSQLite(t, [][4]string{
+			{"uid:A", "uid:B", "pkg/a.go", localsqlite.ResolutionSameFile},
+		}, `["pkg/a.go","pkg/b.go","pkg/c.go"]`)
+		svc := NewService(store, WithWorktreeRoot(wtRoot), WithGoASTExactProven(true))
+
+		env, err := svc.Execute(ctx, ToolGetCallers, map[string]any{
+			"symbol": "FuncB",
+			"offset": 10,
+		})
+		if err != nil || env.Error != nil {
+			t.Fatalf("get_callers(offset=10) = (%+v, %v)", env, err)
+		}
+		if env.Truth.Level != wirecontract.TruthLevelDerived {
+			t.Fatalf("out-of-range offset over heuristic callers promoted to %q, want derived", env.Truth.Level)
+		}
+	})
+
+	t.Run("get_repo_map at max_bytes=512 with large counts and unavailable freshness stays schema-valid", func(t *testing.T) {
+		hubs := make([]localsqlite.HubRecord, 25)
+		clusters := make([]localsqlite.ModuleCluster, 20)
+		for i := range hubs {
+			hubs[i] = localsqlite.HubRecord{
+				Symbol: localsqlite.SymbolRecord{
+					UID: "pkg/a.go:fn:F", Path: "pkg/a.go", Name: "F", Qualified: "pkg.F",
+					Kind: "function", Language: "go", Extractor: localsqlite.ExtractorGoAST,
+					Exported: true, StartLine: 1, EndLine: 5, ModulePath: "pkg",
+				},
+				InDegree: 100 - i,
+			}
+		}
+		for i := range clusters {
+			clusters[i] = localsqlite.ModuleCluster{
+				ModulePath: "pkg/sub", FileCount: 50, SymbolCount: 500,
+				Languages: []string{"go"}, TopSymbols: []string{"F"},
+			}
+		}
+		r := &stubReader{
+			worktreeRoot: "/very/long/worktree/root/path/for/repo/map/budget/test",
+			status: localsqlite.IndexStatus{
+				Store:        "sqlite",
+				WorktreeRoot: "/very/long/worktree/root/path/for/repo/map/budget/test",
+				FileCount:    1000000,
+				NodeCount:    10000000,
+				EdgeCount:    50000000,
+				Languages:    []string{"go", "typescript", "python"},
+				Extractors:   []string{localsqlite.ExtractorGoAST},
+			},
+			freshness: localsqlite.FreshnessReport{State: "unavailable"},
+			hubs:      hubs,
+			clusters:  clusters,
+		}
+		svc := NewService(r)
+		env, err := svc.GetRepoMap(ctx, RepoMapRequest{MaxBytes: MinRepoMapMaxBytes})
+		if err != nil || env.Error != nil {
+			t.Fatalf("GetRepoMap(512) = (%+v, %v)", env, err)
+		}
+		if err := codegraph.ValidateRepoMapTruth(env.Truth, codegraph.StoreSQLite); err != nil {
+			t.Fatalf("ValidateRepoMapTruth failed: %v", err)
+		}
+		for _, om := range env.Truth.Omissions {
+			if om.Section != "hubs" && om.Section != "clusters" && om.Section != "metadata" {
+				t.Errorf("invalid omission section %q", om.Section)
+			}
+			if om.Detail != "response_byte_budget" {
+				t.Errorf("invalid omission detail %q, want response_byte_budget", om.Detail)
+			}
+		}
+		raw, err := json.Marshal(env)
+		if err != nil {
+			t.Fatalf("marshal env: %v", err)
+		}
+		if len(raw) > MinRepoMapMaxBytes {
+			t.Fatalf("env len = %d, want <= %d (%s)", len(raw), MinRepoMapMaxBytes, string(raw))
+		}
+	})
+
+	t.Run("direct DetectChanges rejects hosted-only CommitRange and ChangedFiles", func(t *testing.T) {
+		svc := NewService(&stubReader{})
+		envCR, err := svc.DetectChanges(ctx, DetectChangesRequest{CommitRange: "main..HEAD"})
+		if err != nil || envCR.Error == nil || envCR.Error.Code != wirecontract.ErrorCodeInvalidArgument {
+			t.Fatalf("DetectChanges(CommitRange) = (%+v, %v), want invalid_argument", envCR, err)
+		}
+		envCF, err := svc.DetectChanges(ctx, DetectChangesRequest{
+			ChangedFiles: []ChangedFile{{Path: "pkg/a.go", Status: "modified"}},
+		})
+		if err != nil || envCF.Error == nil || envCF.Error.Code != wirecontract.ErrorCodeInvalidArgument {
+			t.Fatalf("DetectChanges(ChangedFiles) = (%+v, %v), want invalid_argument", envCF, err)
+		}
+	})
 }

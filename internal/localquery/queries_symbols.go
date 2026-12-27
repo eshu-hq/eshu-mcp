@@ -210,7 +210,7 @@ func (s *Service) runTraversal(
 			evidence.add(localsqlite.ExtractorSCIP)
 		}
 	}
-	scipExact := (len(hits) > 0 && allHitsSCIP(hits)) || (len(hits) == 0 && status.AllFilesSCIPCovered)
+	scipExact := (len(hits) > 0 && allHitsSCIP(hits)) || (total == 0 && status.AllFilesSCIPCovered)
 	if scipExact {
 		evidence.add(localsqlite.ExtractorSCIP)
 	}
