@@ -115,7 +115,9 @@ func fieldsProperty() map[string]any {
 	return map[string]any{
 		"description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
 		"items": map[string]any{
-			"type": "string",
+			"type":      "string",
+			"minLength": 1,
+			"pattern":   `\S`,
 		},
 		"maxItems": 64,
 		"type":     "array",

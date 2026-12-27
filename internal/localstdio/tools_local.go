@@ -8,8 +8,9 @@ func detectChangesTool() ToolDefinition {
 		Name:        ToolDetectChanges,
 		Description: "Compute 1-call git-diff blast radius: changed files, enclosing symbols, bounded upstream callers, affected tests, and risk level.",
 		InputSchema: map[string]any{
-			"type":     "object",
-			"required": []string{},
+			"type":                 "object",
+			"additionalProperties": false,
+			"required":             []string{},
 			"properties": map[string]any{
 				"base_ref": map[string]any{
 					"type":        "string",
@@ -64,8 +65,9 @@ func getRepoMapTool() ToolDefinition {
 		Name:        ToolGetRepoMap,
 		Description: "Return a compact codebase map of top hub symbols and module clusters budgeted under 6,000 bytes.",
 		InputSchema: map[string]any{
-			"type":     "object",
-			"required": []string{},
+			"type":                 "object",
+			"additionalProperties": false,
+			"required":             []string{},
 			"properties": map[string]any{
 				"max_hubs": map[string]any{
 					"type":        "integer",
@@ -99,8 +101,9 @@ func getCallersTool() ToolDefinition {
 		Name:        ToolGetCallers,
 		Description: "Find bounded transitive upstream callers of a symbol in the local code graph.",
 		InputSchema: map[string]any{
-			"type":     "object",
-			"required": []string{},
+			"type":                 "object",
+			"additionalProperties": false,
+			"required":             []string{},
 			"properties": map[string]any{
 				"symbol": map[string]any{
 					"type":        "string",
@@ -142,8 +145,9 @@ func getCalleesTool() ToolDefinition {
 		Name:        ToolGetCallees,
 		Description: "Find bounded transitive downstream callees of a symbol in the local code graph.",
 		InputSchema: map[string]any{
-			"type":     "object",
-			"required": []string{},
+			"type":                 "object",
+			"additionalProperties": false,
+			"required":             []string{},
 			"properties": map[string]any{
 				"symbol": map[string]any{
 					"type":        "string",
@@ -185,8 +189,9 @@ func findToolDefinition() ToolDefinition {
 		Name:        ToolFindTool,
 		Description: "Discover available local code-graph tools and their input schemas by keyword.",
 		InputSchema: map[string]any{
-			"type":     "object",
-			"required": []string{},
+			"type":                 "object",
+			"additionalProperties": false,
+			"required":             []string{},
 			"properties": map[string]any{
 				"query": map[string]any{
 					"type":        "string",

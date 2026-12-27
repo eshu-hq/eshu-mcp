@@ -11,6 +11,7 @@ import (
 	"io"
 	"log/slog"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/eshu-hq/eshu-mcp/internal/localquery"
@@ -22,24 +23,32 @@ func TestLocalCodegraphToolSchemasMatchWirecontractEmbeddedSchemas(t *testing.T)
 	t.Parallel()
 
 	cases := []struct {
-		tool   string
-		schema []byte
+		tool       string
+		schema     []byte
+		hostedOnly map[string]bool
 	}{
-		{ToolDetectChanges, codegraph.DetectChangesSchemaJSON()},
-		{ToolGetRepoMap, codegraph.GetRepoMapSchemaJSON()},
+		{
+			tool:   ToolDetectChanges,
+			schema: codegraph.DetectChangesSchemaJSON(),
+			hostedOnly: map[string]bool{
+				"repo_id":       true,
+				"commit_range":  true,
+				"changed_files": true,
+			},
+		},
+		{
+			tool:   ToolGetRepoMap,
+			schema: codegraph.GetRepoMapSchemaJSON(),
+			hostedOnly: map[string]bool{
+				"repo_id": true,
+			},
+		},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.tool, func(t *testing.T) {
 			root := mustParseEmbeddedSchema(t, tc.schema)
-			defs, ok := root["$defs"].(map[string]any)
-			if !ok {
-				t.Fatalf("%s schema missing $defs", tc.tool)
-			}
-			reqDef, ok := defs["request"].(map[string]any)
-			if !ok {
-				t.Fatalf("%s schema missing $defs.request", tc.tool)
-			}
+			reqDef := mustSchemaDef(t, root, "request")
 			reqProps, ok := reqDef["properties"].(map[string]any)
 			if !ok {
 				t.Fatalf("%s schema missing $defs.request.properties", tc.tool)
@@ -55,6 +64,37 @@ func TestLocalCodegraphToolSchemasMatchWirecontractEmbeddedSchemas(t *testing.T)
 				t.Fatalf("local %s schema missing properties", tc.tool)
 			}
 
+			// Schema-level conformance: additionalProperties and required (excluding hosted-only selectors).
+			if !reflect.DeepEqual(localSchema["additionalProperties"], reqDef["additionalProperties"]) {
+				t.Errorf("%s.additionalProperties = %#v, want wirecontract %#v", tc.tool, localSchema["additionalProperties"], reqDef["additionalProperties"])
+			}
+			localReq := toStringSlice(t, localSchema["required"])
+			contractReq := toStringSlice(t, reqDef["required"])
+			var expectedLocalReq []string
+			for _, r := range contractReq {
+				if !tc.hostedOnly[r] {
+					expectedLocalReq = append(expectedLocalReq, r)
+				}
+			}
+			if !slices.Equal(localReq, expectedLocalReq) {
+				t.Errorf("%s.required = %v, want contract non-hosted required %v", tc.tool, localReq, expectedLocalReq)
+			}
+
+			// Contract -> Local direction: every wirecontract request property must either be
+			// explicitly classified as hosted-only or exposed in the local schema.
+			for propName := range reqProps {
+				if tc.hostedOnly[propName] {
+					if _, existsLocally := localProps[propName]; existsLocally {
+						t.Errorf("%s hosted-only property %q unexpectedly exposed in local schema", tc.tool, propName)
+					}
+					continue
+				}
+				if _, existsLocally := localProps[propName]; !existsLocally {
+					t.Errorf("%s wirecontract property %q missing from local schema (add locally or classify hosted-only)", tc.tool, propName)
+				}
+			}
+
+			// Local -> Contract direction: every local property must match all conformance keywords.
 			for propName, rawLocalProp := range localProps {
 				rawContractProp, exists := reqProps[propName]
 				if !exists {
@@ -69,7 +109,7 @@ func TestLocalCodegraphToolSchemasMatchWirecontractEmbeddedSchemas(t *testing.T)
 				if !ok {
 					t.Fatalf("%s.%s wirecontract prop not map: %T", tc.tool, propName, rawContractProp)
 				}
-				for _, key := range []string{"type", "default", "minimum", "maximum", "maxItems"} {
+				for _, key := range []string{"type", "default", "minimum", "maximum", "maxItems", "enum", "const", "additionalProperties", "items"} {
 					if !reflect.DeepEqual(localProp[key], contractProp[key]) {
 						t.Errorf("%s.%s.%s = %#v, want wirecontract %#v", tc.tool, propName, key, localProp[key], contractProp[key])
 					}
