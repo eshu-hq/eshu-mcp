@@ -5,7 +5,7 @@
   "parser_oracle_commit": "cdbff40c5238626741fe3b9d314d5aa27d06d360",
   "parser_oracle_test_sha256": "e92fc4bee5d94ed85f81c0d06fb4bb39a8943670cebaccdd0767a03394770254",
   "core_parity_pr": "eshu-hq/eshu#13417",
-  "core_parity_commit": "9d42f80863bfa454ff26b06aaaf4448d0447a12c",
+  "core_parity_commit": "6ce5263b3483fa0666d5f4e293e165d4536fedbb",
   "languages": [
     {
       "language": "c",

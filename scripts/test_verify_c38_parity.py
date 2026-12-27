@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -14,10 +15,25 @@ from pathlib import Path
 from verify_c38_parity import (
     DEFAULT_MANIFEST,
     DEFAULT_PARITY_DIR,
+    ESHU_PARITY_REL,
+    PARSER_TEST_REL,
+    REQUIRED_PARSER_TESTS,
     count_multiset_mismatches,
     sha256_hex,
     verify_c38_parity,
 )
+
+
+def _git(repo: Path, *args: str) -> str:
+    proc = subprocess.run(["git", *args], cwd=repo, text=True, capture_output=True, check=True)
+    return proc.stdout.strip()
+
+
+def _init_git_repo(repo: Path) -> None:
+    repo.mkdir(parents=True, exist_ok=True)
+    _git(repo, "init", "--initial-branch=main")
+    _git(repo, "config", "user.email", "test@example.com")
+    _git(repo, "config", "user.name", "Test")
 
 
 def _copy_fixture_tree(tmp: Path) -> tuple[Path, Path, Path]:
@@ -45,6 +61,37 @@ def _copy_fixture_tree(tmp: Path) -> tuple[Path, Path, Path]:
     return manifest_path, local_dir, upstream_dir
 
 
+def _build_local_upstream_git_repos(tmp: Path) -> tuple[Path, Path, Path, Path, str, str]:
+    manifest_path, local_dir, upstream_dir = _copy_fixture_tree(tmp)
+    parser_repo = tmp / "parser-repo"
+    _init_git_repo(parser_repo)
+    parser_test_src = "package parser\n" + "\n".join(f"{sig}t *testing.T) {{}}" for sig in REQUIRED_PARSER_TESTS) + "\n"
+    parser_test_bytes = parser_test_src.encode("utf-8")
+    (parser_repo / PARSER_TEST_REL).write_bytes(parser_test_bytes)
+    _git(parser_repo, "add", PARSER_TEST_REL)
+    _git(parser_repo, "commit", "-m", "merged parser parity tests")
+    parser_main_sha = _git(parser_repo, "rev-parse", "HEAD")
+
+    eshu_repo = tmp / "eshu-repo"
+    _init_git_repo(eshu_repo)
+    parity_dst = eshu_repo / ESHU_PARITY_REL
+    shutil.copytree(upstream_dir, parity_dst)
+    prov_path = parity_dst / "oracle_provenance.json"
+    prov = json.loads(prov_path.read_text(encoding="utf-8"))
+    prov["parser_commit"] = parser_main_sha
+    prov_path.write_text(json.dumps(prov, indent=2) + "\n", encoding="utf-8")
+    _git(eshu_repo, "add", ".")
+    _git(eshu_repo, "commit", "-m", "merged 12-language goldens")
+    eshu_main_sha = _git(eshu_repo, "rev-parse", "HEAD")
+
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["parser_oracle_commit"] = parser_main_sha
+    manifest["parser_oracle_test_sha256"] = sha256_hex(parser_test_bytes)
+    manifest["core_parity_commit"] = eshu_main_sha
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+    return manifest_path, local_dir, eshu_repo, parser_repo, eshu_main_sha, parser_main_sha
+
+
 class TestVerifyC38Parity(unittest.TestCase):
     def test_committed_local_passes(self) -> None:
         errors = verify_c38_parity(DEFAULT_MANIFEST, DEFAULT_PARITY_DIR)
@@ -55,6 +102,41 @@ class TestVerifyC38Parity(unittest.TestCase):
             manifest_path, local_dir, upstream_dir = _copy_fixture_tree(Path(td))
             errors = verify_c38_parity(manifest_path, local_dir, upstream_dir=upstream_dir)
             self.assertEqual(errors, [])
+
+    def test_git_fetch_upstream_passes_on_merged_main_commits(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            manifest_path, local_dir, eshu_repo, parser_repo, _, _ = _build_local_upstream_git_repos(Path(td))
+            errors = verify_c38_parity(
+                manifest_path,
+                local_dir,
+                fetch_upstream=True,
+                eshu_repo=str(eshu_repo),
+                parser_repo=str(parser_repo),
+            )
+            self.assertEqual(errors, [])
+
+    def test_unmerged_side_branch_commit_fails_main_ancestry_check(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            manifest_path, local_dir, eshu_repo, parser_repo, _, _ = _build_local_upstream_git_repos(Path(td))
+            _git(eshu_repo, "checkout", "-b", "feat/unmerged")
+            (eshu_repo / "UNMERGED.txt").write_text("not on main\n", encoding="utf-8")
+            _git(eshu_repo, "add", "UNMERGED.txt")
+            _git(eshu_repo, "commit", "-m", "unmerged branch commit")
+            unmerged_sha = _git(eshu_repo, "rev-parse", "HEAD")
+            _git(eshu_repo, "checkout", "main")
+
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            manifest["core_parity_commit"] = unmerged_sha
+            manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+            errors = verify_c38_parity(
+                manifest_path,
+                local_dir,
+                fetch_upstream=True,
+                eshu_repo=str(eshu_repo),
+                parser_repo=str(parser_repo),
+            )
+            self.assertTrue(any("not an ancestor of origin/main" in e for e in errors), errors)
 
     def test_mut_b_fabricated_local_golden_fails_against_upstream(self) -> None:
         """Renaming a symbol in both declarations and parser_declarations and updating
