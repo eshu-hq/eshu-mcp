@@ -78,7 +78,9 @@ func (s *Service) findFunctionCallChain(
 			}
 		}
 	}
-	scipExact := allChainsSCIP(chains)
+	nextOff, truncated := nextOffsetPtr(normalized.Offset, len(chains), total)
+	fullResultSet := isFullResultSet(normalized.Offset, len(chains), total, truncated)
+	scipExact := fullResultSet && allChainsSCIP(chains)
 	eff := evidence.effective(status.Extractors)
 	basis := evidence.basis(status.Extractors)
 	level := wirecontract.TruthLevelDerived
@@ -96,7 +98,6 @@ func (s *Service) findFunctionCallChain(
 	}
 	truth := newTruthEnvelope(ToolFindFunctionCallChain, level, basis, freshness, reason)
 
-	nextOff, truncated := nextOffsetPtr(normalized.Offset, len(chains), total)
 	data := CallChainData{
 		Store:      StoreKindSQLite,
 		StartUID:   startUID,

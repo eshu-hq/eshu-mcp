@@ -62,16 +62,18 @@ func (s *Service) findSymbol(
 	eff := evidence.effective(status.Extractors)
 	basis := evidence.basis(status.Extractors)
 
+	nextOff, truncated := nextOffsetPtr(normalized.Offset, len(items), total)
+	fullResultSet := isFullResultSet(normalized.Offset, len(items), total, truncated)
+
 	level := wirecontract.TruthLevelDerived
 	if isFreshnessStaleOrUnavailable(freshness.State) {
 		level = wirecontract.TruthLevelFallback
-	} else if s.isFindSymbolExactProven(items, status) {
+	} else if fullResultSet && s.isFindSymbolExactProven(items, status) {
 		level = wirecontract.TruthLevelExact
 	}
 	reason := describeSymbolBasis(eff, level == wirecontract.TruthLevelExact) + freshnessReasonSuffix(freshness)
 	truth := newTruthEnvelope(ToolFindSymbol, level, basis, freshness, reason)
 
-	nextOff, truncated := nextOffsetPtr(normalized.Offset, len(items), total)
 	data := FindSymbolData{
 		Store:      StoreKindSQLite,
 		Symbol:     normalized.Symbol,
@@ -210,7 +212,9 @@ func (s *Service) runTraversal(
 			evidence.add(localsqlite.ExtractorSCIP)
 		}
 	}
-	scipExact := (len(hits) > 0 && allHitsSCIP(hits)) || (total == 0 && status.AllFilesSCIPCovered)
+	nextOff, truncated := nextOffsetPtr(normalized.Offset, len(hits), total)
+	fullResultSet := isFullResultSet(normalized.Offset, len(hits), total, truncated)
+	scipExact := fullResultSet && ((len(hits) > 0 && allHitsSCIP(hits)) || (total == 0 && status.AllFilesSCIPCovered))
 	if scipExact {
 		evidence.add(localsqlite.ExtractorSCIP)
 	}
@@ -232,7 +236,6 @@ func (s *Service) runTraversal(
 	}
 	truth := newTruthEnvelope(toolName, level, basis, freshness, reason)
 
-	nextOff, truncated := nextOffsetPtr(normalized.Offset, len(hits), total)
 	data := TraversalData{
 		Store:      StoreKindSQLite,
 		Direction:  direction,

@@ -191,6 +191,10 @@ func (s *Service) isFindSymbolExactProven(items []localsqlite.SymbolRecord, stat
 	return hasGoAST || hasTreeSitter
 }
 
+func isFullResultSet(offset, count, total int, truncated bool) bool {
+	return offset == 0 && !truncated && count == total
+}
+
 func allHitsSCIP(hits []localsqlite.TraversalHit) bool {
 	if len(hits) == 0 {
 		return false
