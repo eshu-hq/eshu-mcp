@@ -53,25 +53,35 @@ func isStdioTransport(args []string, getenv func(string) string) bool {
 }
 
 func extractTransportFlag(args []string) (string, bool) {
+	var lastVal string
+	found := false
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		if arg == "--" {
 			break
 		}
 		if arg == "--transport" || arg == "-transport" {
+			found = true
 			if i+1 < len(args) {
-				return args[i+1], true
+				lastVal = args[i+1]
+				i++
+			} else {
+				lastVal = ""
 			}
-			return "", true
+			continue
 		}
 		if val, ok := strings.CutPrefix(arg, "--transport="); ok {
-			return val, true
+			lastVal = val
+			found = true
+			continue
 		}
 		if val, ok := strings.CutPrefix(arg, "-transport="); ok {
-			return val, true
+			lastVal = val
+			found = true
+			continue
 		}
 	}
-	return "", false
+	return lastVal, found
 }
 
 func parseCLIOptions(args []string, getenv func(string) string) (cliOptions, error) {

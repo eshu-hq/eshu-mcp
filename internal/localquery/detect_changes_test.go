@@ -166,3 +166,50 @@ func TestDetectChangesBlastRadiusRiskAndWireContract(t *testing.T) {
 		t.Fatalf("expected high risk, got %s", highRisk)
 	}
 }
+
+func TestDetectChangesRejectsRawWhitespaceAndControlBaseRef(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	reader := &stubReader{
+		worktreeRoot: "/repo",
+		status:       localsqlite.IndexStatus{Store: "sqlite", Extractors: []string{localsqlite.ExtractorGoAST}},
+		freshness:    localsqlite.FreshnessReport{State: "fresh"},
+	}
+	gitCalled := false
+	svc := NewService(reader, WithGitRunner(func(_ context.Context, _ string, _ ...string) ([]byte, error) {
+		gitCalled = true
+		return nil, nil
+	}))
+
+	invalidRefs := []string{
+		"   ",
+		"\r\n",
+		" main",
+		"main\n",
+		"\nmain",
+		"-HEAD",
+		"main\x7f",
+	}
+	for _, ref := range invalidRefs {
+		if err := validateBaseRef(ref); err == nil {
+			t.Errorf("validateBaseRef(%q) = nil, want error", ref)
+		}
+		env, err := svc.Execute(ctx, ToolDetectChanges, map[string]any{"base_ref": ref})
+		if err != nil {
+			t.Fatalf("Execute(base_ref=%q) returned error %v, want invalid_argument envelope", ref, err)
+		}
+		if env.Error == nil || env.Error.Code != wirecontract.ErrorCodeInvalidArgument {
+			t.Errorf("Execute(base_ref=%q) = %+v, want invalid_argument error envelope", ref, env)
+		}
+	}
+	if gitCalled {
+		t.Fatal("git runner must not be invoked for invalid base_ref values")
+	}
+
+	for _, validRef := range []string{"", "HEAD", "origin/main", "v1.2.3"} {
+		if err := validateBaseRef(validRef); err != nil {
+			t.Errorf("validateBaseRef(%q) = %v, want nil", validRef, err)
+		}
+	}
+}

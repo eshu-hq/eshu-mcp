@@ -64,13 +64,19 @@ func RenderEnvelope(toolName string, env wirecontract.ResponseEnvelope, opts Ren
 		return result, false, rawLen, nil
 	}
 
-	if trimmed, trimmedLen, ok, trimErr := trimListEnvelope(toolName, env, opts); trimErr != nil {
+	if toolName == ToolGetRepoMap {
+		if trimmed, trimmedLen, ok, trimErr := trimRepoMapEnvelope(env, opts); trimErr != nil {
+			return ToolResult{}, true, 0, fmt.Errorf("trim tool result for %s: %w", toolName, trimErr)
+		} else if ok {
+			return trimmed, true, trimmedLen, nil
+		}
+	} else if trimmed, trimmedLen, ok, trimErr := trimListEnvelope(toolName, env, opts); trimErr != nil {
 		return ToolResult{}, true, 0, fmt.Errorf("trim tool result for %s: %w", toolName, trimErr)
 	} else if ok {
 		return trimmed, true, trimmedLen, nil
 	}
 
-	errEnv := overBudgetEnvelope(toolName, opts.ByteBudget, rawLen)
+	errEnv := overBudgetEnvelope(toolName, env, opts.ByteBudget, rawLen)
 	errResult, errLen, err := buildToolResult(toolName, errEnv, opts)
 	if err != nil {
 		return ToolResult{}, true, 0, fmt.Errorf("render over-budget error for %s: %w", toolName, err)
@@ -232,7 +238,9 @@ func buildBudgetCutEnvelope(
 		truth.Freshness = wirecontract.TruthFreshness{State: wirecontract.FreshnessFresh}
 	}
 	truth.Truncated = true
-	truth.Level = wirecontract.TruthLevelPartial
+	if truth.Level != wirecontract.TruthLevelFallback {
+		truth.Level = wirecontract.TruthLevelPartial
+	}
 	truth.Omissions = append(truth.Omissions, wirecontract.TruthOmission{
 		Section: listKey,
 		Detail:  "response_byte_budget",
@@ -246,13 +254,26 @@ func buildBudgetCutEnvelope(
 	}
 }
 
-func overBudgetEnvelope(toolName string, budgetBytes, actualBytes int) wirecontract.ResponseEnvelope {
+func overBudgetEnvelope(toolName string, orig wirecontract.ResponseEnvelope, budgetBytes, actualBytes int) wirecontract.ResponseEnvelope {
+	level := wirecontract.TruthLevelPartial
+	freshness := wirecontract.TruthFreshness{State: wirecontract.FreshnessUnavailable}
+	var basis wirecontract.TruthBasis
+	if orig.Truth != nil {
+		if orig.Truth.Level == wirecontract.TruthLevelFallback {
+			level = wirecontract.TruthLevelFallback
+		}
+		if orig.Truth.Freshness.State != "" {
+			freshness = orig.Truth.Freshness
+		}
+		basis = orig.Truth.Basis
+	}
 	return wirecontract.ResponseEnvelope{
 		Truth: &wirecontract.TruthEnvelope{
-			Level:      wirecontract.TruthLevelPartial,
+			Level:      level,
 			Capability: "localgraph." + toolName,
 			Profile:    wirecontract.ProfileLocalLightweight,
-			Freshness:  wirecontract.TruthFreshness{State: wirecontract.FreshnessFresh},
+			Basis:      basis,
+			Freshness:  freshness,
 			Truncated:  true,
 			Reason:     fmt.Sprintf("response exceeded hard %d-byte MCP budget", budgetBytes),
 		},

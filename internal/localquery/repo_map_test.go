@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/eshu-hq/eshu-mcp/internal/localsqlite"
@@ -145,5 +146,176 @@ func TestGetRepoMapHard6000ByteBudgetAndDeterministicTrimming(t *testing.T) {
 	}
 	if len(tightData.Hubs) != 0 || len(tightData.Clusters) != 0 {
 		t.Fatalf("expected tight 512 budget to trim hubs/clusters, got %d/%d", len(tightData.Hubs), len(tightData.Clusters))
+	}
+	rawTight, err := json.Marshal(envTight)
+	if err != nil {
+		t.Fatalf("json.Marshal(envTight): %v", err)
+	}
+	if len(rawTight) > MinRepoMapMaxBytes {
+		t.Fatalf("envTight serialized to %d bytes, exceeds max_bytes=%d: %s", len(rawTight), MinRepoMapMaxBytes, string(rawTight))
+	}
+	if tightData.ByteSize > MinRepoMapMaxBytes || tightData.ByteSize != len(rawTight) {
+		t.Fatalf("tightData.ByteSize = %d, want == len(rawTight) (%d) and <= %d", tightData.ByteSize, len(rawTight), MinRepoMapMaxBytes)
+	}
+	if tightData.EstimatedTokens != len(rawTight)/4 {
+		t.Fatalf("tightData.EstimatedTokens = %d, want %d", tightData.EstimatedTokens, len(rawTight)/4)
+	}
+	if envTight.Truth == nil || !envTight.Truth.Truncated {
+		t.Fatalf("expected envTight.Truth.Truncated=true, got %+v", envTight.Truth)
+	}
+	foundMetaOmission := false
+	for _, om := range envTight.Truth.Omissions {
+		if om.Section == "metadata" && om.Total == 2 {
+			foundMetaOmission = true
+		}
+	}
+	if !foundMetaOmission {
+		t.Fatalf("expected metadata omission with total=2 in envTight.Truth.Omissions, got %+v", envTight.Truth.Omissions)
+	}
+}
+
+func TestGetRepoMapMergesWorktreeExtractorsWithGoASTHubs(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	goHub := localsqlite.HubRecord{
+		Symbol: localsqlite.SymbolRecord{
+			UID:        "pkg/core/app.go:function:Run",
+			Path:       "pkg/core/app.go",
+			Name:       "Run",
+			Qualified:  "pkg/core.Run",
+			Kind:       "function",
+			Language:   "go",
+			Extractor:  localsqlite.ExtractorGoAST,
+			Exported:   true,
+			StartLine:  10,
+			EndLine:    25,
+			ModulePath: "pkg/core",
+		},
+		InDegree: 25,
+		OutCount: 4,
+	}
+
+	cases := []struct {
+		name           string
+		extractors     []string
+		wantBasis      wirecontract.TruthBasis
+		wantSubstrings []string
+	}{
+		{
+			name:           "go_ast hubs with lexical worktree extractors",
+			extractors:     []string{localsqlite.ExtractorGoAST, localsqlite.ExtractorLexical},
+			wantBasis:      wirecontract.TruthBasisHybrid,
+			wantSubstrings: []string{"go/ast", "lexical"},
+		},
+		{
+			name:           "go_ast hubs with tree_sitter worktree extractors",
+			extractors:     []string{localsqlite.ExtractorGoAST, localsqlite.ExtractorTreeSitter},
+			wantBasis:      wirecontract.TruthBasisSemanticFacts,
+			wantSubstrings: []string{"go/ast", "tree-sitter"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			reader := &stubReader{
+				worktreeRoot: "/workspace/polyglot",
+				status: localsqlite.IndexStatus{
+					Store:        "sqlite",
+					WorktreeRoot: "/workspace/polyglot",
+					FileCount:    20,
+					NodeCount:    120,
+					EdgeCount:    200,
+					Languages:    []string{"go", "python"},
+					Extractors:   tc.extractors,
+				},
+				freshness: localsqlite.FreshnessReport{State: "fresh"},
+				hubs:      []localsqlite.HubRecord{goHub},
+				clusters: []localsqlite.ModuleCluster{
+					{ModulePath: "pkg/core", FileCount: 5, SymbolCount: 30, Languages: []string{"go"}},
+				},
+			}
+			svc := NewService(reader)
+			env, err := svc.Execute(ctx, ToolGetRepoMap, map[string]any{})
+			if err != nil || env.Error != nil {
+				t.Fatalf("GetRepoMap = (%+v, %v)", env, err)
+			}
+			if env.Truth == nil {
+				t.Fatal("expected non-nil Truth")
+			}
+			if env.Truth.Basis != tc.wantBasis {
+				t.Fatalf("Truth.Basis = %q, want %q (reason=%q)", env.Truth.Basis, tc.wantBasis, env.Truth.Reason)
+			}
+			lowerReason := strings.ToLower(env.Truth.Reason)
+			for _, sub := range tc.wantSubstrings {
+				if !strings.Contains(lowerReason, sub) {
+					t.Errorf("Truth.Reason = %q, want substring %q", env.Truth.Reason, sub)
+				}
+			}
+		})
+	}
+}
+
+func TestGetRepoMapPreservesFallbackLevelOnBudgetTrim(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	hubs := make([]localsqlite.HubRecord, 40)
+	for i := range hubs {
+		hubs[i] = localsqlite.HubRecord{
+			Symbol: localsqlite.SymbolRecord{
+				UID:        fmt.Sprintf("pkg/m%02d/f.go:function:Fn%02d", i, i),
+				Path:       fmt.Sprintf("pkg/m%02d/f.go", i),
+				Name:       fmt.Sprintf("Fn%02d", i),
+				Qualified:  fmt.Sprintf("pkg/m%02d.Fn%02d", i, i),
+				Kind:       "function",
+				Language:   "go",
+				Extractor:  localsqlite.ExtractorGoAST,
+				StartLine:  1,
+				EndLine:    20,
+				ModulePath: fmt.Sprintf("pkg/m%02d", i),
+			},
+			InDegree: 50 - i,
+		}
+	}
+	reader := &stubReader{
+		worktreeRoot: "/workspace/stale-repo",
+		status: localsqlite.IndexStatus{
+			Store:        "sqlite",
+			WorktreeRoot: "/workspace/stale-repo",
+			FileCount:    80,
+			NodeCount:    400,
+			EdgeCount:    600,
+			Languages:    []string{"go"},
+			Extractors:   []string{localsqlite.ExtractorGoAST},
+		},
+		freshness: localsqlite.FreshnessReport{State: "stale", ChangedFiles: 3},
+		hubs:      hubs,
+	}
+	svc := NewService(reader)
+
+	// Stale + default 6000 budget cut must keep TruthLevelFallback.
+	env, err := svc.Execute(ctx, ToolGetRepoMap, map[string]any{"max_hubs": 40})
+	if err != nil || env.Error != nil {
+		t.Fatalf("GetRepoMap(stale) = (%+v, %v)", env, err)
+	}
+	if env.Truth.Level != wirecontract.TruthLevelFallback || !env.Truth.Truncated {
+		t.Fatalf("expected stale trimmed repo_map to keep level=fallback and truncated=true, got %+v", env.Truth)
+	}
+
+	// Stale + tight 512 budget must also fit <= 512 and preserve fallback.
+	envTight, err := svc.Execute(ctx, ToolGetRepoMap, map[string]any{"max_bytes": MinRepoMapMaxBytes})
+	if err != nil || envTight.Error != nil {
+		t.Fatalf("GetRepoMap(stale, 512) = (%+v, %v)", envTight, err)
+	}
+	rawTight, err := json.Marshal(envTight)
+	if err != nil {
+		t.Fatalf("json.Marshal: %v", err)
+	}
+	if len(rawTight) > MinRepoMapMaxBytes {
+		t.Fatalf("stale envTight serialized to %d bytes > %d: %s", len(rawTight), MinRepoMapMaxBytes, string(rawTight))
+	}
+	if envTight.Truth.Level != wirecontract.TruthLevelFallback {
+		t.Fatalf("expected level=fallback under 512 budget, got %q", envTight.Truth.Level)
 	}
 }

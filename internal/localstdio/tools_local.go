@@ -13,8 +13,7 @@ func detectChangesTool() ToolDefinition {
 			"properties": map[string]any{
 				"base_ref": map[string]any{
 					"type":        "string",
-					"default":     "HEAD",
-					"description": "Git reference to diff against (default HEAD)",
+					"description": "Optional git reference to diff against; omitting base_ref diffs working tree against index (or index against HEAD when staged=true)",
 				},
 				"staged": map[string]any{
 					"type":        "boolean",

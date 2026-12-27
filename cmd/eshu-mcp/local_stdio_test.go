@@ -37,6 +37,9 @@ func TestIsStdioModeArgsAndEnv(t *testing.T) {
 		{"env stdio", nil, map[string]string{"ESHU_MCP_TRANSPORT": "stdio"}, true},
 		{"flag http overrides env stdio", []string{"--transport", "http"}, map[string]string{"ESHU_MCP_TRANSPORT": "stdio"}, false},
 		{"after double dash ignored", []string{"--", "--transport", "stdio"}, nil, false},
+		{"last transport flag wins stdio", []string{"--transport", "http", "--transport", "stdio", "--local-sqlite"}, nil, true},
+		{"last transport flag wins http", []string{"--transport", "stdio", "--transport=http"}, nil, false},
+		{"transport flag before double dash wins over after", []string{"--transport", "stdio", "--", "--transport", "http"}, nil, true},
 	}
 
 	for _, tc := range cases {

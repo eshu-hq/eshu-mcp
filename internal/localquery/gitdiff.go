@@ -56,14 +56,13 @@ func defaultGitRunner(ctx context.Context, worktreeRoot string, args ...string) 
 }
 
 func validateBaseRef(baseRef string) error {
-	trimmed := strings.TrimSpace(baseRef)
-	if trimmed == "" {
+	if baseRef == "" {
 		return nil
 	}
-	if strings.HasPrefix(trimmed, "-") {
+	if strings.HasPrefix(baseRef, "-") {
 		return fmt.Errorf("%w: base_ref must not start with '-'", errInvalidBaseRef)
 	}
-	for _, r := range trimmed {
+	for _, r := range baseRef {
 		if r <= 0x20 || r == 0x7f {
 			return fmt.Errorf("%w: base_ref contains control or whitespace character", errInvalidBaseRef)
 		}
@@ -83,8 +82,8 @@ func collectChangedFiles(
 	if staged {
 		diffArgs = append(diffArgs, "--cached")
 	}
-	if trimmed := strings.TrimSpace(baseRef); trimmed != "" {
-		diffArgs = append(diffArgs, trimmed)
+	if baseRef != "" {
+		diffArgs = append(diffArgs, baseRef)
 	}
 	diffArgs = append(diffArgs, "--")
 

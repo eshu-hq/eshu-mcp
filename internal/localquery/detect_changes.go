@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"sort"
-	"strings"
 
 	"github.com/eshu-hq/eshu-mcp/internal/localsqlite"
 	"github.com/eshu-hq/eshu-sdk/wirecontract"
@@ -125,7 +124,6 @@ func (s *Service) validateDetectChangesRequest(
 		env := errorEnvelope(ToolDetectChanges, wirecontract.ErrorCodeInvalidArgument, err.Error(), nil)
 		return req, nil, &env
 	}
-	req.BaseRef = strings.TrimSpace(req.BaseRef)
 	if req.MaxDepth == 0 {
 		req.MaxDepth = DefaultDetectChangesMaxDepth
 	}
