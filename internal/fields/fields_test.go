@@ -267,4 +267,67 @@ func TestProjectRowsBucketsAndTopLevel(t *testing.T) {
 			t.Errorf("ProjectRaw() = %s", got)
 		}
 	})
+
+	t.Run("repo_map_projects_hubs_without_corrupting_clusters", func(t *testing.T) {
+		t.Parallel()
+
+		asMap := func(v any, label string) map[string]any {
+			t.Helper()
+			m, ok := v.(map[string]any)
+			if !ok {
+				t.Fatalf("%s = %T, want map[string]any", label, v)
+			}
+			return m
+		}
+		asSlice := func(v any, label string) []any {
+			t.Helper()
+			s, ok := v.([]any)
+			if !ok {
+				t.Fatalf("%s = %T, want []any", label, v)
+			}
+			return s
+		}
+
+		repoMap := map[string]any{
+			"store":      "neo4j",
+			"file_count": 42,
+			"languages":  []any{"go"},
+			"hubs":       []any{map[string]any{"uid": "h1", "name": "Dispatch", "in_degree": 19}},
+			"clusters":   []any{map[string]any{"module_path": "internal/dispatch", "file_count": 12}},
+		}
+
+		setHubs, err := fields.Parse([]string{"name", "in_degree"})
+		if err != nil {
+			t.Fatalf("Parse(hubs): %v", err)
+		}
+		projHubs := asMap(setHubs.Project(repoMap), "projHubs")
+		hub0 := asMap(asSlice(projHubs["hubs"], "hubs")[0], "hubs[0]")
+		if hub0["name"] != "Dispatch" || hub0["in_degree"] != 19 || len(hub0) != 2 {
+			t.Fatalf("hubs[0] = %#v, want only name and in_degree", hub0)
+		}
+		cluster0 := asMap(asSlice(projHubs["clusters"], "clusters")[0], "clusters[0]")
+		if cluster0["module_path"] != "internal/dispatch" || cluster0["file_count"] != 12 {
+			t.Fatalf("clusters[0] corrupted = %#v", cluster0)
+		}
+
+		setTop, err := fields.Parse([]string{"file_count"})
+		if err != nil {
+			t.Fatalf("Parse(file_count): %v", err)
+		}
+		projTop := asMap(setTop.Project(repoMap), "projTop")
+		if projTop["file_count"] != 42 || len(projTop) != 1 {
+			t.Fatalf("top-level file_count projection = %#v, want only file_count", projTop)
+		}
+
+		setBoth, err := fields.Parse([]string{"hubs.name", "clusters.module_path"})
+		if err != nil {
+			t.Fatalf("Parse(both): %v", err)
+		}
+		projBoth := asMap(setBoth.Project(repoMap), "projBoth")
+		bothHub0 := asMap(asSlice(projBoth["hubs"], "both.hubs")[0], "both.hubs[0]")
+		bothCluster0 := asMap(asSlice(projBoth["clusters"], "both.clusters")[0], "both.clusters[0]")
+		if bothHub0["name"] != "Dispatch" || bothCluster0["module_path"] != "internal/dispatch" {
+			t.Fatalf("explicit hubs+clusters projection = %#v", projBoth)
+		}
+	})
 }

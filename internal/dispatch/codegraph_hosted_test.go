@@ -240,6 +240,30 @@ func TestHostedCodeGraphDispatchFieldsBudgetAndSummaries(t *testing.T) {
 		if stub.seenMethod != "POST" || stub.seenPath != "/api/v0/code/repo-map" {
 			t.Fatalf("core saw %s %s, want POST /api/v0/code/repo-map", stub.seenMethod, stub.seenPath)
 		}
+		var sent map[string]any
+		if err := json.Unmarshal([]byte(stub.seenBody), &sent); err != nil {
+			t.Fatalf("unmarshal sent body: %v", err)
+		}
+		if _, leaked := sent["fields"]; leaked {
+			t.Fatalf("fields leaked into core request body: %v", sent)
+		}
+		data := mustMap(t, res.Envelope.Data, "data")
+		hubs := mustSlice(t, data["hubs"], "hubs")
+		hub0 := mustMap(t, hubs[0], "hubs[0]")
+		if hub0["name"] != "Dispatch" || hub0["in_degree"] != float64(19) {
+			t.Errorf("hubs[0] = %#v, want name=Dispatch in_degree=19", hub0)
+		}
+		if _, leaked := hub0["uid"]; leaked {
+			t.Errorf("unrequested uid leaked past fields projection: %#v", hub0)
+		}
+		if _, leaked := hub0["path"]; leaked {
+			t.Errorf("unrequested path leaked past fields projection: %#v", hub0)
+		}
+		clusters := mustSlice(t, data["clusters"], "clusters")
+		cluster0 := mustMap(t, clusters[0], "clusters[0]")
+		if cluster0["module_path"] != "internal/dispatch" {
+			t.Errorf("clusters[0] corrupted by hubs fields projection: %#v", cluster0)
+		}
 		rendered := RenderToolResult("get_repo_map", res)
 		if len(rendered.Content) != 1 || !strings.Contains(rendered.Content[0].Text, "42 file(s)") || !strings.Contains(rendered.Content[0].Text, "1 hub(s)") {
 			t.Errorf("summary = %+v, want file and hub counts", rendered.Content)

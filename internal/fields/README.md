@@ -15,7 +15,7 @@ core `go/internal/query/fields` and `go/internal/mcp/fields` (`eshu#12758`).
 - `IsCollectionKey` names the known row collections. The list extends core's
   with destination-only keys for served parity tools (for example `summaries`
   for `get_security_cloudtrail_activity`, `relationships` and `resource_types`
-  for the #144 cloud tools, and `changed_symbols`, `hubs`, and `clusters` for
-  hosted `detect_changes` and `get_repo_map`), so `fields` projects their rows
-  instead of selecting top-level keys.
+  for the #144 cloud tools, and `changed_symbols` and `hubs` for hosted
+  `detect_changes` and `get_repo_map`), so `fields` projects their rows
+  without corrupting disjoint sibling collections like `clusters`.
 - `Hint` is the narrowing text attached to truncated and budget-paged responses.

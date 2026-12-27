@@ -11,7 +11,7 @@ import (
 // collectionKeys are the top-level data keys that hold a response's rows.
 var collectionKeys = map[string]bool{
 	"advisories": true, "alerts": true, "attachments": true, "buckets": true, "candidates": true,
-	"capabilities": true, "chains": true, "changed_symbols": true, "checks": true, "clusters": true,
+	"capabilities": true, "chains": true, "changed_symbols": true, "checks": true,
 	"collectors": true, "components": true,
 	"consumers": true, "correlations": true, "dashboards": true, "decisions": true,
 	"declarations": true, "dependencies": true, "deployments": true, "drift_findings": true,

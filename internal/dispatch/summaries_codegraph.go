@@ -19,7 +19,7 @@ func summarizeDetectChanges(data map[string]any) string {
 	symbols := intVal(summaryMap, "changed_symbols_count")
 	callers := intVal(summaryMap, "total_callers_count")
 	tests := intVal(summaryMap, "affected_tests_count")
-	risk := stringVal(data, "risk")
+	risk := clampField(stringVal(data, "risk"))
 	if risk == "" {
 		risk = "unknown"
 	}
