@@ -21,13 +21,14 @@ import (
 )
 
 type c38ParityManifest struct {
-	SchemaVersion      int                      `json:"schema_version"`
-	Issue              string                   `json:"issue"`
-	ParserOraclePR     string                   `json:"parser_oracle_pr"`
-	ParserOracleCommit string                   `json:"parser_oracle_commit"`
-	CoreParityPR       string                   `json:"core_parity_pr"`
-	CoreParityCommit   string                   `json:"core_parity_commit"`
-	Languages          []c38ParityManifestEntry `json:"languages"`
+	SchemaVersion          int                      `json:"schema_version"`
+	Issue                  string                   `json:"issue"`
+	ParserOraclePR         string                   `json:"parser_oracle_pr"`
+	ParserOracleCommit     string                   `json:"parser_oracle_commit"`
+	ParserOracleTestSHA256 string                   `json:"parser_oracle_test_sha256"`
+	CoreParityPR           string                   `json:"core_parity_pr"`
+	CoreParityCommit       string                   `json:"core_parity_commit"`
+	Languages              []c38ParityManifestEntry `json:"languages"`
 }
 
 type c38ParityManifestEntry struct {
@@ -54,8 +55,8 @@ func TestC38AllowlistMatchesCommittedParityManifest(t *testing.T) {
 	if manifest.SchemaVersion != 1 {
 		t.Fatalf("manifest schema_version = %d, want 1", manifest.SchemaVersion)
 	}
-	if manifest.ParserOracleCommit == "" || manifest.CoreParityCommit == "" {
-		t.Fatalf("manifest missing oracle/core provenance commits: %+v", manifest)
+	if len(manifest.ParserOracleCommit) != 40 || len(manifest.ParserOracleTestSHA256) != 64 || len(manifest.CoreParityCommit) != 40 {
+		t.Fatalf("manifest missing valid oracle/core provenance digests: %+v", manifest)
 	}
 
 	var manifestProven []string
@@ -123,6 +124,9 @@ func TestC38AllowlistMatchesCommittedParityManifest(t *testing.T) {
 			t.Errorf("%s counts mismatch: golden=(%d,%d) manifest=(%d,%d)",
 				entry.Language, len(golden.Declarations), len(golden.ParserDeclarations),
 				entry.DeclarationCount, entry.ParserDeclarationCount)
+		}
+		if len(golden.ForbiddenNames) == 0 {
+			t.Errorf("%s golden has empty forbidden_names; non-empty negative controls required", entry.Language)
 		}
 		forbiddenSet := make(map[string]struct{}, len(golden.ForbiddenNames))
 		for _, fn := range golden.ForbiddenNames {

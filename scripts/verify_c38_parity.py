@@ -32,6 +32,13 @@ DEFAULT_MANIFEST = ROOT / "internal" / "localquery" / "testdata" / "c38_parity_m
 DEFAULT_PARITY_DIR = ROOT / "internal" / "localquery" / "testdata" / "parity"
 ESHU_RAW_BASE = "https://raw.githubusercontent.com/eshu-hq/eshu"
 PARSER_RAW_BASE = "https://raw.githubusercontent.com/eshu-hq/eshu-parser"
+REQUIRED_PARSER_TESTS = (
+    "func TestCAndCPPBodylessTypeReferencesOmittedFromDeclarations(",
+    "func TestCSharpLocalFunctionOmitsClassContext(",
+    "func TestPHPEnumDeclarationEmitsEnumsAndMethodsAndPreScanParity(",
+    "func TestSwiftTypeAliasEmitsAndPreScans(",
+    "func TestRustAndKotlinDeclarationKindMetadataPreservesClassesBucket(",
+)
 
 
 def sha256_hex(data: bytes) -> str:
@@ -66,11 +73,24 @@ def fetch_url_bytes(url: str) -> bytes:
         raise RuntimeError(f"GET {url}: {exc}") from exc
 
 
+def verify_parser_test_bytes(data: bytes, expected_sha256: str, label: str) -> list[str]:
+    errs: list[str] = []
+    got_sha = sha256_hex(data)
+    if got_sha != expected_sha256:
+        errs.append(f"{label}: sha256={got_sha} != manifest parser_oracle_test_sha256={expected_sha256}")
+    text = data.decode("utf-8", errors="replace")
+    missing = [sig for sig in REQUIRED_PARSER_TESTS if sig not in text]
+    if missing:
+        errs.append(f"{label}: missing 7-language parity tests: {missing}")
+    return errs
+
+
 def verify_c38_parity(
     manifest_path: Path,
     parity_dir: Path,
     *,
     upstream_dir: Path | None = None,
+    upstream_parser_test: Path | None = None,
     fetch_upstream: bool = False,
     fetcher=fetch_url_bytes,
 ) -> list[str]:
@@ -81,11 +101,22 @@ def verify_c38_parity(
         errors.append(f"schema_version={manifest.get('schema_version')!r}, want 1")
 
     parser_commit = str(manifest.get("parser_oracle_commit", ""))
+    parser_test_sha = str(manifest.get("parser_oracle_test_sha256", ""))
     core_commit = str(manifest.get("core_parity_commit", ""))
     if len(parser_commit) != 40:
         errors.append(f"parser_oracle_commit={parser_commit!r}, want 40-char SHA")
+    if len(parser_test_sha) != 64:
+        errors.append(f"parser_oracle_test_sha256={parser_test_sha!r}, want 64-char SHA-256")
     if len(core_commit) != 40:
         errors.append(f"core_parity_commit={core_commit!r}, want 40-char SHA")
+
+    if upstream_parser_test is not None:
+        if not upstream_parser_test.is_file():
+            errors.append(f"missing upstream parser test file at {upstream_parser_test}")
+        else:
+            errors.extend(
+                verify_parser_test_bytes(upstream_parser_test.read_bytes(), parser_test_sha, str(upstream_parser_test))
+            )
 
     upstream_prov_by_lang: dict[str, dict] = {}
     if upstream_dir is not None:
@@ -105,8 +136,7 @@ def verify_c38_parity(
         parser_test_url = f"{PARSER_RAW_BASE}/{parser_commit}/c38_seven_language_parity_test.go"
         try:
             parser_test_bytes = fetcher(parser_test_url)
-            if not parser_test_bytes:
-                errors.append(f"empty response from {parser_test_url}")
+            errors.extend(verify_parser_test_bytes(parser_test_bytes, parser_test_sha, parser_test_url))
         except Exception as exc:  # noqa: BLE001
             errors.append(f"verify eshu-parser commit {parser_commit}: {exc}")
 
@@ -160,7 +190,9 @@ def verify_c38_parity(
             errors.append(f"{lang}: recomputed mismatch_count={mismatches}, manifest={entry.get('mismatch_count')}")
 
         forbidden = set(golden.get("forbidden_names", []))
-        if forbidden:
+        if not forbidden:
+            errors.append(f"{lang}: empty forbidden_names; non-empty negative controls required")
+        else:
             for label, rows in (("declarations", local_decls), ("parser_declarations", parser_decls)):
                 leaked = sorted({str(r.get("name", "")) for r in rows if str(r.get("name", "")) in forbidden})
                 if leaked:

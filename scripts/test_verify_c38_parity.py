@@ -112,6 +112,39 @@ class TestVerifyC38Parity(unittest.TestCase):
             errors = verify_c38_parity(manifest_path, local_dir, upstream_dir=upstream_dir)
             self.assertTrue(any("parser_commit" in e for e in errors), errors)
 
+    def test_empty_forbidden_names_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            manifest_path, local_dir, _ = _copy_fixture_tree(Path(td))
+            c_path = local_dir / "c.golden.json"
+            c_doc = json.loads(c_path.read_text(encoding="utf-8"))
+            c_doc["forbidden_names"] = []
+            new_bytes = (json.dumps(c_doc, indent=2) + "\n").encode("utf-8")
+            c_path.write_bytes(new_bytes)
+
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            for item in manifest["languages"]:
+                if item["language"] == "c":
+                    item["golden_sha256"] = sha256_hex(new_bytes)
+            manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+            errors = verify_c38_parity(manifest_path, local_dir)
+            self.assertTrue(any("empty forbidden_names" in e for e in errors), errors)
+
+    def test_wrong_parser_test_content_fails_closed(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            manifest_path, local_dir, upstream_dir = _copy_fixture_tree(Path(td))
+            fake_parser_test = Path(td) / "c38_seven_language_parity_test.go"
+            fake_parser_test.write_text("package parser\n// stub missing parity tests\n", encoding="utf-8")
+
+            errors = verify_c38_parity(
+                manifest_path,
+                local_dir,
+                upstream_dir=upstream_dir,
+                upstream_parser_test=fake_parser_test,
+            )
+            self.assertTrue(any("parser_oracle_test_sha256" in e for e in errors), errors)
+            self.assertTrue(any("missing 7-language parity tests" in e for e in errors), errors)
+
     def test_multiset_mismatch_counts_shared_divergent_key_once(self) -> None:
         a = {"file": "a.c", "name": "Foo", "kind": "function", "receiver": "", "start_line": 1, "end_line": 2}
         self.assertEqual(count_multiset_mismatches([a, a], [a]), 1)
