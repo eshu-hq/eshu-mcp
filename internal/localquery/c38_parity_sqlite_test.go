@@ -69,6 +69,79 @@ func TestC38AllowlistMatchesCommittedParityManifest(t *testing.T) {
 		if len(entry.GoldenSHA256) != 64 {
 			t.Errorf("%s manifest golden_sha256 length = %d, want 64", entry.Language, len(entry.GoldenSHA256))
 		}
+		goldenPath := filepath.Join("testdata", "parity", entry.Language+".golden.json")
+		goldenRaw, err := os.ReadFile(goldenPath)
+		if err != nil {
+			t.Fatalf("%s missing committed golden %q: %v", entry.Language, goldenPath, err)
+		}
+		sum := sha256.Sum256(goldenRaw)
+		gotSHA := hex.EncodeToString(sum[:])
+		if gotSHA != entry.GoldenSHA256 {
+			t.Errorf("%s manifest golden_sha256 = %q, recomputed from %q = %q",
+				entry.Language, entry.GoldenSHA256, goldenPath, gotSHA)
+		}
+		var golden struct {
+			Language     string   `json:"language"`
+			ParityProven bool     `json:"parity_proven"`
+			Fixtures     []string `json:"fixtures"`
+			Declarations []struct {
+				File      string `json:"file"`
+				Name      string `json:"name"`
+				Kind      string `json:"kind"`
+				Receiver  string `json:"receiver"`
+				StartLine int    `json:"start_line"`
+				EndLine   int    `json:"end_line"`
+			} `json:"declarations"`
+			ParserDeclarations []struct {
+				File      string `json:"file"`
+				Name      string `json:"name"`
+				Kind      string `json:"kind"`
+				Receiver  string `json:"receiver"`
+				StartLine int    `json:"start_line"`
+				EndLine   int    `json:"end_line"`
+			} `json:"parser_declarations"`
+		}
+		if err := json.Unmarshal(goldenRaw, &golden); err != nil {
+			t.Fatalf("%s unmarshal %q: %v", entry.Language, goldenPath, err)
+		}
+		if golden.Language != entry.Language || golden.ParityProven != entry.ParityProven {
+			t.Errorf("%s golden metadata mismatch: golden=(%q,%v) manifest=(%q,%v)",
+				entry.Language, golden.Language, golden.ParityProven, entry.Language, entry.ParityProven)
+		}
+		if !slices.Equal(golden.Fixtures, entry.Fixtures) {
+			t.Errorf("%s fixtures mismatch: golden=%v manifest=%v", entry.Language, golden.Fixtures, entry.Fixtures)
+		}
+		if len(golden.Declarations) != entry.DeclarationCount || len(golden.ParserDeclarations) != entry.ParserDeclarationCount {
+			t.Errorf("%s counts mismatch: golden=(%d,%d) manifest=(%d,%d)",
+				entry.Language, len(golden.Declarations), len(golden.ParserDeclarations),
+				entry.DeclarationCount, entry.ParserDeclarationCount)
+		}
+		type declKey struct {
+			file, name, kind, receiver string
+			startLine, endLine         int
+		}
+		localCounts := make(map[declKey]int, len(golden.Declarations))
+		for _, d := range golden.Declarations {
+			localCounts[declKey{d.File, d.Name, d.Kind, d.Receiver, d.StartLine, d.EndLine}]++
+		}
+		parserCounts := make(map[declKey]int, len(golden.ParserDeclarations))
+		for _, d := range golden.ParserDeclarations {
+			parserCounts[declKey{d.File, d.Name, d.Kind, d.Receiver, d.StartLine, d.EndLine}]++
+		}
+		mismatches := 0
+		for k, n := range localCounts {
+			if parserCounts[k] != n {
+				mismatches++
+			}
+		}
+		for k, n := range parserCounts {
+			if localCounts[k] != n {
+				mismatches++
+			}
+		}
+		if mismatches != entry.MismatchCount {
+			t.Errorf("%s recomputed mismatch_count = %d, manifest = %d", entry.Language, mismatches, entry.MismatchCount)
+		}
 		if !entry.ParityProven {
 			continue
 		}
