@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "issue": "eshu-hq/eshu#13404",
+  "parser_oracle_pr": "eshu-hq/eshu-parser#4",
+  "parser_oracle_commit": "cdbff40c5238626741fe3b9d314d5aa27d06d360",
+  "parser_oracle_test_sha256": "e92fc4bee5d94ed85f81c0d06fb4bb39a8943670cebaccdd0767a03394770254",
+  "core_parity_pr": "eshu-hq/eshu#13417",
+  "core_parity_commit": "6ce5263b3483fa0666d5f4e293e165d4536fedbb",
+  "languages": [
+    {
+      "language": "c",
+      "parity_proven": true,
+      "fixtures": [
+        "sample.c"
+      ],
+      "declaration_count": 6,
+      "parser_declaration_count": 6,
+      "mismatch_count": 0,
+      "golden_sha256": "907112007a0fe01009be087f00957a5cc0b904e50aca75f73f44e892c15a8b4c"
+    },
+    {
+      "language": "cpp",
+      "parity_proven": true,
+      "fixtures": [
+        "sample.cpp"
+      ],
+      "declaration_count": 10,
+      "parser_declaration_count": 10,
+      "mismatch_count": 0,
+      "golden_sha256": "e27d38899de9f20f99200de11e8b9177ad852e8be4a745aa0a90293f952a8bdb"
+    },
+    {
+      "language": "csharp",
+      "parity_proven": true,
+      "fixtures": [
+        "Sample.cs"
+      ],
+      "declaration_count": 13,
+      "parser_declaration_count": 13,
+      "mismatch_count": 0,
+      "golden_sha256": "dff585709ccd33197bffc020479538dbea1837650ed13621f1eca400e760e21e"
+    },
+    {
+      "language": "java",
+      "parity_proven": true,
+      "fixtures": [
+        "Sample.java"
+      ],
+      "declaration_count": 10,
+      "parser_declaration_count": 10,
+      "mismatch_count": 0,
+      "golden_sha256": "1895cd81aefc0cba1287f391cba8f8a45704fe8084d7c5abc6bda925298dfc37"
+    },
+    {
+      "language": "javascript",
+      "parity_proven": true,
+      "fixtures": [
+        "sample.js"
+      ],
+      "declaration_count": 9,
+      "parser_declaration_count": 9,
+      "mismatch_count": 0,
+      "golden_sha256": "ae187d8a560d6b67b38f64beab2e268110f8c766bd0fed5fe0ff025df650e67b"
+    },
+    {
+      "language": "kotlin",
+      "parity_proven": true,
+      "fixtures": [
+        "Sample.kt"
+      ],
+      "declaration_count": 12,
+      "parser_declaration_count": 12,
+      "mismatch_count": 0,
+      "golden_sha256": "5dc7af0986b51c1f7667dc14c283ff37d3a5b90800e09bc470450c3eba023b53"
+    },
+    {
+      "language": "php",
+      "parity_proven": true,
+      "fixtures": [
+        "sample.php"
+      ],
+      "declaration_count": 11,
+      "parser_declaration_count": 11,
+      "mismatch_count": 0,
+      "golden_sha256": "5529f113d51ce3352bd70cbb79ff268d3510e256083daefc0c91fb800f02fa76"
+    },
+    {
+      "language": "python",
+      "parity_proven": true,
+      "fixtures": [
+        "sample.py"
+      ],
+      "declaration_count": 8,
+      "parser_declaration_count": 8,
+      "mismatch_count": 0,
+      "golden_sha256": "f493aa2564c9be64fdeb7763d120ae146c72ba0ba1378d5d162100496041f86a"
+    },
+    {
+      "language": "ruby",
+      "parity_proven": true,
+      "fixtures": [
+        "sample.rb"
+      ],
+      "declaration_count": 9,
+      "parser_declaration_count": 9,
+      "mismatch_count": 0,
+      "golden_sha256": "1082da4648e3b9d229b7f0fefcb9e7a37f86581c0a5947261539f4e5abfd51fb"
+    },
+    {
+      "language": "rust",
+      "parity_proven": true,
+      "fixtures": [
+        "sample.rs"
+      ],
+      "declaration_count": 11,
+      "parser_declaration_count": 11,
+      "mismatch_count": 0,
+      "golden_sha256": "01528b4ef73a592f01a928cd91f2eeffdc2e6c7ec6beb412dcb13c85a7719e32"
+    },
+    {
+      "language": "swift",
+      "parity_proven": true,
+      "fixtures": [
+        "Sample.swift"
+      ],
+      "declaration_count": 12,
+      "parser_declaration_count": 12,
+      "mismatch_count": 0,
+      "golden_sha256": "64b9ad363a00407b55a0069fab60f6c931e586a5f1f0b3201f9d741a42a3eef9"
+    },
+    {
+      "language": "typescript",
+      "parity_proven": true,
+      "fixtures": [
+        "sample.ts",
+        "component.tsx"
+      ],
+      "declaration_count": 14,
+      "parser_declaration_count": 14,
+      "mismatch_count": 0,
+      "golden_sha256": "bd714e40828c8109834402c67bc3e26fcb9d280f2487812a6c0da2813b3cf3f7"
+    }
+  ]
+}

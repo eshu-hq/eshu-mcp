@@ -140,10 +140,10 @@ func TestTruthHonestyAcrossExtractors(t *testing.T) {
 
 	t.Run("unproven tree_sitter language stays derived and never mentions go/ast", func(t *testing.T) {
 		r := &stubReader{
-			status:    localsqlite.IndexStatus{Store: "sqlite", Languages: []string{"swift"}, Extractors: []string{localsqlite.ExtractorTreeSitter}},
+			status:    localsqlite.IndexStatus{Store: "sqlite", Languages: []string{"scala"}, Extractors: []string{localsqlite.ExtractorTreeSitter}},
 			freshness: localsqlite.FreshnessReport{State: "fresh"},
 			symbols: []localsqlite.SymbolRecord{
-				{UID: "app.swift:function:Greet", Path: "app.swift", Name: "Greet", Qualified: "app.Greet", Kind: "function", Language: "swift", Extractor: localsqlite.ExtractorTreeSitter, StartLine: 1, EndLine: 5},
+				{UID: "app.scala:function:Greet", Path: "app.scala", Name: "Greet", Qualified: "app.Greet", Kind: "function", Language: "scala", Extractor: localsqlite.ExtractorTreeSitter, StartLine: 1, EndLine: 5},
 			},
 		}
 		svc := NewService(r, WithGoASTExactProven(true))
