@@ -81,17 +81,25 @@ func TestC38AllowlistMatchesCommittedParityManifest(t *testing.T) {
 				entry.Language, entry.GoldenSHA256, goldenPath, gotSHA)
 		}
 		var golden struct {
-			Language     string   `json:"language"`
-			ParityProven bool     `json:"parity_proven"`
-			Fixtures     []string `json:"fixtures"`
-			Declarations []struct {
-				File      string `json:"file"`
-				Name      string `json:"name"`
-				Kind      string `json:"kind"`
-				Receiver  string `json:"receiver"`
-				StartLine int    `json:"start_line"`
-				EndLine   int    `json:"end_line"`
+			Language       string   `json:"language"`
+			ParityProven   bool     `json:"parity_proven"`
+			Fixtures       []string `json:"fixtures"`
+			ForbiddenNames []string `json:"forbidden_names"`
+			Declarations   []struct {
+				File              string `json:"file"`
+				Name              string `json:"name"`
+				Kind              string `json:"kind"`
+				Receiver          string `json:"receiver"`
+				Exported          *bool  `json:"exported"`
+				IsTest            *bool  `json:"is_test"`
+				StartLine         int    `json:"start_line"`
+				EndLine           int    `json:"end_line"`
+				DecoratorContains string `json:"decorator_contains"`
 			} `json:"declarations"`
+			// ParserDeclarations projects the canonical 6-field eshu-parser
+			// oracle shape (file, name, kind, receiver, start_line, end_line);
+			// exported/is_test/decorator_contains are localgraph attributes on
+			// Declarations above.
 			ParserDeclarations []struct {
 				File      string `json:"file"`
 				Name      string `json:"name"`
@@ -116,29 +124,40 @@ func TestC38AllowlistMatchesCommittedParityManifest(t *testing.T) {
 				entry.Language, len(golden.Declarations), len(golden.ParserDeclarations),
 				entry.DeclarationCount, entry.ParserDeclarationCount)
 		}
-		type declKey struct {
-			file, name, kind, receiver string
-			startLine, endLine         int
+		forbiddenSet := make(map[string]struct{}, len(golden.ForbiddenNames))
+		for _, fn := range golden.ForbiddenNames {
+			forbiddenSet[fn] = struct{}{}
 		}
-		localCounts := make(map[declKey]int, len(golden.Declarations))
-		for _, d := range golden.Declarations {
-			localCounts[declKey{d.File, d.Name, d.Kind, d.Receiver, d.StartLine, d.EndLine}]++
-		}
-		parserCounts := make(map[declKey]int, len(golden.ParserDeclarations))
-		for _, d := range golden.ParserDeclarations {
-			parserCounts[declKey{d.File, d.Name, d.Kind, d.Receiver, d.StartLine, d.EndLine}]++
-		}
-		mismatches := 0
-		for k, n := range localCounts {
-			if parserCounts[k] != n {
-				mismatches++
+		localKeys := make([]c38DeclKey, 0, len(golden.Declarations))
+		exportedCount := 0
+		for i, d := range golden.Declarations {
+			if d.File == "" || d.Name == "" || d.Kind == "" {
+				t.Errorf("%s declarations[%d] missing required file/name/kind: %+v", entry.Language, i, d)
 			}
-		}
-		for k, n := range parserCounts {
-			if localCounts[k] != n {
-				mismatches++
+			if d.StartLine <= 0 || d.EndLine < d.StartLine {
+				t.Errorf("%s declarations[%d] invalid line span %d..%d", entry.Language, i, d.StartLine, d.EndLine)
 			}
+			if d.Exported == nil || d.IsTest == nil {
+				t.Errorf("%s declarations[%d] (%s) missing exported/is_test boolean", entry.Language, i, d.Name)
+			} else if *d.Exported {
+				exportedCount++
+			}
+			if _, banned := forbiddenSet[d.Name]; banned {
+				t.Errorf("%s declarations[%d] leaked forbidden_name %q", entry.Language, i, d.Name)
+			}
+			localKeys = append(localKeys, c38DeclKey{d.File, d.Name, d.Kind, d.Receiver, d.StartLine, d.EndLine})
 		}
+		if exportedCount == 0 {
+			t.Errorf("%s golden has zero exported declarations", entry.Language)
+		}
+		parserKeys := make([]c38DeclKey, 0, len(golden.ParserDeclarations))
+		for i, d := range golden.ParserDeclarations {
+			if _, banned := forbiddenSet[d.Name]; banned {
+				t.Errorf("%s parser_declarations[%d] leaked forbidden_name %q", entry.Language, i, d.Name)
+			}
+			parserKeys = append(parserKeys, c38DeclKey{d.File, d.Name, d.Kind, d.Receiver, d.StartLine, d.EndLine})
+		}
+		mismatches := countC38DeclMultisetMismatches(localKeys, parserKeys)
 		if mismatches != entry.MismatchCount {
 			t.Errorf("%s recomputed mismatch_count = %d, manifest = %d", entry.Language, mismatches, entry.MismatchCount)
 		}
@@ -159,6 +178,44 @@ func TestC38AllowlistMatchesCommittedParityManifest(t *testing.T) {
 	gotAllowlist := ParityProvenTreeSitterLanguages()
 	if !slices.Equal(gotAllowlist, manifestProven) {
 		t.Fatalf("ParityProvenTreeSitterLanguages() = %v, want exact manifest-proven set %v", gotAllowlist, manifestProven)
+	}
+}
+
+type c38DeclKey struct {
+	file, name, kind, receiver string
+	startLine, endLine         int
+}
+
+func countC38DeclMultisetMismatches(localKeys, parserKeys []c38DeclKey) int {
+	localCounts := make(map[c38DeclKey]int, len(localKeys))
+	union := make(map[c38DeclKey]struct{}, len(localKeys)+len(parserKeys))
+	for _, k := range localKeys {
+		localCounts[k]++
+		union[k] = struct{}{}
+	}
+	parserCounts := make(map[c38DeclKey]int, len(parserKeys))
+	for _, k := range parserKeys {
+		parserCounts[k]++
+		union[k] = struct{}{}
+	}
+	mismatches := 0
+	for k := range union {
+		if localCounts[k] != parserCounts[k] {
+			mismatches++
+		}
+	}
+	return mismatches
+}
+
+func TestCountC38DeclMultisetMismatchesCountsEachKeyOnce(t *testing.T) {
+	t.Parallel()
+	k := c38DeclKey{file: "sample.c", name: "Point", kind: "struct", startLine: 1, endLine: 4}
+	if got := countC38DeclMultisetMismatches([]c38DeclKey{k, k}, []c38DeclKey{k}); got != 1 {
+		t.Fatalf("countC38DeclMultisetMismatches duplicate key = %d, want 1", got)
+	}
+	other := c38DeclKey{file: "sample.c", name: "Other", kind: "function", startLine: 6, endLine: 8}
+	if got := countC38DeclMultisetMismatches([]c38DeclKey{k}, []c38DeclKey{other}); got != 2 {
+		t.Fatalf("countC38DeclMultisetMismatches disjoint keys = %d, want 2", got)
 	}
 }
 

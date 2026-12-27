@@ -2,9 +2,9 @@
   "schema_version": 1,
   "issue": "eshu-hq/eshu#13404",
   "parser_oracle_pr": "eshu-hq/eshu-parser#4",
-  "parser_oracle_commit": "0f93361048c4b5ab8aa93b8a86b3706ecad8a69b",
+  "parser_oracle_commit": "cdbff40c5238626741fe3b9d314d5aa27d06d360",
   "core_parity_pr": "eshu-hq/eshu#13417",
-  "core_parity_commit": "60de6c6a85623bc736e12ee767d19f7e7939e691",
+  "core_parity_commit": "9d42f80863bfa454ff26b06aaaf4448d0447a12c",
   "languages": [
     {
       "language": "c",
