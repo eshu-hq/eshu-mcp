@@ -46,7 +46,7 @@ type cliOptions struct {
 // main() routes all slog output to os.Stderr in stdio mode and never leaks a
 // single non-JSON-RPC byte to os.Stdout.
 func isStdioTransport(args []string, getenv func(string) string) bool {
-	if explicit, ok := extractTransportFlag(args); ok {
+	if explicit, ok := extractTransportFlag(args); ok && strings.TrimSpace(explicit) != "" {
 		return strings.EqualFold(strings.TrimSpace(explicit), "stdio")
 	}
 	return strings.EqualFold(strings.TrimSpace(getenv("ESHU_MCP_TRANSPORT")), "stdio")
