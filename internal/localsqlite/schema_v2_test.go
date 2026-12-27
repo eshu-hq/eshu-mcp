@@ -252,3 +252,80 @@ func TestCompilerGoEdgesNeverSetAllHopsSCIP(t *testing.T) {
 		t.Errorf("GetCallers(C) depth-2 caller A via compiler_go AllHopsSCIP=true, want false")
 	}
 }
+
+func TestFindDeadCodeExcludesSymbolRootsOnV2AndKeepsV1Compatible(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	t.Run("v2 symbol_roots excludes rooted candidates without double-counting", func(t *testing.T) {
+		dbPath := filepath.Join(t.TempDir(), "v2-roots.sqlite")
+		wtRoot := t.TempDir()
+		createSchemaFixtureDB(t, dbPath, 2, testSchemaV2Extra, nil, func(db *sql.DB) {
+			seedRichFixture(t, db, "wt2", wtRoot, "sha2")
+			// unusedHelper and decoratedDead are the two unreferenced candidates in seedRichFixture.
+			// Insert two symbol_roots rows for unusedHelper (different root_kind) to prove no double-counting,
+			// plus a symbol_roots row for already-called Compute to prove non-candidates are not counted.
+			if _, err := db.Exec(`INSERT INTO symbol_roots(worktree_id, uid, path, root_category, root_kind, framework, detail) VALUES
+				('wt2', 'pkg/core/core.go:function:unusedHelper', 'pkg/core/core.go', 'framework', 'http_handler', 'net/http', 'route1'),
+				('wt2', 'pkg/core/core.go:function:unusedHelper', 'pkg/core/core.go', 'di', 'provider', 'wire', 'provider1'),
+				('wt2', 'pkg/core/core.go:function:Compute', 'pkg/core/core.go', 'entrypoint', 'exported', '', 'called')`); err != nil {
+				t.Fatalf("insert symbol_roots: %v", err)
+			}
+		})
+
+		store, err := Open(ctx, dbPath)
+		if err != nil {
+			t.Fatalf("Open(v2) error = %v", err)
+		}
+		defer func() {
+			if closeErr := store.Close(); closeErr != nil {
+				t.Errorf("store.Close(): %v", closeErr)
+			}
+		}()
+
+		res, err := store.FindDeadCode(ctx, DeadCodeQuery{Limit: 10})
+		if err != nil {
+			t.Fatalf("FindDeadCode(v2) error = %v", err)
+		}
+		if res.SymbolRootsExcluded != 1 {
+			t.Errorf("FindDeadCode(v2).SymbolRootsExcluded = %d, want 1", res.SymbolRootsExcluded)
+		}
+		if res.Total != 1 || len(res.Items) != 1 || res.Items[0].Name != "decoratedDead" {
+			t.Errorf("FindDeadCode(v2) = %+v, want only decoratedDead", res)
+		}
+
+		// Excluding @route as well leaves zero dead-code candidates while still reporting 1 symbol_roots exclusion.
+		resNone, err := store.FindDeadCode(ctx, DeadCodeQuery{ExcludeDecoratedWith: []string{"@route"}, Limit: 10})
+		if err != nil {
+			t.Fatalf("FindDeadCode(v2, @route) error = %v", err)
+		}
+		if resNone.Total != 0 || len(resNone.Items) != 0 || resNone.SymbolRootsExcluded != 1 {
+			t.Errorf("FindDeadCode(v2, @route) = %+v, want total=0 items=0 SymbolRootsExcluded=1", resNone)
+		}
+	})
+
+	t.Run("v1 DB without symbol_roots table works cleanly with SymbolRootsExcluded == 0", func(t *testing.T) {
+		dbPath := filepath.Join(t.TempDir(), "v1-dead.sqlite")
+		wtRoot := t.TempDir()
+		createSchemaFixtureDB(t, dbPath, 1, nil, nil, func(db *sql.DB) {
+			seedRichFixture(t, db, "wt1", wtRoot, "sha1")
+		})
+		store, err := Open(ctx, dbPath)
+		if err != nil {
+			t.Fatalf("Open(v1) error = %v", err)
+		}
+		defer func() {
+			if closeErr := store.Close(); closeErr != nil {
+				t.Errorf("store.Close(): %v", closeErr)
+			}
+		}()
+
+		res, err := store.FindDeadCode(ctx, DeadCodeQuery{Limit: 10})
+		if err != nil {
+			t.Fatalf("FindDeadCode(v1) error = %v", err)
+		}
+		if res.SymbolRootsExcluded != 0 || res.Total != 2 || len(res.Items) != 2 {
+			t.Errorf("FindDeadCode(v1) = %+v, want total=2 items=2 SymbolRootsExcluded=0", res)
+		}
+	})
+}

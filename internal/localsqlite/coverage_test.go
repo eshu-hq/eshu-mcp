@@ -208,8 +208,8 @@ func assertPaginationPastEnd(t *testing.T, ctx context.Context, store *Store, re
 	if recs, tot, err := store.FindSymbols(ctx, SymbolQuery{Offset: 100}); err != nil || recs != nil || tot != 0 {
 		t.Fatalf("FindSymbols(past end) = (%v, %d, %v)", recs, tot, err)
 	}
-	if recs, tot, err := store.FindDeadCode(ctx, DeadCodeQuery{Offset: 100}); err != nil || recs != nil || tot != 0 {
-		t.Fatalf("FindDeadCode(past end) = (%v, %d, %v)", recs, tot, err)
+	if res, err := store.FindDeadCode(ctx, DeadCodeQuery{Offset: 100}); err != nil || res.Items != nil || res.Total != 0 {
+		t.Fatalf("FindDeadCode(past end) = (%+v, %v)", res, err)
 	}
 	if hits, tot, err := store.GetCallers(ctx, "no-uid", 2, 10, 100); err != nil || hits != nil || tot != 0 {
 		t.Fatalf("GetCallers(past end) = (%v, %d, %v)", hits, tot, err)
@@ -319,7 +319,7 @@ func TestCorruptDBHomeErrorsAndClosedStore(t *testing.T) {
 	if _, _, err := closedStore.FindCallChains(ctx, "u1", "u2", 2, 10, 0); err == nil {
 		t.Fatal("FindCallChains on closed store expected error")
 	}
-	if _, _, err := closedStore.FindDeadCode(ctx, DeadCodeQuery{Limit: 10}); err == nil {
+	if _, err := closedStore.FindDeadCode(ctx, DeadCodeQuery{Limit: 10}); err == nil {
 		t.Fatal("FindDeadCode on closed store expected error")
 	}
 	if _, err := closedStore.TopHubs(ctx, 5); err == nil {

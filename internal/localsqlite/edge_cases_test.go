@@ -226,7 +226,7 @@ func TestFreshnessInProgressMovedHeadAndBusy(t *testing.T) {
 	if _, err := Open(ctx, t.TempDir()); !errors.Is(err, ErrNotIndexed) {
 		t.Fatalf("Open(dir) error = %v, want ErrNotIndexed", err)
 	}
-	if _, _, err := stMoved.FindDeadCode(ctx, DeadCodeQuery{Offset: 5000}); err == nil {
+	if _, err := stMoved.FindDeadCode(ctx, DeadCodeQuery{Offset: 5000}); err == nil {
 		t.Fatal("FindDeadCode(offset=5000) succeeded, want max offset error")
 	}
 	if hits, tot, err := stMoved.GetCallers(ctx, " ", 2, 10, 0); err != nil || len(hits) != 0 || tot != 0 {

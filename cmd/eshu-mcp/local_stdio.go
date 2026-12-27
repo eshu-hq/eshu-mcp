@@ -399,10 +399,10 @@ func (m *managedLocalReader) FindCallChains(ctx context.Context, startUID, endUI
 	return st.FindCallChains(ctx, startUID, endUID, maxDepth, limit, offset)
 }
 
-func (m *managedLocalReader) FindDeadCode(ctx context.Context, req localsqlite.DeadCodeQuery) ([]localsqlite.SymbolRecord, int, error) {
+func (m *managedLocalReader) FindDeadCode(ctx context.Context, req localsqlite.DeadCodeQuery) (localsqlite.DeadCodeResult, error) {
 	st, err := m.getOrOpen(ctx)
 	if err != nil {
-		return nil, 0, err
+		return localsqlite.DeadCodeResult{}, err
 	}
 	return st.FindDeadCode(ctx, req)
 }

@@ -286,9 +286,9 @@ func TestQueriesAndTraversal(t *testing.T) {
 	}
 
 	// FindDeadCode (excludes main, TestCompute, Compute, Handle, run_job; excludes @route when requested)
-	dead, dTotal, err := store.FindDeadCode(ctx, DeadCodeQuery{ExcludeDecoratedWith: []string{"@route"}, Limit: 10})
-	if err != nil || dTotal != 1 || len(dead) != 1 || dead[0].Name != "unusedHelper" {
-		t.Fatalf("FindDeadCode = (%+v, %d, %v)", dead, dTotal, err)
+	deadRes, err := store.FindDeadCode(ctx, DeadCodeQuery{ExcludeDecoratedWith: []string{"@route"}, Limit: 10})
+	if err != nil || deadRes.Total != 1 || len(deadRes.Items) != 1 || deadRes.Items[0].Name != "unusedHelper" || deadRes.SymbolRootsExcluded != 0 {
+		t.Fatalf("FindDeadCode = (%+v, %v)", deadRes, err)
 	}
 
 	// TopHubs & ModuleClusters

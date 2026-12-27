@@ -14,17 +14,18 @@ import (
 )
 
 type stubReader struct {
-	worktreeRoot string
-	status       localsqlite.IndexStatus
-	freshness    localsqlite.FreshnessReport
-	symbols      []localsqlite.SymbolRecord
-	callers      map[string][]localsqlite.TraversalHit
-	callees      map[string][]localsqlite.TraversalHit
-	chains       []localsqlite.CallChain
-	deadCode     []localsqlite.SymbolRecord
-	hubs         []localsqlite.HubRecord
-	clusters     []localsqlite.ModuleCluster
-	err          error
+	worktreeRoot        string
+	status              localsqlite.IndexStatus
+	freshness           localsqlite.FreshnessReport
+	symbols             []localsqlite.SymbolRecord
+	callers             map[string][]localsqlite.TraversalHit
+	callees             map[string][]localsqlite.TraversalHit
+	chains              []localsqlite.CallChain
+	deadCode            []localsqlite.SymbolRecord
+	symbolRootsExcluded int
+	hubs                []localsqlite.HubRecord
+	clusters            []localsqlite.ModuleCluster
+	err                 error
 }
 
 func (r *stubReader) WorktreeRoot() string { return r.worktreeRoot }
@@ -84,11 +85,15 @@ func (r *stubReader) FindCallChains(_ context.Context, _, _ string, _, _, _ int)
 	return r.chains, len(r.chains), nil
 }
 
-func (r *stubReader) FindDeadCode(_ context.Context, _ localsqlite.DeadCodeQuery) ([]localsqlite.SymbolRecord, int, error) {
+func (r *stubReader) FindDeadCode(_ context.Context, _ localsqlite.DeadCodeQuery) (localsqlite.DeadCodeResult, error) {
 	if r.err != nil {
-		return nil, 0, r.err
+		return localsqlite.DeadCodeResult{}, r.err
 	}
-	return r.deadCode, len(r.deadCode), nil
+	return localsqlite.DeadCodeResult{
+		Items:               r.deadCode,
+		Total:               len(r.deadCode),
+		SymbolRootsExcluded: r.symbolRootsExcluded,
+	}, nil
 }
 
 func (r *stubReader) TopHubs(_ context.Context, _ int) ([]localsqlite.HubRecord, error) {

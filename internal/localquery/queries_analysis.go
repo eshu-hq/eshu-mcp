@@ -230,7 +230,7 @@ func (s *Service) findDeadCode(
 	}
 
 	excluded := nonEmptyStrings(req.ExcludeDecoratedWith)
-	items, total, err := s.reader.FindDeadCode(ctx, localsqlite.DeadCodeQuery{
+	deadRes, err := s.reader.FindDeadCode(ctx, localsqlite.DeadCodeQuery{
 		ExcludeDecoratedWith: excluded,
 		Limit:                req.Limit,
 		Offset:               req.Offset,
@@ -239,6 +239,8 @@ func (s *Service) findDeadCode(
 		env, wrapped := storeErrorEnvelope(ToolFindDeadCode, "find_dead_code", err)
 		return env, false, wrapped
 	}
+	items := deadRes.Items
+	total := deadRes.Total
 
 	freshness, status, envErr, err := s.readFreshnessAndStatus(ctx, ToolFindDeadCode)
 	if err != nil {
@@ -255,10 +257,15 @@ func (s *Service) findDeadCode(
 	if isFreshnessStaleOrUnavailable(freshness.State) {
 		level = wirecontract.TruthLevelFallback
 	}
+	rootsSuffix := ""
+	if deadRes.SymbolRootsExcluded > 0 || status.SchemaVersion >= 2 {
+		rootsSuffix = fmt.Sprintf("; excluded %d symbol_roots candidate(s)", deadRes.SymbolRootsExcluded)
+	}
 	reason := fmt.Sprintf(
-		"static dead-code candidates from %s cannot rule out dynamic dispatch; blind spots: %s%s",
+		"static dead-code candidates from %s cannot rule out dynamic dispatch; blind spots: %s%s%s",
 		describeCallGraphBasis(eff),
 		deadCodeBlindSpotSummary,
+		rootsSuffix,
 		freshnessReasonSuffix(freshness),
 	)
 	truth := newTruthEnvelope(ToolFindDeadCode, level, basis, freshness, reason)

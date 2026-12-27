@@ -109,6 +109,14 @@ type DeadCodeQuery struct {
 	Offset               int
 }
 
+// DeadCodeResult holds bounded dead-code candidates plus the count of
+// candidates excluded by v2 symbol_roots entries (always 0 on v1 databases).
+type DeadCodeResult struct {
+	Items               []SymbolRecord
+	Total               int
+	SymbolRootsExcluded int
+}
+
 // HubRecord describes a high fan-in symbol for get_repo_map.
 type HubRecord struct {
 	Symbol   SymbolRecord `json:"symbol"`
@@ -163,7 +171,7 @@ type Reader interface {
 	GetCallers(ctx context.Context, uid string, maxDepth, limit, offset int) ([]TraversalHit, int, error)
 	GetCallees(ctx context.Context, uid string, maxDepth, limit, offset int) ([]TraversalHit, int, error)
 	FindCallChains(ctx context.Context, startUID, endUID string, maxDepth, limit, offset int) ([]CallChain, int, error)
-	FindDeadCode(ctx context.Context, req DeadCodeQuery) ([]SymbolRecord, int, error)
+	FindDeadCode(ctx context.Context, req DeadCodeQuery) (DeadCodeResult, error)
 	TopHubs(ctx context.Context, limit int) ([]HubRecord, error)
 	ModuleClusters(ctx context.Context, limit int) ([]ModuleCluster, error)
 	Status(ctx context.Context) (IndexStatus, error)

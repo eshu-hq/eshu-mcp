@@ -365,3 +365,74 @@ func TestCompilerGoMixedWithSCIPStaysDerivedAndPreservesSCIPOnWire(t *testing.T)
 		}
 	}
 }
+
+func TestFindDeadCodeSymbolRootsExclusionV2AndV1(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	t.Run("v2 symbol_roots shrinks dead code, stays derived, and reports excluded count", func(t *testing.T) {
+		store, wtRoot := createV2LocalQuerySQLite(t, [][4]string{
+			{"uid:Entry", "uid:LocalHelper", "pkg/a.go", localsqlite.ResolutionCompilerGo},
+			{"uid:LocalHelper", "uid:Target", "pkg/a.go", localsqlite.ResolutionCompilerGo},
+		}, []string{"uid:RootedDead"})
+		svc := NewService(store, WithWorktreeRoot(wtRoot), WithGoASTExactProven(true))
+
+		env, err := svc.Execute(ctx, ToolFindDeadCode, map[string]any{"limit": 20})
+		if err != nil || env.Error != nil {
+			t.Fatalf("find_dead_code(v2) = (%+v, %v)", env, err)
+		}
+		if env.Truth.Level != wirecontract.TruthLevelDerived {
+			t.Errorf("find_dead_code(v2) truth.level = %q, want derived", env.Truth.Level)
+		}
+		if !strings.Contains(env.Truth.Reason, "excluded 1 symbol_roots") {
+			t.Errorf("find_dead_code(v2) truth.reason = %q, want excluded 1 symbol_roots", env.Truth.Reason)
+		}
+		data, ok := env.Data.(DeadCodeData)
+		if !ok {
+			t.Fatalf("find_dead_code(v2) data type = %T, want DeadCodeData", env.Data)
+		}
+		for _, item := range data.Items {
+			if item.UID == "uid:RootedDead" {
+				t.Errorf("find_dead_code(v2) failed to exclude symbol_roots candidate %s", item.UID)
+			}
+		}
+		foundTrueDead := false
+		for _, item := range data.Items {
+			if item.UID == "uid:TrueDead" {
+				foundTrueDead = true
+			}
+		}
+		if !foundTrueDead {
+			t.Errorf("find_dead_code(v2) missing unrooted dead symbol uid:TrueDead: %+v", data.Items)
+		}
+		// Entry and TrueDead remain (LocalHelper and Target have callers, RootedDead is in symbol_roots).
+		if data.Total != 2 {
+			t.Errorf("find_dead_code(v2) total = %d, want 2 (Entry, TrueDead)", data.Total)
+		}
+	})
+
+	t.Run("v1 DB without symbol_roots continues working cleanly", func(t *testing.T) {
+		store, wtRoot := createLocalQueryTestSQLite(t, [][4]string{
+			{"uid:A", "uid:B", "pkg/a.go", localsqlite.ResolutionSameFile},
+		}, "")
+		svc := NewService(store, WithWorktreeRoot(wtRoot), WithGoASTExactProven(true))
+
+		env, err := svc.Execute(ctx, ToolFindDeadCode, map[string]any{"limit": 20})
+		if err != nil || env.Error != nil {
+			t.Fatalf("find_dead_code(v1) = (%+v, %v)", env, err)
+		}
+		if env.Truth.Level != wirecontract.TruthLevelDerived {
+			t.Errorf("find_dead_code(v1) truth.level = %q, want derived", env.Truth.Level)
+		}
+		if strings.Contains(env.Truth.Reason, "symbol_roots") {
+			t.Errorf("find_dead_code(v1) truth.reason unexpectedly mentions symbol_roots: %q", env.Truth.Reason)
+		}
+		data, ok := env.Data.(DeadCodeData)
+		if !ok {
+			t.Fatalf("find_dead_code(v1) data type = %T, want DeadCodeData", env.Data)
+		}
+		if data.Total != 2 {
+			t.Errorf("find_dead_code(v1) total = %d, want 2 (FuncA, FuncC)", data.Total)
+		}
+	})
+}

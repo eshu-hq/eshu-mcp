@@ -155,20 +155,21 @@ func (s *Store) SymbolsByFileRanges(ctx context.Context, relPath string, ranges 
 }
 
 // FindDeadCode returns function/method candidates with zero incoming CALLS or
-// REFERENCES edges, excluding standard entrypoints, tests, and configured
-// decorator matches. Offset is bounded to [0, 2499].
-func (s *Store) FindDeadCode(ctx context.Context, req DeadCodeQuery) ([]SymbolRecord, int, error) {
+// REFERENCES edges, excluding standard entrypoints, tests, configured
+// decorator matches, and (on v2 databases) symbols recorded in symbol_roots.
+// Offset is bounded to [0, 2499].
+func (s *Store) FindDeadCode(ctx context.Context, req DeadCodeQuery) (DeadCodeResult, error) {
 	s.queriesTotal.Add(1)
 	worktreeID, err := s.requireWorktreeID(ctx)
 	if err != nil {
-		return nil, 0, err
+		return DeadCodeResult{}, err
 	}
 
 	if req.Offset < 0 {
 		req.Offset = 0
 	}
 	if req.Offset > maxDeadCodeOffset {
-		return nil, 0, fmt.Errorf("find dead code: offset %d exceeds maximum %d", req.Offset, maxDeadCodeOffset)
+		return DeadCodeResult{}, fmt.Errorf("find dead code: offset %d exceeds maximum %d", req.Offset, maxDeadCodeOffset)
 	}
 
 	limit := clampPositive(req.Limit, defaultDeadCodeLimit, maxDeadCodeLimit)
@@ -176,7 +177,7 @@ func (s *Store) FindDeadCode(ctx context.Context, req DeadCodeQuery) ([]SymbolRe
 		limit = maxDeadCodeScan - req.Offset
 	}
 
-	whereClauses := []string{
+	baseClauses := []string{
 		`n.worktree_id = ?`,
 		`n.kind IN ('function', 'method')`,
 		`n.is_test = 0`,
@@ -208,8 +209,21 @@ func (s *Store) FindDeadCode(ctx context.Context, req DeadCodeQuery) ([]SymbolRe
 			continue
 		}
 		pat := "%" + escapeLikePattern(strings.ToLower(dec)) + "%"
-		whereClauses = append(whereClauses, `LOWER(n.signature) NOT LIKE ? ESCAPE '\'`)
+		baseClauses = append(baseClauses, `LOWER(n.signature) NOT LIKE ? ESCAPE '\'`)
 		args = append(args, pat)
+	}
+
+	whereClauses := baseClauses
+	var rootsExcluded int
+	if s.schemaVersion >= 2 {
+		excluded, exErr := s.countExcludedSymbolRoots(ctx, worktreeID, req.ExcludeDecoratedWith)
+		if exErr != nil {
+			return DeadCodeResult{}, exErr
+		}
+		rootsExcluded = excluded
+		whereClauses = append(append([]string(nil), baseClauses...),
+			`NOT EXISTS (SELECT 1 FROM symbol_roots sr WHERE sr.worktree_id = n.worktree_id AND sr.uid = n.uid)`,
+		)
 	}
 
 	whereSQL := strings.Join(whereClauses, " AND ")
@@ -218,13 +232,13 @@ func (s *Store) FindDeadCode(ctx context.Context, req DeadCodeQuery) ([]SymbolRe
 	// #nosec G201 -- whereSQL joins hardcoded predicate literals with ? bind placeholders and integer constant maxDeadCodeScan.
 	countSQL := fmt.Sprintf(`SELECT COUNT(*) FROM (SELECT 1 FROM nodes n INDEXED BY idx_nodes_path_lines WHERE %s LIMIT %d)`, whereSQL, maxDeadCodeScan)
 	if err := s.reader.QueryRowContext(ctx, countSQL, args...).Scan(&total); err != nil {
-		return nil, 0, s.wrapDBErr("count dead code candidates", err)
+		return DeadCodeResult{}, s.wrapDBErr("count dead code candidates", err)
 	}
 	if total > maxDeadCodeScan {
 		total = maxDeadCodeScan
 	}
 	if total == 0 || req.Offset >= total {
-		return nil, total, nil
+		return DeadCodeResult{Total: total, SymbolRootsExcluded: rootsExcluded}, nil
 	}
 
 	// #nosec G202 -- whereSQL joins hardcoded predicate literals with ? bind placeholders only.
@@ -239,9 +253,13 @@ func (s *Store) FindDeadCode(ctx context.Context, req DeadCodeQuery) ([]SymbolRe
 	queryArgs := append(append([]any(nil), args...), limit, req.Offset)
 	records, err := s.querySymbolRecords(ctx, querySQL, queryArgs...)
 	if err != nil {
-		return nil, 0, err
+		return DeadCodeResult{}, err
 	}
-	return records, total, nil
+	return DeadCodeResult{
+		Items:               records,
+		Total:               total,
+		SymbolRootsExcluded: rootsExcluded,
+	}, nil
 }
 
 // Status returns the current persisted state and operator metrics of the store.
