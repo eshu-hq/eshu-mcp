@@ -534,6 +534,29 @@
       "path": "/api/v0/visualizations/derive"
     }
   ],
+  "detect_changes": [
+    {
+      "arguments": {
+        "base_ref": "origin/main",
+        "limit": 10,
+        "max_depth": 3,
+        "repo_id": "eshu-hq/eshu"
+      },
+      "body": {
+        "base_ref": "origin/main",
+        "include_untracked": false,
+        "limit": 10,
+        "max_callers_per_symbol": 15,
+        "max_depth": 3,
+        "offset": 0,
+        "repo_id": "eshu-hq/eshu",
+        "staged": false
+      },
+      "label": "default",
+      "method": "POST",
+      "path": "/api/v0/code/detect-changes"
+    }
+  ],
   "dispatch_cfg_summary": [
     {
       "arguments": {
@@ -1547,6 +1570,25 @@
       "query": {
         "evidence_detail": "handles"
       }
+    }
+  ],
+  "get_repo_map": [
+    {
+      "arguments": {
+        "max_bytes": 4096,
+        "max_clusters": 10,
+        "max_hubs": 10,
+        "repo_id": "eshu-hq/eshu"
+      },
+      "body": {
+        "max_bytes": 4096,
+        "max_clusters": 10,
+        "max_hubs": 10,
+        "repo_id": "eshu-hq/eshu"
+      },
+      "label": "default",
+      "method": "POST",
+      "path": "/api/v0/code/repo-map"
     }
   ],
   "get_repo_story": [

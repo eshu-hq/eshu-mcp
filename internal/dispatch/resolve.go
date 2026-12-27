@@ -16,6 +16,7 @@ import (
 
 	deadcodetools "github.com/eshu-hq/eshu-mcp/internal/dispatch/code/dead"
 	codedivergencetools "github.com/eshu-hq/eshu-mcp/internal/dispatch/code/divergence"
+	codegraphtools "github.com/eshu-hq/eshu-mcp/internal/dispatch/code/graph"
 	codeinteltools "github.com/eshu-hq/eshu-mcp/internal/dispatch/code/intel"
 	codequalitytools "github.com/eshu-hq/eshu-mcp/internal/dispatch/code/quality"
 	contenttools "github.com/eshu-hq/eshu-mcp/internal/dispatch/content"
@@ -75,6 +76,14 @@ func validateDispatchSelectors(toolName string, args map[string]any) error {
 			Tool:    toolName,
 			Fields:  fields,
 			Message: "list_security_alert_reconciliations requires at least one of repository_id, provider, package_id, cve_id, or ghsa_id (provider_state and reconciliation_status are filters only)",
+		}
+	case "detect_changes", "get_repo_map":
+		if strings.TrimSpace(str(args, "repo_id")) == "" {
+			return &routecontract.MissingSelectorError{
+				Tool:    toolName,
+				Fields:  []string{"repo_id"},
+				Message: toolName + " requires repo_id",
+			}
 		}
 	}
 	return nil
@@ -141,6 +150,9 @@ func selectRoute(toolName string, args map[string]any) (*routecontract.Request, 
 		return route, nil
 	}
 	if route, ok := codeFlowRoute(toolName, args); ok {
+		return route, nil
+	}
+	if route, ok := codeGraphRoute(toolName, args); ok {
 		return route, nil
 	}
 	if route, ok := codeIntelRoute(toolName, args); ok {
@@ -352,6 +364,12 @@ func entityResolutionRoute(toolName string, args map[string]any) (*routecontract
 // below for where it lives now.
 func codeIntelRoute(toolName string, args map[string]any) (*routecontract.Request, bool) {
 	return adaptChildRoute(codeinteltools.Route(toolName, routecontract.Arguments(args)))
+}
+
+// codeGraphRoute adapts the hosted code-graph change-impact and repository-map
+// request selection into the root dispatcher's transport route.
+func codeGraphRoute(toolName string, args map[string]any) (*routecontract.Request, bool) {
+	return adaptChildRoute(codegraphtools.Route(toolName, routecontract.Arguments(args)))
 }
 
 // contentRoute adapts the child package's content request selection into
