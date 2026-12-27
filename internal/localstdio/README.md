@@ -10,5 +10,6 @@ Newline-delimited JSON-RPC 2.0 stdio MCP server for `eshu-mcp --transport stdio 
   - `surface`: `core_router` (`detect_changes`, `get_repo_map`, `find_symbol`, `get_callers`, `get_callees`, `find_function_call_chain`, `find_dead_code`, `find_tool`, `call_tool`; `get_index_status` discoverable via `find_tool` and callable directly or via `call_tool`). Also supports `router` and `full`.
   - `shape`: `structured` (also supports `dual` with `application/eshu.envelope+json` embedded resource).
   - `compact`: `true`.
-  - Response byte budget: hard `65536` bytes (64 KiB) with binary-search whole-row trimming (`truth.omissions`, `truth.truncated=true`, `truth.level="partial"`, `data.next_offset`), or `mcp_response_over_budget` if even one row exceeds the budget. `get_repo_map` enforces the `6000`-byte cap.
+  - Response byte budget: hard `65536` bytes (64 KiB) with binary-search whole-row trimming (`truth.omissions`, `truth.truncated=true`, `truth.level="partial"`, `data.next_offset`, and deep-copied `data.analysis.exactness_certified=false` when `analysis` is present), or `mcp_response_over_budget` if even one row exceeds the budget. `get_repo_map` enforces the `6000`-byte cap.
+  - `find_dead_code` schema exposes `scope_prefix` (default `""`) alongside hosted-compatible `exclude_decorated_with`, `fields`, `limit`, and local `offset`.
 - **Operator telemetry**: Atomic counters (`CallsTotal`, `ErrorsTotal`, `BudgetCutsTotal`, `AutoIndexRuns`) plus per-tool latency and budget-cut breakdowns via `MetricsSnapshot()`.

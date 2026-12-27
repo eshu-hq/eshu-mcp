@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/eshu-hq/eshu-mcp/internal/localsqlite"
 	"github.com/eshu-hq/eshu-sdk/wirecontract"
 )
 
@@ -183,111 +182,6 @@ func (s *Service) validateCallChainRequest(
 		return req, nil, envErr
 	}
 	return req, parsedFields, nil
-}
-
-// FindDeadCode returns static dead-code candidates capped at truth.level <= derived.
-func (s *Service) FindDeadCode(
-	ctx context.Context,
-	req FindDeadCodeRequest,
-) (wirecontract.ResponseEnvelope, error) {
-	return s.observe(ToolFindDeadCode, func() (wirecontract.ResponseEnvelope, bool, error) {
-		return s.findDeadCode(ctx, req)
-	})
-}
-
-func (s *Service) findDeadCode(
-	ctx context.Context,
-	req FindDeadCodeRequest,
-) (wirecontract.ResponseEnvelope, bool, error) {
-	if s.reader == nil {
-		return errorEnvelope(ToolFindDeadCode, wirecontract.ErrorCodeBackendUnavailable, "localsqlite reader is not configured", nil), false, nil
-	}
-	if req.Limit == 0 {
-		req.Limit = DefaultDeadCodeLimit
-	}
-	if req.Limit < 1 || req.Limit > MaxDeadCodeLimit {
-		return errorEnvelope(
-			ToolFindDeadCode,
-			wirecontract.ErrorCodeInvalidArgument,
-			fmt.Sprintf("limit must be between 1 and %d", MaxDeadCodeLimit),
-			nil,
-		), false, nil
-	}
-	if req.Offset < 0 || req.Offset > MaxDeadCodeOffset {
-		return errorEnvelope(
-			ToolFindDeadCode,
-			wirecontract.ErrorCodeInvalidArgument,
-			fmt.Sprintf("offset must be between 0 and %d", MaxDeadCodeOffset),
-			nil,
-		), false, nil
-	}
-	parsedFields, err := validateAndParseFields(req.Fields)
-	if err != nil {
-		return errorEnvelope(ToolFindDeadCode, wirecontract.ErrorCodeInvalidArgument, err.Error(), nil), false, nil
-	}
-	if envErr := s.validateRepoID(ctx, ToolFindDeadCode, req.RepoID); envErr != nil {
-		return *envErr, false, nil
-	}
-
-	excluded := nonEmptyStrings(req.ExcludeDecoratedWith)
-	deadRes, err := s.reader.FindDeadCode(ctx, localsqlite.DeadCodeQuery{
-		ExcludeDecoratedWith: excluded,
-		Limit:                req.Limit,
-		Offset:               req.Offset,
-	})
-	if err != nil {
-		env, wrapped := storeErrorEnvelope(ToolFindDeadCode, "find_dead_code", err)
-		return env, false, wrapped
-	}
-	items := deadRes.Items
-	total := deadRes.Total
-
-	freshness, status, envErr, err := s.readFreshnessAndStatus(ctx, ToolFindDeadCode)
-	if err != nil {
-		return envErr, false, err
-	}
-
-	var evidence extractorEvidence
-	for _, item := range items {
-		evidence.add(item.Extractor)
-	}
-	eff := evidence.effective(status.Extractors)
-	basis := evidence.basis(status.Extractors)
-	level := wirecontract.TruthLevelDerived
-	if isFreshnessStaleOrUnavailable(freshness.State) {
-		level = wirecontract.TruthLevelFallback
-	}
-	rootsSuffix := ""
-	if deadRes.SymbolRootsExcluded > 0 || status.SchemaVersion >= 2 {
-		rootsSuffix = fmt.Sprintf("; excluded %d symbol_roots candidate(s)", deadRes.SymbolRootsExcluded)
-	}
-	reason := fmt.Sprintf(
-		"static dead-code candidates from %s cannot rule out dynamic dispatch; blind spots: %s%s%s",
-		describeCallGraphBasis(eff),
-		deadCodeBlindSpotSummary,
-		rootsSuffix,
-		freshnessReasonSuffix(freshness),
-	)
-	truth := newTruthEnvelope(ToolFindDeadCode, level, basis, freshness, reason)
-
-	nextOff, truncated := nextOffsetPtr(req.Offset, len(items), total)
-	data := DeadCodeData{
-		Store:                StoreKindSQLite,
-		ExcludeDecoratedWith: excluded,
-		Items:                nonNilSymbols(items),
-		Count:                len(items),
-		Total:                total,
-		Limit:                req.Limit,
-		Offset:               req.Offset,
-		Truncated:            truncated,
-		NextOffset:           nextOff,
-	}
-	projected, err := projectDataList(data, "items", parsedFields)
-	if err != nil {
-		env, wrapped := storeErrorEnvelope(ToolFindDeadCode, "project_fields", err)
-		return env, false, wrapped
-	}
-	return wirecontract.ResponseEnvelope{Data: projected, Truth: truth}, false, nil
 }
 
 // GetIndexStatus returns live SQLite index health, freshness, and query metrics.

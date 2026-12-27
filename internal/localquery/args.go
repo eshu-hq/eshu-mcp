@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"path"
 	"sort"
 	"strings"
 )
@@ -251,13 +252,19 @@ func decodeCallChainArgs(args map[string]any) (FindFunctionCallChainRequest, err
 
 func decodeDeadCodeArgs(args map[string]any) (FindDeadCodeRequest, error) {
 	allowed := map[string]struct{}{
-		"exclude_decorated_with": {}, "limit": {}, "offset": {}, "fields": {}, "repo_id": {},
+		"scope_prefix": {}, "exclude_decorated_with": {}, "limit": {}, "offset": {}, "fields": {}, "repo_id": {},
 	}
 	if err := rejectUnknownArgs(args, allowed); err != nil {
 		return FindDeadCodeRequest{}, err
 	}
 	var req FindDeadCodeRequest
 	var err error
+	if req.ScopePrefix, _, err = argString(args, "scope_prefix"); err != nil {
+		return FindDeadCodeRequest{}, err
+	}
+	if req.ScopePrefix, err = validateAndNormalizeScopePrefix(req.ScopePrefix); err != nil {
+		return FindDeadCodeRequest{}, err
+	}
 	if req.ExcludeDecoratedWith, err = argStringSlice(args, "exclude_decorated_with"); err != nil {
 		return FindDeadCodeRequest{}, err
 	}
@@ -274,6 +281,25 @@ func decodeDeadCodeArgs(args map[string]any) (FindDeadCodeRequest, error) {
 		return FindDeadCodeRequest{}, err
 	}
 	return req, nil
+}
+
+func validateAndNormalizeScopePrefix(raw string) (string, error) {
+	s := strings.TrimSpace(strings.ReplaceAll(raw, "\\", "/"))
+	if s == "" {
+		return "", nil
+	}
+	for seg := range strings.SplitSeq(s, "/") {
+		if seg == ".." {
+			return "", fmt.Errorf("%w: scope_prefix must not contain '..' path-traversal segments", errInvalidArg)
+		}
+	}
+	cleaned := path.Clean(s)
+	cleaned = strings.TrimPrefix(cleaned, "/")
+	cleaned = strings.TrimPrefix(cleaned, "./")
+	if cleaned == "." {
+		return "", nil
+	}
+	return cleaned, nil
 }
 
 func decodeIndexStatusArgs(args map[string]any) (GetIndexStatusRequest, error) {

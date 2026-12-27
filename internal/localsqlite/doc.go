@@ -11,7 +11,10 @@
 // ([ErrNotIndexed]) or schema version / required-table mismatches
 // ([ErrSchemaMismatch]), tracks path-wide SCIP call-edge provenance across
 // recursive CTE traversals (never conflating storage-only [ResolutionCompilerGo]
-// with SCIP) and `scip_covered_files:<worktree_id>` metadata, and executes
-// bounded queries plus read-only working-tree freshness verification across
-// go_ast, tree_sitter, lexical, and scip extractors.
+// with SCIP) and `scip_covered_files:<worktree_id>` metadata, loads consistent
+// Schema v2 dead-code snapshots inside a single read-only SQLite transaction
+// ([Store.LoadDeadCodeSnapshot], failing closed on corrupt meta JSON), and
+// executes bounded queries (including scope-filtered [Store.FindDeadCode]) plus
+// read-only working-tree freshness verification across go_ast, tree_sitter,
+// lexical, and scip extractors.
 package localsqlite

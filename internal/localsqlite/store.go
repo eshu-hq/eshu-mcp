@@ -101,6 +101,10 @@ type Store struct {
 
 	queriesTotal atomic.Int64
 	busyRetries  atomic.Int64
+
+	// deadCodeSnapshotReadHook is a test-only seam invoked inside the read-only
+	// LoadDeadCodeSnapshot transaction between reading files and file_exactness.
+	deadCodeSnapshotReadHook func()
 }
 
 // Open opens an existing SQLite v1 or v2 code-graph database strictly

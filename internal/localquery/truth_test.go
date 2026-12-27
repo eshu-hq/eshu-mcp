@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/eshu-hq/eshu-mcp/internal/localsqlite"
+	"github.com/eshu-hq/eshu-sdk/runtimecontract/exactdeadcode"
 	"github.com/eshu-hq/eshu-sdk/wirecontract"
 )
 
@@ -23,6 +24,8 @@ type stubReader struct {
 	chains              []localsqlite.CallChain
 	deadCode            []localsqlite.SymbolRecord
 	symbolRootsExcluded int
+	deadCodeSnapshot    exactdeadcode.Snapshot
+	snapshotErr         error
 	hubs                []localsqlite.HubRecord
 	clusters            []localsqlite.ModuleCluster
 	err                 error
@@ -94,6 +97,16 @@ func (r *stubReader) FindDeadCode(_ context.Context, _ localsqlite.DeadCodeQuery
 		Total:               len(r.deadCode),
 		SymbolRootsExcluded: r.symbolRootsExcluded,
 	}, nil
+}
+
+func (r *stubReader) LoadDeadCodeSnapshot(_ context.Context) (exactdeadcode.Snapshot, error) {
+	if r.snapshotErr != nil {
+		return exactdeadcode.Snapshot{}, r.snapshotErr
+	}
+	if r.err != nil {
+		return exactdeadcode.Snapshot{}, r.err
+	}
+	return r.deadCodeSnapshot, nil
 }
 
 func (r *stubReader) TopHubs(_ context.Context, _ int) ([]localsqlite.HubRecord, error) {
