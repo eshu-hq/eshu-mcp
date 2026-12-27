@@ -281,11 +281,23 @@ func TestC38PerLanguageParityTruthPromotion(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
-	if langs := ParityProvenTreeSitterLanguages(); len(langs) != 0 {
-		t.Fatalf("default ParityProvenTreeSitterLanguages() = %v, want empty until DEFER-5 sync", langs)
+	wantDefault := []string{"java", "javascript", "kotlin", "python", "ruby", "rust", "typescript"}
+	langs := ParityProvenTreeSitterLanguages()
+	if len(langs) != len(wantDefault) {
+		t.Fatalf("default ParityProvenTreeSitterLanguages() = %v, want %v", langs, wantDefault)
 	}
-	if IsTreeSitterParityProven("typescript") {
-		t.Fatal("IsTreeSitterParityProven(typescript) = true by default, want false")
+	for i := range wantDefault {
+		if langs[i] != wantDefault[i] {
+			t.Fatalf("default ParityProvenTreeSitterLanguages()[%d] = %q, want %q", i, langs[i], wantDefault[i])
+		}
+		if !IsTreeSitterParityProven(wantDefault[i]) {
+			t.Fatalf("IsTreeSitterParityProven(%q) = false, want true", wantDefault[i])
+		}
+	}
+	for _, unproven := range []string{"c", "cpp", "csharp", "php", "swift", ""} {
+		if IsTreeSitterParityProven(unproven) {
+			t.Fatalf("IsTreeSitterParityProven(%q) = true by default, want false", unproven)
+		}
 	}
 
 	tsSym := localsqlite.SymbolRecord{UID: "app.ts:fn:Greet", Path: "app.ts", Name: "Greet", Qualified: "app.Greet", Kind: "function", Language: "typescript", Extractor: localsqlite.ExtractorTreeSitter, StartLine: 1, EndLine: 5}

@@ -138,9 +138,35 @@ func TestTruthHonestyAcrossExtractors(t *testing.T) {
 		}
 	})
 
-	t.Run("tree_sitter only stays derived and never mentions go/ast", func(t *testing.T) {
+	t.Run("unproven tree_sitter language stays derived and never mentions go/ast", func(t *testing.T) {
 		r := &stubReader{
-			status:    localsqlite.IndexStatus{Store: "sqlite", Extractors: []string{localsqlite.ExtractorTreeSitter}},
+			status:    localsqlite.IndexStatus{Store: "sqlite", Languages: []string{"swift"}, Extractors: []string{localsqlite.ExtractorTreeSitter}},
+			freshness: localsqlite.FreshnessReport{State: "fresh"},
+			symbols: []localsqlite.SymbolRecord{
+				{UID: "app.swift:function:Greet", Path: "app.swift", Name: "Greet", Qualified: "app.Greet", Kind: "function", Language: "swift", Extractor: localsqlite.ExtractorTreeSitter, StartLine: 1, EndLine: 5},
+			},
+		}
+		svc := NewService(r, WithGoASTExactProven(true))
+		for _, sym := range []string{"Greet", "MissingZeroHit"} {
+			env, err := svc.Execute(ctx, ToolFindSymbol, map[string]any{"symbol": sym})
+			if err != nil || env.Error != nil {
+				t.Fatalf("Execute(find_symbol %s) = (%+v, %v)", sym, env, err)
+			}
+			if env.Truth.Level != wirecontract.TruthLevelDerived {
+				t.Fatalf("unproven tree_sitter find_symbol(%s) level = %q, want derived", sym, env.Truth.Level)
+			}
+			if env.Truth.Basis != wirecontract.TruthBasisSemanticFacts {
+				t.Fatalf("unproven tree_sitter find_symbol(%s) basis = %q, want semantic_facts", sym, env.Truth.Basis)
+			}
+			if strings.Contains(strings.ToLower(env.Truth.Reason), "go/ast") {
+				t.Fatalf("unproven tree_sitter find_symbol(%s) reason falsely mentions go/ast: %q", sym, env.Truth.Reason)
+			}
+		}
+	})
+
+	t.Run("parity-proven tree_sitter language promotes find_symbol to exact without mentioning go/ast", func(t *testing.T) {
+		r := &stubReader{
+			status:    localsqlite.IndexStatus{Store: "sqlite", Languages: []string{"typescript"}, Extractors: []string{localsqlite.ExtractorTreeSitter}},
 			freshness: localsqlite.FreshnessReport{State: "fresh"},
 			symbols: []localsqlite.SymbolRecord{
 				{UID: "app.ts:function:Greet", Path: "app.ts", Name: "Greet", Qualified: "app.Greet", Kind: "function", Language: "typescript", Extractor: localsqlite.ExtractorTreeSitter, StartLine: 1, EndLine: 5},
@@ -152,14 +178,14 @@ func TestTruthHonestyAcrossExtractors(t *testing.T) {
 			if err != nil || env.Error != nil {
 				t.Fatalf("Execute(find_symbol %s) = (%+v, %v)", sym, env, err)
 			}
-			if env.Truth.Level != wirecontract.TruthLevelDerived {
-				t.Fatalf("tree_sitter find_symbol(%s) level = %q, want derived", sym, env.Truth.Level)
+			if env.Truth.Level != wirecontract.TruthLevelExact {
+				t.Fatalf("proven tree_sitter find_symbol(%s) level = %q, want exact", sym, env.Truth.Level)
 			}
 			if env.Truth.Basis != wirecontract.TruthBasisSemanticFacts {
-				t.Fatalf("tree_sitter find_symbol(%s) basis = %q, want semantic_facts", sym, env.Truth.Basis)
+				t.Fatalf("proven tree_sitter find_symbol(%s) basis = %q, want semantic_facts", sym, env.Truth.Basis)
 			}
 			if strings.Contains(strings.ToLower(env.Truth.Reason), "go/ast") {
-				t.Fatalf("tree_sitter find_symbol(%s) reason falsely mentions go/ast: %q", sym, env.Truth.Reason)
+				t.Fatalf("proven tree_sitter find_symbol(%s) reason falsely mentions go/ast: %q", sym, env.Truth.Reason)
 			}
 		}
 	})
