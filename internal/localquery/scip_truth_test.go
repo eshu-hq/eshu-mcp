@@ -281,7 +281,7 @@ func TestC38PerLanguageParityTruthPromotion(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
-	wantDefault := []string{"java", "javascript", "kotlin", "python", "ruby", "rust", "typescript"}
+	wantDefault := []string{"java", "javascript", "python", "ruby", "typescript"}
 	langs := ParityProvenTreeSitterLanguages()
 	if len(langs) != len(wantDefault) {
 		t.Fatalf("default ParityProvenTreeSitterLanguages() = %v, want %v", langs, wantDefault)
@@ -294,7 +294,7 @@ func TestC38PerLanguageParityTruthPromotion(t *testing.T) {
 			t.Fatalf("IsTreeSitterParityProven(%q) = false, want true", wantDefault[i])
 		}
 	}
-	for _, unproven := range []string{"c", "cpp", "csharp", "php", "swift", ""} {
+	for _, unproven := range []string{"c", "cpp", "csharp", "kotlin", "php", "rust", "swift", ""} {
 		if IsTreeSitterParityProven(unproven) {
 			t.Fatalf("IsTreeSitterParityProven(%q) = true by default, want false", unproven)
 		}

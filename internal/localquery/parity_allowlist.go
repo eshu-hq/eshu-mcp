@@ -10,18 +10,16 @@ import (
 
 // defaultParityProvenTreeSitterLanguages holds the normalized lowercase names
 // of tree-sitter languages whose local symbol extraction has empirically passed
-// C3.8 differential parity verification against Eshu's canonical parser
-// (eshu-hq/eshu#13404; typescript covers both .ts and .tsx).
+// exact kind-for-kind C3.8 differential parity verification against Eshu's
+// canonical parser (eshu-hq/eshu#13404; typescript covers both .ts and .tsx).
 //
-// Languages excluded pending upstream parser alignment (c, cpp, csharp, php,
-// swift) stay capped at truth.level = "derived".
+// Languages excluded pending upstream parser alignment (c, cpp, csharp, kotlin,
+// php, rust, swift) stay capped at truth.level = "derived".
 var defaultParityProvenTreeSitterLanguages = map[string]struct{}{
 	"java":       {},
 	"javascript": {},
-	"kotlin":     {},
 	"python":     {},
 	"ruby":       {},
-	"rust":       {},
 	"typescript": {},
 }
 
