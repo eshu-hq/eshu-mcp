@@ -249,7 +249,7 @@ func (s *Store) Status(ctx context.Context) (IndexStatus, error) {
 	s.queriesTotal.Add(1)
 	status := IndexStatus{
 		Store:         "sqlite",
-		SchemaVersion: SchemaVersion,
+		SchemaVersion: s.schemaVersion,
 		WorktreeID:    s.WorktreeID(),
 		WorktreeRoot:  s.WorktreeRoot(),
 		Metrics:       s.Metrics(),

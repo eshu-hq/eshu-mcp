@@ -73,9 +73,7 @@ func (s *Service) findFunctionCallChain(
 			evidence.add(node.Extractor)
 		}
 		for _, m := range ch.ResolutionMethods {
-			if strings.TrimSpace(m) == localsqlite.ResolutionSCIP {
-				evidence.add(localsqlite.ExtractorSCIP)
-			}
+			evidence.addEdgeResolution(m, false)
 		}
 	}
 	nextOff, truncated := nextOffsetPtr(normalized.Offset, len(chains), total)
@@ -103,7 +101,7 @@ func (s *Service) findFunctionCallChain(
 		StartUID:   startUID,
 		EndUID:     endUID,
 		MaxDepth:   normalized.MaxDepth,
-		Chains:     nonNilChains(chains),
+		Chains:     normalizeCallChainsForWire(chains),
 		Count:      len(chains),
 		Total:      total,
 		Limit:      normalized.Limit,

@@ -10,9 +10,14 @@ import (
 	"github.com/eshu-hq/eshu-sdk/wirecontract/codegraph"
 )
 
-// SchemaVersion is the SQLite PRAGMA user_version expected by this reader.
-// Any mismatch fails closed with ErrSchemaMismatch.
-const SchemaVersion = 1
+// Supported SQLite PRAGMA user_version range for the local code-graph reader.
+// Any version outside [MinSchemaVersion, MaxSchemaVersion] or missing required
+// tables fails closed with ErrSchemaMismatch.
+const (
+	MinSchemaVersion = 1
+	MaxSchemaVersion = 2
+	SchemaVersion    = MaxSchemaVersion
+)
 
 // Extractor constants identify how facts for a file or symbol were produced.
 const (
@@ -38,6 +43,12 @@ const (
 	ResolutionScopeUniqueName = codegraph.ResolutionScopeUniqueName
 	ResolutionRepoUniqueName  = codegraph.ResolutionRepoUniqueName
 	ResolutionSCIP            = codegraph.ResolutionSCIP
+
+	// ResolutionCompilerGo is a storage-only resolution_method written to
+	// SQLite v2 databases by `eshu local index --go-typecheck` (go/types +
+	// SSA/RTA). It is NOT a wire value and must be normalized before leaving
+	// localquery onto any MCP/wirecontract response.
+	ResolutionCompilerGo = "compiler_go"
 )
 
 // Typed sentinel errors surfaced by localsqlite (always wrapped with %w).

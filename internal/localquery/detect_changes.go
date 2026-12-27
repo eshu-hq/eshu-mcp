@@ -251,9 +251,7 @@ func (s *Service) buildChangeImpacts(
 		tests := make([]TraversalHit, 0)
 		for _, hit := range hits {
 			evidence.add(hit.Symbol.Extractor)
-			if hit.AllHopsSCIP || hit.ResolutionMethod == localsqlite.ResolutionSCIP {
-				evidence.add(localsqlite.ExtractorSCIP)
-			}
+			evidence.addEdgeResolution(hit.ResolutionMethod, hit.AllHopsSCIP)
 			cgHit := toLocalCodegraphTraversalHit(hit, sym.Path)
 			if hit.Symbol.IsTest {
 				tests = append(tests, cgHit)

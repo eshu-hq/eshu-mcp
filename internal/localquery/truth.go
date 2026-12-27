@@ -19,6 +19,7 @@ type extractorEvidence struct {
 	hasTreeSitter bool
 	hasLexical    bool
 	hasSCIP       bool
+	hasCompilerGo bool
 }
 
 func (e *extractorEvidence) add(extractor string) {
@@ -34,6 +35,16 @@ func (e *extractorEvidence) add(extractor string) {
 	}
 }
 
+func (e *extractorEvidence) addEdgeResolution(method string, allHopsSCIP bool) {
+	trimmed := strings.TrimSpace(method)
+	switch {
+	case allHopsSCIP || trimmed == localsqlite.ResolutionSCIP:
+		e.hasSCIP = true
+	case trimmed == localsqlite.ResolutionCompilerGo:
+		e.hasCompilerGo = true
+	}
+}
+
 func (e *extractorEvidence) addAll(extractors []string) {
 	for _, ext := range extractors {
 		e.add(ext)
@@ -41,7 +52,7 @@ func (e *extractorEvidence) addAll(extractors []string) {
 }
 
 func (e *extractorEvidence) empty() bool {
-	return !e.hasGoAST && !e.hasTreeSitter && !e.hasLexical && !e.hasSCIP
+	return !e.hasGoAST && !e.hasTreeSitter && !e.hasLexical && !e.hasSCIP && !e.hasCompilerGo
 }
 
 func (e extractorEvidence) effective(fallbackExtractors []string) extractorEvidence {
@@ -55,7 +66,7 @@ func (e extractorEvidence) effective(fallbackExtractors []string) extractorEvide
 
 func (e extractorEvidence) basis(fallbackExtractors []string) wirecontract.TruthBasis {
 	eff := e.effective(fallbackExtractors)
-	hasSemantic := eff.hasGoAST || eff.hasTreeSitter || eff.hasSCIP
+	hasSemantic := eff.hasGoAST || eff.hasTreeSitter || eff.hasSCIP || eff.hasCompilerGo
 	switch {
 	case hasSemantic && !eff.hasLexical:
 		return wirecontract.TruthBasisSemanticFacts
@@ -68,6 +79,16 @@ func (e extractorEvidence) basis(fallbackExtractors []string) wirecontract.Truth
 
 func describeCallGraphBasis(eff extractorEvidence) string {
 	switch {
+	case eff.hasCompilerGo && eff.hasSCIP && eff.hasLexical:
+		return "mixed SCIP, compiler_go (go/types + SSA/RTA) edges, and lexical call-graph extractors"
+	case eff.hasCompilerGo && eff.hasSCIP:
+		return "SCIP and compiler_go (go/types + SSA/RTA) edges"
+	case eff.hasCompilerGo && eff.hasLexical:
+		return "mixed compiler_go (go/types + SSA/RTA) edges and lexical extractor"
+	case eff.hasCompilerGo && eff.hasTreeSitter:
+		return "compiler_go (go/types + SSA/RTA) edges and tree-sitter syntax extractors"
+	case eff.hasCompilerGo:
+		return "compiler_go (go/types + SSA/RTA) edges"
 	case eff.hasSCIP && !eff.hasGoAST && !eff.hasTreeSitter && !eff.hasLexical:
 		return "SCIP compiler-indexed call-graph edges"
 	case eff.hasSCIP && !eff.hasLexical:
@@ -246,7 +267,7 @@ func normalizeLocalCodegraphResolutionMethod(method, sourcePath, targetPath stri
 		localsqlite.ResolutionScopeUniqueName,
 		localsqlite.ResolutionRepoUniqueName:
 		return trimmed
-	case localsqlite.ResolutionSCIP:
+	case localsqlite.ResolutionSCIP, localsqlite.ResolutionCompilerGo:
 		if sourcePath != "" && sourcePath == targetPath {
 			return localsqlite.ResolutionSameFile
 		}
@@ -254,6 +275,62 @@ func normalizeLocalCodegraphResolutionMethod(method, sourcePath, targetPath stri
 	default:
 		return trimmed
 	}
+}
+
+// normalizeStorageOnlyResolutionMethod maps storage-only resolution methods
+// (such as ResolutionCompilerGo) onto canonical wire values while preserving
+// wire-valid values like ResolutionSCIP for traversal and call-chain tools.
+func normalizeStorageOnlyResolutionMethod(method, sourcePath, targetPath string) string {
+	trimmed := strings.TrimSpace(method)
+	if trimmed == localsqlite.ResolutionCompilerGo {
+		if sourcePath != "" && sourcePath == targetPath {
+			return localsqlite.ResolutionSameFile
+		}
+		return localsqlite.ResolutionImportBinding
+	}
+	return trimmed
+}
+
+func symbolPath(sym *localsqlite.SymbolRecord) string {
+	if sym == nil {
+		return ""
+	}
+	return sym.Path
+}
+
+func normalizeTraversalHitsForWire(hits []localsqlite.TraversalHit, targetPath string) []localsqlite.TraversalHit {
+	if len(hits) == 0 {
+		return []localsqlite.TraversalHit{}
+	}
+	out := make([]localsqlite.TraversalHit, len(hits))
+	for i, h := range hits {
+		h.ResolutionMethod = normalizeStorageOnlyResolutionMethod(h.ResolutionMethod, h.Symbol.Path, targetPath)
+		out[i] = h
+	}
+	return out
+}
+
+func normalizeCallChainsForWire(chains []localsqlite.CallChain) []localsqlite.CallChain {
+	if len(chains) == 0 {
+		return []localsqlite.CallChain{}
+	}
+	out := make([]localsqlite.CallChain, len(chains))
+	for i, ch := range chains {
+		methods := make([]string, len(ch.ResolutionMethods))
+		for j, m := range ch.ResolutionMethods {
+			var srcPath, dstPath string
+			if j < len(ch.Nodes) {
+				srcPath = ch.Nodes[j].Path
+			}
+			if j+1 < len(ch.Nodes) {
+				dstPath = ch.Nodes[j+1].Path
+			}
+			methods[j] = normalizeStorageOnlyResolutionMethod(m, srcPath, dstPath)
+		}
+		ch.ResolutionMethods = methods
+		out[i] = ch
+	}
+	return out
 }
 
 func buildTruthFreshness(report localsqlite.FreshnessReport, now time.Time) wirecontract.TruthFreshness {

@@ -23,6 +23,28 @@ import (
 
 const defaultBusyTimeoutMS = 5000
 
+var (
+	requiredTablesV1 = []string{
+		"meta",
+		"worktrees",
+		"files",
+		"nodes",
+		"edges",
+		"raw_refs",
+	}
+	requiredTablesV2 = []string{
+		"meta",
+		"worktrees",
+		"files",
+		"nodes",
+		"edges",
+		"raw_refs",
+		"file_exactness",
+		"exactness_blockers",
+		"symbol_roots",
+	}
+)
+
 // Compile-time check that *Store satisfies Reader.
 var _ Reader = (*Store)(nil)
 
@@ -64,10 +86,11 @@ func WithLogger(logger *slog.Logger) Option {
 	}
 }
 
-// Store is a pure-Go, strictly read-only SQLite v1 code-graph reader.
+// Store is a pure-Go, strictly read-only SQLite (v1/v2) code-graph reader.
 type Store struct {
 	dbPath        string
 	busyTimeoutMS int
+	schemaVersion int
 	reader        *sql.DB
 	logger        *slog.Logger
 
@@ -80,9 +103,9 @@ type Store struct {
 	busyRetries  atomic.Int64
 }
 
-// Open opens an existing SQLite v1 code-graph database strictly read-only.
-// Missing databases fail closed with ErrNotIndexed; schema version mismatches
-// fail closed with ErrSchemaMismatch.
+// Open opens an existing SQLite v1 or v2 code-graph database strictly
+// read-only. Missing databases fail closed with ErrNotIndexed; unsupported
+// schema versions or missing required tables fail closed with ErrSchemaMismatch.
 func Open(ctx context.Context, dbPath string, opts ...Option) (*Store, error) {
 	trimmedPath := strings.TrimSpace(dbPath)
 	if trimmedPath == "" {
@@ -132,29 +155,24 @@ func Open(ctx context.Context, dbPath string, opts ...Option) (*Store, error) {
 		return nil, wrapOpenErr("ping sqlite reader", err)
 	}
 
-	userVersion, tableCount, err := inspectSchemaState(ctx, db)
+	userVersion, tables, err := inspectSchemaState(ctx, db)
 	if err != nil {
 		if closeErr := db.Close(); closeErr != nil {
 			cfg.logger.Warn("close sqlite reader after schema inspect failure", "error", closeErr)
 		}
 		return nil, wrapOpenErr("inspect localsqlite schema", err)
 	}
-	if userVersion != SchemaVersion || tableCount == 0 {
+	if err := validateSchemaState(userVersion, tables); err != nil {
 		if closeErr := db.Close(); closeErr != nil {
 			cfg.logger.Warn("close sqlite reader after schema mismatch", "error", closeErr)
 		}
-		return nil, fmt.Errorf(
-			"%w: found user_version=%d (tables=%d), expected %d",
-			ErrSchemaMismatch,
-			userVersion,
-			tableCount,
-			SchemaVersion,
-		)
+		return nil, err
 	}
 
 	s := &Store{
 		dbPath:        absDBPath,
 		busyTimeoutMS: cfg.busyTimeoutMS,
+		schemaVersion: userVersion,
 		reader:        db,
 		logger:        cfg.logger,
 		worktreeID:    cfg.identity.WorktreeID,
@@ -200,17 +218,69 @@ func buildReadOnlyDSN(dbPath string, busyTimeoutMS int) string {
 	return uri.String()
 }
 
-func inspectSchemaState(ctx context.Context, db *sql.DB) (userVersion int, tableCount int, err error) {
+func inspectSchemaState(ctx context.Context, db *sql.DB) (userVersion int, tables map[string]struct{}, err error) {
 	if err = db.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&userVersion); err != nil {
-		return 0, 0, fmt.Errorf("read user_version: %w", err)
+		return 0, nil, fmt.Errorf("read user_version: %w", err)
 	}
-	if err = db.QueryRowContext(
+	rows, err := db.QueryContext(
 		ctx,
-		`SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`,
-	).Scan(&tableCount); err != nil {
-		return 0, 0, fmt.Errorf("count tables: %w", err)
+		`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'`,
+	)
+	if err != nil {
+		return 0, nil, fmt.Errorf("list tables: %w", err)
 	}
-	return userVersion, tableCount, nil
+	defer func() {
+		if closeErr := rows.Close(); closeErr != nil && err == nil {
+			err = fmt.Errorf("close table list rows: %w", closeErr)
+		}
+	}()
+
+	tables = make(map[string]struct{})
+	for rows.Next() {
+		var name string
+		if scanErr := rows.Scan(&name); scanErr != nil {
+			return 0, nil, fmt.Errorf("scan table name: %w", scanErr)
+		}
+		tables[name] = struct{}{}
+	}
+	if iterErr := rows.Err(); iterErr != nil {
+		return 0, nil, fmt.Errorf("iterate table list: %w", iterErr)
+	}
+	return userVersion, tables, nil
+}
+
+func validateSchemaState(userVersion int, tables map[string]struct{}) error {
+	var required []string
+	switch userVersion {
+	case 1:
+		required = requiredTablesV1
+	case 2:
+		required = requiredTablesV2
+	default:
+		return fmt.Errorf(
+			"%w: found user_version=%d, supported range is [%d, %d]",
+			ErrSchemaMismatch,
+			userVersion,
+			MinSchemaVersion,
+			MaxSchemaVersion,
+		)
+	}
+
+	var missing []string
+	for _, tbl := range required {
+		if _, ok := tables[tbl]; !ok {
+			missing = append(missing, tbl)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf(
+			"%w: schema v%d missing required table(s): %s",
+			ErrSchemaMismatch,
+			userVersion,
+			strings.Join(missing, ", "),
+		)
+	}
+	return nil
 }
 
 func (s *Store) hydrateWorktreeMetadata(ctx context.Context) error {
@@ -277,6 +347,11 @@ func (s *Store) WorktreeID() string {
 // DBPath returns the absolute path to the SQLite database file.
 func (s *Store) DBPath() string {
 	return s.dbPath
+}
+
+// SchemaVersion returns the verified SQLite PRAGMA user_version of the opened database.
+func (s *Store) SchemaVersion() int {
+	return s.schemaVersion
 }
 
 // Metrics returns a snapshot of in-process operator telemetry counters.
