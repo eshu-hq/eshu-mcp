@@ -7,8 +7,10 @@
 // Supported tools: detect_changes, get_repo_map, find_symbol, get_callers,
 // get_callees, find_function_call_chain, find_dead_code, and get_index_status.
 //
-// Wire payloads match the canonical wirecontract/codegraph DTOs and JSON
-// schemas byte-for-byte, wrapped in wirecontract.ResponseEnvelope with honest
-// local_lightweight truth envelopes across go_ast, tree_sitter, and lexical
-// extractors.
+// Request and response DTOs for detect_changes and get_repo_map alias the
+// canonical `github.com/eshu-hq/eshu-sdk/wirecontract/codegraph` types directly
+// and validate against its validators and Draft 2020-12 JSON Schemas. All
+// responses wrap payloads in wirecontract.ResponseEnvelope with honest
+// local_lightweight truth envelopes across go_ast, tree_sitter (C3.8
+// per-language parity allowlist), lexical, and SCIP call-edge provenance.
 package localquery

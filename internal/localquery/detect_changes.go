@@ -10,6 +10,7 @@ import (
 
 	"github.com/eshu-hq/eshu-mcp/internal/localsqlite"
 	"github.com/eshu-hq/eshu-sdk/wirecontract"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/codegraph"
 )
 
 // DetectChanges computes the 1-call git-diff blast radius: changed files,
@@ -108,6 +109,15 @@ func (s *Service) detectChanges(
 	)
 	truth := newTruthEnvelope(ToolDetectChanges, level, basis, freshness, reason)
 
+	if err := codegraph.ValidateDetectChangesData(data); err != nil {
+		env, wrapped := storeErrorEnvelope(ToolDetectChanges, "validate_data", err)
+		return env, false, wrapped
+	}
+	if err := codegraph.ValidateDetectChangesTruth(truth, data.Store); err != nil {
+		env, wrapped := storeErrorEnvelope(ToolDetectChanges, "validate_truth", err)
+		return env, false, wrapped
+	}
+
 	projected, err := projectDataList(data, "changed_symbols", parsedFields)
 	if err != nil {
 		env, wrapped := storeErrorEnvelope(ToolDetectChanges, "project_fields", err)
@@ -124,50 +134,18 @@ func (s *Service) validateDetectChangesRequest(
 		env := errorEnvelope(ToolDetectChanges, wirecontract.ErrorCodeInvalidArgument, err.Error(), nil)
 		return req, nil, &env
 	}
+	if err := codegraph.ValidateDetectChangesRequest(req); err != nil {
+		env := errorEnvelope(ToolDetectChanges, wirecontract.ErrorCodeInvalidArgument, err.Error(), nil)
+		return req, nil, &env
+	}
 	if req.MaxDepth == 0 {
 		req.MaxDepth = DefaultDetectChangesMaxDepth
-	}
-	if req.MaxDepth < 1 || req.MaxDepth > MaxDetectChangesDepth {
-		env := errorEnvelope(
-			ToolDetectChanges,
-			wirecontract.ErrorCodeInvalidArgument,
-			fmt.Sprintf("max_depth must be between 1 and %d", MaxDetectChangesDepth),
-			nil,
-		)
-		return req, nil, &env
 	}
 	if req.MaxCallersPerSymbol == 0 {
 		req.MaxCallersPerSymbol = DefaultDetectChangesCallers
 	}
-	if req.MaxCallersPerSymbol < 1 || req.MaxCallersPerSymbol > MaxDetectChangesCallers {
-		env := errorEnvelope(
-			ToolDetectChanges,
-			wirecontract.ErrorCodeInvalidArgument,
-			fmt.Sprintf("max_callers_per_symbol must be between 1 and %d", MaxDetectChangesCallers),
-			nil,
-		)
-		return req, nil, &env
-	}
 	if req.Limit == 0 {
 		req.Limit = DefaultDetectChangesLimit
-	}
-	if req.Limit < 1 || req.Limit > MaxDetectChangesLimit {
-		env := errorEnvelope(
-			ToolDetectChanges,
-			wirecontract.ErrorCodeInvalidArgument,
-			fmt.Sprintf("limit must be between 1 and %d", MaxDetectChangesLimit),
-			nil,
-		)
-		return req, nil, &env
-	}
-	if req.Offset < 0 || req.Offset > MaxStandardOffset {
-		env := errorEnvelope(
-			ToolDetectChanges,
-			wirecontract.ErrorCodeInvalidArgument,
-			fmt.Sprintf("offset must be between 0 and %d", MaxStandardOffset),
-			nil,
-		)
-		return req, nil, &env
 	}
 	parsedFields, err := validateAndParseFields(req.Fields)
 	if err != nil {
@@ -260,16 +238,20 @@ func (s *Service) buildChangeImpacts(
 		if err != nil {
 			return nil, nil, DetectChangesSummary{}, evidence, fmt.Errorf("callers for %s: %w", sym.UID, err)
 		}
-		callers := make([]localsqlite.TraversalHit, 0, len(hits))
-		tests := make([]localsqlite.TraversalHit, 0)
+		callers := make([]TraversalHit, 0, len(hits))
+		tests := make([]TraversalHit, 0)
 		for _, hit := range hits {
 			evidence.add(hit.Symbol.Extractor)
+			if hit.AllHopsSCIP || hit.ResolutionMethod == localsqlite.ResolutionSCIP {
+				evidence.add(localsqlite.ExtractorSCIP)
+			}
+			cgHit := toLocalCodegraphTraversalHit(hit, sym.Path)
 			if hit.Symbol.IsTest {
-				tests = append(tests, hit)
-				affectedTestsMap[hit.Symbol.UID] = hit.Symbol
+				tests = append(tests, cgHit)
+				affectedTestsMap[hit.Symbol.UID] = cgHit.Symbol
 				continue
 			}
-			callers = append(callers, hit)
+			callers = append(callers, cgHit)
 			prodCallerUIDs[hit.Symbol.UID] = struct{}{}
 			if hit.Depth == 1 {
 				directCallerUIDs[hit.Symbol.UID] = struct{}{}
@@ -279,7 +261,7 @@ func (s *Service) buildChangeImpacts(
 			}
 		}
 		impacts = append(impacts, ChangedSymbolImpact{
-			Symbol:           sym,
+			Symbol:           normalizeLocalCodegraphSymbol(sym),
 			Callers:          callers,
 			AffectedTests:    tests,
 			TotalCallers:     totalCallers,
@@ -355,4 +337,18 @@ func nonNilChangedFiles(in []ChangedFile) []ChangedFile {
 		return []ChangedFile{}
 	}
 	return in
+}
+
+func normalizeLocalCodegraphSymbol(sym localsqlite.SymbolRecord) SymbolRecord {
+	sym.Extractor = normalizeLocalCodegraphExtractor(sym.Extractor, sym.Language)
+	return sym
+}
+
+func toLocalCodegraphTraversalHit(hit localsqlite.TraversalHit, targetPath string) TraversalHit {
+	return TraversalHit{
+		Symbol:           normalizeLocalCodegraphSymbol(hit.Symbol),
+		Depth:            hit.Depth,
+		ResolutionMethod: normalizeLocalCodegraphResolutionMethod(hit.ResolutionMethod, hit.Symbol.Path, targetPath),
+		CallLine:         hit.CallLine,
+	}
 }

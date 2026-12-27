@@ -1,5 +1,5 @@
-github.com/eshu-hq/eshu-sdk/wirecontract v0.2.0 h1:qwb/7jcdUBg3QCUg9Kj5mHSOvxl8RpNGwm3Hl+osMXg=
-github.com/eshu-hq/eshu-sdk/wirecontract v0.2.0/go.mod h1:/sMu0A7JwWLvxsFqKTQz28N/pZ0rgAN638eyUfprvfM=
+github.com/eshu-hq/eshu-sdk/wirecontract v0.2.1-0.20261227044925-e0aab3f27821 h1:I4A1Q/hubX01Ud611GhMY4TWnKYEMq/8pfPS3bi9TKw=
+github.com/eshu-hq/eshu-sdk/wirecontract v0.2.1-0.20261227044925-e0aab3f27821/go.mod h1:/sMu0A7JwWLvxsFqKTQz28N/pZ0rgAN638eyUfprvfM=
 github.com/golang-jwt/jwt/v5 v5.4.0 h1:jJN4zDEjOuLrf58D7fEGYMrWDiGczMt+IavHmCc8lvM=
 github.com/golang-jwt/jwt/v5 v5.4.0/go.mod h1:fxCRLWMO43lRc8nhHWY6LGqRcf+1gQWArsqaEUEa5bE=
 github.com/ncruces/go-sqlite3 v0.35.6 h1:0JGlMne89YzKNP2CJBuiH21EEzSQNuB7pfvCbKBn0Jg=

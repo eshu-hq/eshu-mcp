@@ -6,6 +6,8 @@ package localsqlite
 import (
 	"context"
 	"errors"
+
+	"github.com/eshu-hq/eshu-sdk/wirecontract/codegraph"
 )
 
 // SchemaVersion is the SQLite PRAGMA user_version expected by this reader.
@@ -14,9 +16,10 @@ const SchemaVersion = 1
 
 // Extractor constants identify how facts for a file or symbol were produced.
 const (
-	ExtractorGoAST      = "go_ast"
-	ExtractorTreeSitter = "tree_sitter"
-	ExtractorLexical    = "lexical"
+	ExtractorGoAST      = codegraph.ExtractorGoAST
+	ExtractorTreeSitter = codegraph.ExtractorTreeSitter
+	ExtractorLexical    = codegraph.ExtractorLexical
+	ExtractorSCIP       = codegraph.ExtractorSCIP
 )
 
 // Edge kind constants represent structural relationships stored in SQLite v1.
@@ -27,12 +30,14 @@ const (
 	EdgeKindReferences = "REFERENCES"
 )
 
-// ResolutionMethod values form the closed ADR #2222 local provenance set.
+// ResolutionMethod values form the closed ADR #2222 local provenance set plus
+// compiler-exact SCIP call edges.
 const (
-	ResolutionSameFile        = "same_file"
-	ResolutionImportBinding   = "import_binding"
-	ResolutionScopeUniqueName = "scope_unique_name"
-	ResolutionRepoUniqueName  = "repo_unique_name"
+	ResolutionSameFile        = codegraph.ResolutionSameFile
+	ResolutionImportBinding   = codegraph.ResolutionImportBinding
+	ResolutionScopeUniqueName = codegraph.ResolutionScopeUniqueName
+	ResolutionRepoUniqueName  = codegraph.ResolutionRepoUniqueName
+	ResolutionSCIP            = codegraph.ResolutionSCIP
 )
 
 // Typed sentinel errors surfaced by localsqlite (always wrapped with %w).
@@ -53,31 +58,10 @@ type WorktreeIdentity struct {
 }
 
 // LineRange is a 1-based inclusive source line interval.
-type LineRange struct {
-	Start int `json:"start"`
-	End   int `json:"end"`
-}
+type LineRange = codegraph.LineRange
 
-// SymbolRecord represents one indexed code symbol node. Its JSON shape matches
-// wirecontract/codegraph.SymbolRecord byte-for-byte.
-type SymbolRecord struct {
-	UID         string `json:"uid"`
-	Path        string `json:"path"`
-	Name        string `json:"name"`
-	Qualified   string `json:"qualified"`
-	Kind        string `json:"kind"`
-	Language    string `json:"language"`
-	Extractor   string `json:"extractor"`
-	Exported    bool   `json:"exported"`
-	IsTest      bool   `json:"is_test"`
-	StartLine   int    `json:"start_line"`
-	EndLine     int    `json:"end_line"`
-	Signature   string `json:"signature,omitempty"`
-	Receiver    string `json:"receiver,omitempty"`
-	ModulePath  string `json:"module_path,omitempty"`
-	ContentHash string `json:"content_hash,omitempty"`
-	RepoID      string `json:"repo_id,omitempty"`
-}
+// SymbolRecord represents one indexed code symbol node.
+type SymbolRecord = codegraph.SymbolRecord
 
 // SymbolQuery specifies filters for FindSymbols.
 type SymbolQuery struct {
@@ -90,11 +74,14 @@ type SymbolQuery struct {
 }
 
 // TraversalHit is one caller or callee discovered by a bounded recursive CTE.
+// AllHopsSCIP is an internal provenance flag omitted from wire JSON so the
+// serialized shape remains byte-identical to wirecontract/codegraph.TraversalHit.
 type TraversalHit struct {
 	Symbol           SymbolRecord `json:"symbol"`
 	Depth            int          `json:"depth"`
 	ResolutionMethod string       `json:"resolution_method"`
 	CallLine         int          `json:"call_line,omitempty"`
+	AllHopsSCIP      bool         `json:"-"`
 }
 
 // CallChain is one bounded call path from start to end symbol.
@@ -119,15 +106,7 @@ type HubRecord struct {
 }
 
 // ModuleCluster describes one cohesive directory/module summary for get_repo_map.
-type ModuleCluster struct {
-	ModulePath   string   `json:"module_path"`
-	FileCount    int      `json:"file_count"`
-	SymbolCount  int      `json:"symbol_count"`
-	Languages    []string `json:"languages"`
-	TopSymbols   []string `json:"top_symbols"`
-	ImportsOut   []string `json:"imports_out,omitempty"`
-	IncomingRefs int      `json:"incoming_refs"`
-}
+type ModuleCluster = codegraph.ModuleCluster
 
 // FreshnessReport reports whether the SQLite index matches the working tree.
 type FreshnessReport struct {
@@ -147,18 +126,20 @@ type StoreMetrics struct {
 
 // IndexStatus summarizes the current persisted state of a local SQLite index.
 type IndexStatus struct {
-	Store         string       `json:"store"` // always "sqlite"
-	SchemaVersion int          `json:"schema_version"`
-	WorktreeID    string       `json:"worktree_id"`
-	WorktreeRoot  string       `json:"worktree_root"`
-	HeadSHA       string       `json:"head_sha,omitempty"`
-	IndexedAt     string       `json:"indexed_at,omitempty"`
-	FileCount     int          `json:"file_count"`
-	NodeCount     int          `json:"node_count"`
-	EdgeCount     int          `json:"edge_count"`
-	Languages     []string     `json:"languages,omitempty"`
-	Extractors    []string     `json:"extractors,omitempty"`
-	Metrics       StoreMetrics `json:"metrics"`
+	Store               string       `json:"store"` // always "sqlite"
+	SchemaVersion       int          `json:"schema_version"`
+	WorktreeID          string       `json:"worktree_id"`
+	WorktreeRoot        string       `json:"worktree_root"`
+	HeadSHA             string       `json:"head_sha,omitempty"`
+	IndexedAt           string       `json:"indexed_at,omitempty"`
+	FileCount           int          `json:"file_count"`
+	NodeCount           int          `json:"node_count"`
+	EdgeCount           int          `json:"edge_count"`
+	Languages           []string     `json:"languages,omitempty"`
+	Extractors          []string     `json:"extractors,omitempty"`
+	SCIPCoveredFiles    []string     `json:"scip_covered_files,omitempty"`
+	AllFilesSCIPCovered bool         `json:"all_files_scip_covered,omitempty"`
+	Metrics             StoreMetrics `json:"metrics"`
 }
 
 // Reader defines the read-only query seam consumed by internal/localquery.

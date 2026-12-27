@@ -53,15 +53,17 @@ func (s *Store) walkCallsCTE(
 	var cte string
 	if upstream {
 		cte = `
-		WITH RECURSIVE walk(uid, depth, visited, via_method, call_line) AS (
+		WITH RECURSIVE walk(uid, depth, visited, via_method, call_line, all_scip) AS (
 			SELECT e.source_uid, 1, '|' || e.target_uid || '|' || e.source_uid || '|',
-			       e.resolution_method, e.line
+			       e.resolution_method, e.line,
+			       CASE WHEN e.resolution_method = 'scip' THEN 1 ELSE 0 END
 			FROM edges e
 			WHERE e.worktree_id = ? AND e.edge_kind = 'CALLS' AND e.target_uid = ?
 			  AND e.source_uid != e.target_uid
 			UNION ALL
 			SELECT e.source_uid, w.depth + 1, w.visited || e.source_uid || '|',
-			       e.resolution_method, e.line
+			       e.resolution_method, e.line,
+			       CASE WHEN w.all_scip = 1 AND e.resolution_method = 'scip' THEN 1 ELSE 0 END
 			FROM walk w
 			CROSS JOIN edges e ON e.worktree_id = ? AND e.edge_kind = 'CALLS' AND e.target_uid = w.uid
 			WHERE w.depth < ?
@@ -71,15 +73,17 @@ func (s *Store) walkCallsCTE(
 		)`
 	} else {
 		cte = `
-		WITH RECURSIVE walk(uid, depth, visited, via_method, call_line) AS (
+		WITH RECURSIVE walk(uid, depth, visited, via_method, call_line, all_scip) AS (
 			SELECT e.target_uid, 1, '|' || e.source_uid || '|' || e.target_uid || '|',
-			       e.resolution_method, e.line
+			       e.resolution_method, e.line,
+			       CASE WHEN e.resolution_method = 'scip' THEN 1 ELSE 0 END
 			FROM edges e
 			WHERE e.worktree_id = ? AND e.edge_kind = 'CALLS' AND e.source_uid = ?
 			  AND e.target_uid != e.source_uid
 			UNION ALL
 			SELECT e.target_uid, w.depth + 1, w.visited || e.target_uid || '|',
-			       e.resolution_method, e.line
+			       e.resolution_method, e.line,
+			       CASE WHEN w.all_scip = 1 AND e.resolution_method = 'scip' THEN 1 ELSE 0 END
 			FROM walk w
 			CROSS JOIN edges e ON e.worktree_id = ? AND e.edge_kind = 'CALLS' AND e.source_uid = w.uid
 			WHERE w.depth < ?
@@ -106,14 +110,19 @@ func (s *Store) walkCallsCTE(
 
 	// #nosec G202 -- cte is selected from two hardcoded SQL literals with ? bind placeholders.
 	selectSQL := cte + `
-		SELECT w.uid, MIN(w.depth) AS min_depth, w.via_method, w.call_line,
+		SELECT w.uid, b.min_depth, w.via_method, w.call_line, MIN(w.all_scip) AS all_scip,
 		       n.path, n.name, n.qualified, n.kind, n.language, n.extractor,
 		       n.exported, n.is_test, n.start_line, n.end_line, n.signature,
 		       n.receiver, n.module_path, n.content_hash
 		FROM walk w
+		JOIN (
+			SELECT uid, MIN(depth) AS min_depth
+			FROM walk
+			GROUP BY uid
+		) b ON b.uid = w.uid AND b.min_depth = w.depth
 		JOIN nodes n ON n.worktree_id = ? AND n.uid = w.uid
 		GROUP BY w.uid
-		ORDER BY min_depth ASC, n.path ASC, n.start_line ASC, w.uid ASC
+		ORDER BY b.min_depth ASC, n.path ASC, n.start_line ASC, w.uid ASC
 		LIMIT ? OFFSET ?`
 
 	rows, err := s.reader.QueryContext(
@@ -131,9 +140,9 @@ func (s *Store) walkCallsCTE(
 	var hits []TraversalHit
 	for rows.Next() {
 		var hit TraversalHit
-		var exported, isTest int
+		var allSCIP, exported, isTest int
 		if scanErr := rows.Scan(
-			&hit.Symbol.UID, &hit.Depth, &hit.ResolutionMethod, &hit.CallLine,
+			&hit.Symbol.UID, &hit.Depth, &hit.ResolutionMethod, &hit.CallLine, &allSCIP,
 			&hit.Symbol.Path, &hit.Symbol.Name, &hit.Symbol.Qualified, &hit.Symbol.Kind,
 			&hit.Symbol.Language, &hit.Symbol.Extractor, &exported, &isTest,
 			&hit.Symbol.StartLine, &hit.Symbol.EndLine, &hit.Symbol.Signature,
@@ -141,6 +150,7 @@ func (s *Store) walkCallsCTE(
 		); scanErr != nil {
 			return nil, 0, s.wrapDBErr("scan call traversal hit", scanErr)
 		}
+		hit.AllHopsSCIP = allSCIP == 1
 		hit.Symbol.Exported = exported != 0
 		hit.Symbol.IsTest = isTest != 0
 		hits = append(hits, hit)
