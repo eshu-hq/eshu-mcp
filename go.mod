@@ -5,7 +5,7 @@ go 1.26.12
 require github.com/golang-jwt/jwt/v5 v5.4.0
 
 require (
-	github.com/eshu-hq/eshu-sdk/wirecontract v0.2.1-0.20261227044925-e0aab3f27821
+	github.com/eshu-hq/eshu-sdk/wirecontract v0.3.0
 	github.com/ncruces/go-sqlite3 v0.35.6
 )
 
