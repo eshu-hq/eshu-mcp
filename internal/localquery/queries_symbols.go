@@ -62,16 +62,18 @@ func (s *Service) findSymbol(
 	eff := evidence.effective(status.Extractors)
 	basis := evidence.basis(status.Extractors)
 
+	nextOff, truncated := nextOffsetPtr(normalized.Offset, len(items), total)
+	fullResultSet := isFullResultSet(normalized.Offset, len(items), total, truncated)
+
 	level := wirecontract.TruthLevelDerived
 	if isFreshnessStaleOrUnavailable(freshness.State) {
 		level = wirecontract.TruthLevelFallback
-	} else if s.cfg.GoASTExactProven && eff.allGoAST() {
+	} else if fullResultSet && s.isFindSymbolExactProven(items, status) {
 		level = wirecontract.TruthLevelExact
 	}
 	reason := describeSymbolBasis(eff, level == wirecontract.TruthLevelExact) + freshnessReasonSuffix(freshness)
 	truth := newTruthEnvelope(ToolFindSymbol, level, basis, freshness, reason)
 
-	nextOff, truncated := nextOffsetPtr(normalized.Offset, len(items), total)
 	data := FindSymbolData{
 		Store:      StoreKindSQLite,
 		Symbol:     normalized.Symbol,
@@ -206,22 +208,34 @@ func (s *Service) runTraversal(
 	}
 	for _, h := range hits {
 		evidence.add(h.Symbol.Extractor)
+		if h.AllHopsSCIP || strings.TrimSpace(h.ResolutionMethod) == localsqlite.ResolutionSCIP {
+			evidence.add(localsqlite.ExtractorSCIP)
+		}
+	}
+	nextOff, truncated := nextOffsetPtr(normalized.Offset, len(hits), total)
+	fullResultSet := isFullResultSet(normalized.Offset, len(hits), total, truncated)
+	scipExact := fullResultSet && ((len(hits) > 0 && allHitsSCIP(hits)) || (total == 0 && status.AllFilesSCIPCovered))
+	if scipExact {
+		evidence.add(localsqlite.ExtractorSCIP)
 	}
 	eff := evidence.effective(status.Extractors)
 	basis := evidence.basis(status.Extractors)
 	level := wirecontract.TruthLevelDerived
-	if isFreshnessStaleOrUnavailable(freshness.State) {
-		level = wirecontract.TruthLevelFallback
-	}
 	reason := fmt.Sprintf(
 		"%s traversal derived from %s%s",
 		direction,
 		describeCallGraphBasis(eff),
 		freshnessReasonSuffix(freshness),
 	)
+	if isFreshnessStaleOrUnavailable(freshness.State) {
+		level = wirecontract.TruthLevelFallback
+	} else if scipExact {
+		level = wirecontract.TruthLevelExact
+		basis = wirecontract.TruthBasisSemanticFacts
+		reason = fmt.Sprintf("%s traversal proven by SCIP compiler-exact call-graph edges", direction)
+	}
 	truth := newTruthEnvelope(toolName, level, basis, freshness, reason)
 
-	nextOff, truncated := nextOffsetPtr(normalized.Offset, len(hits), total)
 	data := TraversalData{
 		Store:      StoreKindSQLite,
 		Direction:  direction,

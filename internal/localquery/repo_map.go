@@ -11,6 +11,7 @@ import (
 
 	"github.com/eshu-hq/eshu-mcp/internal/localsqlite"
 	"github.com/eshu-hq/eshu-sdk/wirecontract"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/codegraph"
 )
 
 // GetRepoMap returns a compact, byte-budgeted (<= 6,000 bytes) architectural map
@@ -81,9 +82,17 @@ func (s *Service) getRepoMap(
 		TokenEstimateMethod: TokenEstimateMethod,
 	}
 
-	env, budgetCut, err := fitRepoMapBudget(baseData, truth, parsedFields, normalized.MaxBytes)
+	env, finalData, budgetCut, err := fitRepoMapBudget(baseData, truth, parsedFields, normalized.MaxBytes)
 	if err != nil {
 		errEnv, wrapped := storeErrorEnvelope(ToolGetRepoMap, "budget_fit", err)
+		return errEnv, budgetCut, wrapped
+	}
+	if err := codegraph.ValidateRepoMapData(finalData); err != nil {
+		errEnv, wrapped := storeErrorEnvelope(ToolGetRepoMap, "validate_data", err)
+		return errEnv, budgetCut, wrapped
+	}
+	if err := codegraph.ValidateRepoMapTruth(env.Truth, finalData.Store); err != nil {
+		errEnv, wrapped := storeErrorEnvelope(ToolGetRepoMap, "validate_truth", err)
 		return errEnv, budgetCut, wrapped
 	}
 	return env, budgetCut, nil
@@ -93,41 +102,18 @@ func (s *Service) validateRepoMapRequest(
 	ctx context.Context,
 	req RepoMapRequest,
 ) (RepoMapRequest, [][]string, *wirecontract.ResponseEnvelope) {
+	if err := codegraph.ValidateRepoMapRequest(req); err != nil {
+		env := errorEnvelope(ToolGetRepoMap, wirecontract.ErrorCodeInvalidArgument, err.Error(), nil)
+		return req, nil, &env
+	}
 	if req.MaxHubs == 0 {
 		req.MaxHubs = DefaultRepoMapMaxHubs
-	}
-	if req.MaxHubs < 1 || req.MaxHubs > MaxRepoMapHubs {
-		env := errorEnvelope(
-			ToolGetRepoMap,
-			wirecontract.ErrorCodeInvalidArgument,
-			fmt.Sprintf("max_hubs must be between 1 and %d", MaxRepoMapHubs),
-			nil,
-		)
-		return req, nil, &env
 	}
 	if req.MaxClusters == 0 {
 		req.MaxClusters = DefaultRepoMapMaxClusters
 	}
-	if req.MaxClusters < 1 || req.MaxClusters > MaxRepoMapClusters {
-		env := errorEnvelope(
-			ToolGetRepoMap,
-			wirecontract.ErrorCodeInvalidArgument,
-			fmt.Sprintf("max_clusters must be between 1 and %d", MaxRepoMapClusters),
-			nil,
-		)
-		return req, nil, &env
-	}
 	if req.MaxBytes == 0 {
 		req.MaxBytes = DefaultRepoMapMaxBytes
-	}
-	if req.MaxBytes < MinRepoMapMaxBytes || req.MaxBytes > DefaultRepoMapMaxBytes {
-		env := errorEnvelope(
-			ToolGetRepoMap,
-			wirecontract.ErrorCodeInvalidArgument,
-			fmt.Sprintf("max_bytes must be between %d and %d", MinRepoMapMaxBytes, DefaultRepoMapMaxBytes),
-			nil,
-		)
-		return req, nil, &env
 	}
 	parsedFields, err := validateAndParseFields(req.Fields)
 	if err != nil {
@@ -155,7 +141,7 @@ func toRankedRepoMapHubs(records []localsqlite.HubRecord) ([]RepoMapHub, extract
 			InDegree:  r.InDegree,
 			OutDegree: r.OutCount,
 			Language:  r.Symbol.Language,
-			Extractor: r.Symbol.Extractor,
+			Extractor: normalizeLocalCodegraphExtractor(r.Symbol.Extractor, r.Symbol.Language),
 		})
 	}
 	sort.Slice(hubs, func(i, j int) bool {
@@ -207,7 +193,7 @@ func fitRepoMapBudget(
 	truth *wirecontract.TruthEnvelope,
 	parsedFields [][]string,
 	maxBytes int,
-) (wirecontract.ResponseEnvelope, bool, error) {
+) (wirecontract.ResponseEnvelope, RepoMapData, bool, error) {
 	origHubs := len(data.Hubs)
 	origClusters := len(data.Clusters)
 	hadWorktreeRoot := data.WorktreeRoot != ""
@@ -216,12 +202,11 @@ func fitRepoMapBudget(
 	measure := func(
 		d RepoMapData,
 		t wirecontract.TruthEnvelope,
-		compactDetail bool,
-		coalesceLists bool,
-	) (wirecontract.ResponseEnvelope, int, error) {
+		singleOmission bool,
+	) (wirecontract.ResponseEnvelope, RepoMapData, int, error) {
 		tCopy := t
 		omissions := buildRepoMapOmissions(
-			d, origClusters, origHubs, hadWorktreeRoot, hadLanguages, compactDetail, coalesceLists,
+			d, origClusters, origHubs, hadWorktreeRoot, hadLanguages, singleOmission,
 		)
 		tCopy.Omissions = omissions
 		if len(omissions) > 0 {
@@ -239,27 +224,27 @@ func fitRepoMapBudget(
 		for i := 0; i < 4; i++ {
 			payload, err := projectDataList(d, "hubs", parsedFields)
 			if err != nil {
-				return wirecontract.ResponseEnvelope{}, 0, err
+				return wirecontract.ResponseEnvelope{}, d, 0, err
 			}
 			env = wirecontract.ResponseEnvelope{Data: payload, Truth: &tCopy}
 			raw, err := json.Marshal(env)
 			if err != nil {
-				return wirecontract.ResponseEnvelope{}, 0, fmt.Errorf("marshal repo map envelope: %w", err)
+				return wirecontract.ResponseEnvelope{}, d, 0, fmt.Errorf("marshal repo map envelope: %w", err)
 			}
 			rawLen = len(raw)
 			if d.ByteSize == rawLen && d.EstimatedTokens == rawLen/4 {
-				return env, rawLen, nil
+				return env, d, rawLen, nil
 			}
 			d.ByteSize = rawLen
 			d.EstimatedTokens = rawLen / 4
 		}
-		return env, rawLen, nil
+		return env, d, rawLen, nil
 	}
 
 	baseTruth := *truth
-	env, size, err := measure(data, baseTruth, false, false)
+	env, finalData, size, err := measure(data, baseTruth, false)
 	if err != nil {
-		return wirecontract.ResponseEnvelope{}, false, err
+		return wirecontract.ResponseEnvelope{}, finalData, false, err
 	}
 
 	for size > maxBytes && (len(data.Clusters) > 0 || len(data.Hubs) > 0) {
@@ -268,68 +253,46 @@ func fitRepoMapBudget(
 		} else {
 			data.Clusters = data.Clusters[:len(data.Clusters)-1]
 		}
-		env, size, err = measure(data, baseTruth, false, false)
+		env, finalData, size, err = measure(data, baseTruth, false)
 		if err != nil {
-			return wirecontract.ResponseEnvelope{}, true, err
+			return wirecontract.ResponseEnvelope{}, finalData, true, err
 		}
 	}
 
 	if size > maxBytes {
-		data.WorktreeRoot = ""
-		data.Languages = nil
-		env, size, err = measure(data, baseTruth, false, false)
-		if err != nil {
-			return wirecontract.ResponseEnvelope{}, true, err
+		stripped := data
+		stripped.WorktreeRoot = ""
+		stripped.Languages = nil
+		strippedEnv, strippedData, strippedSize, stripErr := measure(stripped, baseTruth, false)
+		if stripErr != nil {
+			return wirecontract.ResponseEnvelope{}, finalData, true, stripErr
+		}
+		if strippedSize < size {
+			data = stripped
+			env, finalData, size = strippedEnv, strippedData, strippedSize
 		}
 	}
 
 	if size > maxBytes {
-		env, _, err = compactRepoMapTruthToBudget(data, baseTruth, maxBytes, measure)
+		env, finalData, _, err = compactRepoMapTruthToBudget(data, baseTruth, maxBytes, measure)
 		if err != nil {
-			return wirecontract.ResponseEnvelope{}, true, err
+			return wirecontract.ResponseEnvelope{}, finalData, true, err
 		}
 	}
 
 	budgetCut := env.Truth != nil && len(env.Truth.Omissions) > 0
-	return env, budgetCut, nil
+	return env, finalData, budgetCut, nil
 }
 
 func buildRepoMapOmissions(
 	d RepoMapData,
 	origClusters, origHubs int,
 	hadWorktreeRoot, hadLanguages bool,
-	compactDetail, coalesceLists bool,
+	singleOmission bool,
 ) []wirecontract.TruthOmission {
-	detail := "response_byte_budget"
-	if compactDetail {
-		detail = "omitted"
-	}
+	const detail = "response_byte_budget"
 	clustersDropped := len(d.Clusters) < origClusters
 	hubsDropped := len(d.Hubs) < origHubs
-
-	var omissions []wirecontract.TruthOmission
-	if coalesceLists && clustersDropped && hubsDropped {
-		omissions = append(omissions, wirecontract.TruthOmission{
-			Section: "clusters,hubs",
-			Detail:  detail,
-			Total:   origClusters + origHubs,
-		})
-	} else {
-		if clustersDropped {
-			omissions = append(omissions, wirecontract.TruthOmission{
-				Section: "clusters",
-				Detail:  detail,
-				Total:   origClusters,
-			})
-		}
-		if hubsDropped {
-			omissions = append(omissions, wirecontract.TruthOmission{
-				Section: "hubs",
-				Detail:  detail,
-				Total:   origHubs,
-			})
-		}
-	}
 
 	droppedMeta := 0
 	if hadWorktreeRoot && d.WorktreeRoot == "" {
@@ -337,6 +300,47 @@ func buildRepoMapOmissions(
 	}
 	if hadLanguages && len(d.Languages) == 0 {
 		droppedMeta++
+	}
+
+	if singleOmission {
+		if droppedMeta > 0 {
+			return []wirecontract.TruthOmission{{
+				Section: "metadata",
+				Detail:  detail,
+				Total:   droppedMeta,
+			}}
+		}
+		if hubsDropped {
+			return []wirecontract.TruthOmission{{
+				Section: "hubs",
+				Detail:  detail,
+				Total:   origHubs,
+			}}
+		}
+		if clustersDropped {
+			return []wirecontract.TruthOmission{{
+				Section: "clusters",
+				Detail:  detail,
+				Total:   origClusters,
+			}}
+		}
+		return nil
+	}
+
+	var omissions []wirecontract.TruthOmission
+	if clustersDropped {
+		omissions = append(omissions, wirecontract.TruthOmission{
+			Section: "clusters",
+			Detail:  detail,
+			Total:   origClusters,
+		})
+	}
+	if hubsDropped {
+		omissions = append(omissions, wirecontract.TruthOmission{
+			Section: "hubs",
+			Detail:  detail,
+			Total:   origHubs,
+		})
 	}
 	if droppedMeta > 0 {
 		omissions = append(omissions, wirecontract.TruthOmission{
@@ -352,39 +356,35 @@ func compactRepoMapTruthToBudget(
 	data RepoMapData,
 	t wirecontract.TruthEnvelope,
 	maxBytes int,
-	measure func(RepoMapData, wirecontract.TruthEnvelope, bool, bool) (wirecontract.ResponseEnvelope, int, error),
-) (wirecontract.ResponseEnvelope, int, error) {
+	measure func(RepoMapData, wirecontract.TruthEnvelope, bool) (wirecontract.ResponseEnvelope, RepoMapData, int, error),
+) (wirecontract.ResponseEnvelope, RepoMapData, int, error) {
 	type step struct {
-		mutate        func(*wirecontract.TruthEnvelope)
-		compactDetail bool
-		coalesceLists bool
+		mutate         func(*wirecontract.TruthEnvelope)
+		singleOmission bool
 	}
 	steps := []step{
 		{mutate: func(te *wirecontract.TruthEnvelope) { te.Reason = "trimmed to max_bytes" }},
 		{mutate: func(te *wirecontract.TruthEnvelope) { te.Reason = "" }},
 		{mutate: func(te *wirecontract.TruthEnvelope) { te.Freshness.Detail = "" }},
 		{mutate: func(te *wirecontract.TruthEnvelope) { te.Freshness.ObservedAt = "" }},
-		{coalesceLists: true},
-		{compactDetail: true, coalesceLists: true},
-		{mutate: func(te *wirecontract.TruthEnvelope) { te.Capability = "" }, compactDetail: true, coalesceLists: true},
-		{mutate: func(te *wirecontract.TruthEnvelope) { te.Profile = "" }, compactDetail: true, coalesceLists: true},
-		{mutate: func(te *wirecontract.TruthEnvelope) { te.Basis = "" }, compactDetail: true, coalesceLists: true},
+		{singleOmission: true},
 	}
 
 	var env wirecontract.ResponseEnvelope
+	var finalData RepoMapData
 	var size int
 	var err error
 	for _, st := range steps {
 		if st.mutate != nil {
 			st.mutate(&t)
 		}
-		env, size, err = measure(data, t, st.compactDetail, st.coalesceLists)
+		env, finalData, size, err = measure(data, t, st.singleOmission)
 		if err != nil {
-			return wirecontract.ResponseEnvelope{}, 0, err
+			return wirecontract.ResponseEnvelope{}, finalData, 0, err
 		}
 		if size <= maxBytes {
-			return env, size, nil
+			return env, finalData, size, nil
 		}
 	}
-	return env, size, nil
+	return env, finalData, size, nil
 }

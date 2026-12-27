@@ -297,6 +297,13 @@ func (s *Store) Status(ctx context.Context) (IndexStatus, error) {
 	}
 	status.Languages = langs
 	status.Extractors = extractors
+
+	scipCovered, allSCIPCovered, err := s.loadSCIPCoverage(ctx, worktreeID, status.FileCount)
+	if err != nil {
+		return IndexStatus{}, err
+	}
+	status.SCIPCoveredFiles = scipCovered
+	status.AllFilesSCIPCovered = allSCIPCovered
 	return status, nil
 }
 

@@ -8,7 +8,9 @@
 // `${ESHU_HOME}/local/codegraph/<common_dir_id>/<worktree_id>/graph.sqlite`,
 // opens existing databases strictly read-only (`mode=ro`, `query_only=ON`,
 // `foreign_keys=ON`, `busy_timeout=5000`), fails closed on missing databases
-// ([ErrNotIndexed]) or schema version mismatches ([ErrSchemaMismatch]), and
-// executes bounded recursive CTE queries plus read-only working-tree freshness
-// verification across go_ast, tree_sitter, and lexical extractors.
+// ([ErrNotIndexed]) or schema version mismatches ([ErrSchemaMismatch]), tracks
+// path-wide SCIP call-edge provenance across recursive CTE traversals and
+// `scip_covered_files:<worktree_id>` metadata, and executes bounded queries
+// plus read-only working-tree freshness verification across go_ast,
+// tree_sitter, lexical, and scip extractors.
 package localsqlite

@@ -18,6 +18,7 @@ type extractorEvidence struct {
 	hasGoAST      bool
 	hasTreeSitter bool
 	hasLexical    bool
+	hasSCIP       bool
 }
 
 func (e *extractorEvidence) add(extractor string) {
@@ -28,6 +29,8 @@ func (e *extractorEvidence) add(extractor string) {
 		e.hasTreeSitter = true
 	case localsqlite.ExtractorLexical:
 		e.hasLexical = true
+	case localsqlite.ExtractorSCIP:
+		e.hasSCIP = true
 	}
 }
 
@@ -38,7 +41,7 @@ func (e *extractorEvidence) addAll(extractors []string) {
 }
 
 func (e *extractorEvidence) empty() bool {
-	return !e.hasGoAST && !e.hasTreeSitter && !e.hasLexical
+	return !e.hasGoAST && !e.hasTreeSitter && !e.hasLexical && !e.hasSCIP
 }
 
 func (e extractorEvidence) effective(fallbackExtractors []string) extractorEvidence {
@@ -52,7 +55,7 @@ func (e extractorEvidence) effective(fallbackExtractors []string) extractorEvide
 
 func (e extractorEvidence) basis(fallbackExtractors []string) wirecontract.TruthBasis {
 	eff := e.effective(fallbackExtractors)
-	hasSemantic := eff.hasGoAST || eff.hasTreeSitter
+	hasSemantic := eff.hasGoAST || eff.hasTreeSitter || eff.hasSCIP
 	switch {
 	case hasSemantic && !eff.hasLexical:
 		return wirecontract.TruthBasisSemanticFacts
@@ -63,12 +66,14 @@ func (e extractorEvidence) basis(fallbackExtractors []string) wirecontract.Truth
 	}
 }
 
-func (e extractorEvidence) allGoAST() bool {
-	return e.hasGoAST && !e.hasTreeSitter && !e.hasLexical
-}
-
 func describeCallGraphBasis(eff extractorEvidence) string {
 	switch {
+	case eff.hasSCIP && !eff.hasGoAST && !eff.hasTreeSitter && !eff.hasLexical:
+		return "SCIP compiler-indexed call-graph edges"
+	case eff.hasSCIP && !eff.hasLexical:
+		return "SCIP and local syntax call-graph extractors"
+	case eff.hasSCIP && eff.hasLexical:
+		return "mixed SCIP and lexical call-graph extractors"
 	case eff.hasGoAST && !eff.hasTreeSitter && !eff.hasLexical:
 		return "pure-Go go/ast, no type checking"
 	case !eff.hasGoAST && eff.hasTreeSitter && !eff.hasLexical:
@@ -90,16 +95,26 @@ func describeCallGraphBasis(eff extractorEvidence) string {
 
 func describeSymbolBasis(eff extractorEvidence, exactProven bool) string {
 	switch {
-	case eff.hasGoAST && !eff.hasTreeSitter && !eff.hasLexical:
+	case eff.hasGoAST && !eff.hasTreeSitter && !eff.hasLexical && !eff.hasSCIP:
 		if exactProven {
 			return "pure-Go go/ast declarations (parity-proven, fresh local index)"
 		}
 		return "pure-Go go/ast declarations (exact parity unverified)"
-	case !eff.hasGoAST && eff.hasTreeSitter && !eff.hasLexical:
+	case !eff.hasGoAST && eff.hasTreeSitter && !eff.hasLexical && !eff.hasSCIP:
+		if exactProven {
+			return "tree-sitter syntax symbol definitions (parity-proven, fresh local index)"
+		}
 		return "tree-sitter syntax symbol definitions"
-	case eff.hasGoAST && eff.hasTreeSitter && !eff.hasLexical:
+	case eff.hasGoAST && eff.hasTreeSitter && !eff.hasLexical && !eff.hasSCIP:
+		if exactProven {
+			return "pure-Go go/ast and tree-sitter symbol definitions (parity-proven, fresh local index)"
+		}
 		return "pure-Go go/ast and tree-sitter symbol definitions"
-	case !eff.hasGoAST && !eff.hasTreeSitter && eff.hasLexical:
+	case !eff.hasGoAST && !eff.hasTreeSitter && eff.hasSCIP && !eff.hasLexical:
+		return "SCIP compiler-indexed symbol definitions"
+	case eff.hasSCIP && !eff.hasLexical:
+		return "SCIP and local syntax symbol definitions"
+	case !eff.hasGoAST && !eff.hasTreeSitter && eff.hasLexical && !eff.hasSCIP:
 		return "lexical extractor symbol definitions"
 	case eff.hasGoAST && !eff.hasTreeSitter && eff.hasLexical:
 		return "mixed pure-Go go/ast and lexical extractor symbol definitions"
@@ -109,6 +124,135 @@ func describeSymbolBasis(eff extractorEvidence, exactProven bool) string {
 		return "mixed pure-Go go/ast, tree-sitter, and lexical symbol definitions"
 	default:
 		return "local SQLite symbol index"
+	}
+}
+
+func (s *Service) isSymbolExactProven(extractor, lang string) bool {
+	ext := strings.TrimSpace(extractor)
+	normLang := normalizeLanguageName(lang)
+	switch ext {
+	case localsqlite.ExtractorGoAST:
+		return s.cfg.GoASTExactProven && normLang == "go"
+	case localsqlite.ExtractorTreeSitter:
+		return s.isTreeSitterLanguageProven(normLang)
+	default:
+		return false
+	}
+}
+
+func (s *Service) isFindSymbolExactProven(items []localsqlite.SymbolRecord, status localsqlite.IndexStatus) bool {
+	if len(items) > 0 {
+		for _, item := range items {
+			if !s.isSymbolExactProven(item.Extractor, item.Language) {
+				return false
+			}
+		}
+		return true
+	}
+
+	if len(status.Extractors) == 0 {
+		return false
+	}
+	var hasGoAST, hasTreeSitter bool
+	for _, rawExt := range status.Extractors {
+		switch strings.TrimSpace(rawExt) {
+		case localsqlite.ExtractorGoAST:
+			hasGoAST = true
+		case localsqlite.ExtractorTreeSitter:
+			hasTreeSitter = true
+		default:
+			return false
+		}
+	}
+	if hasGoAST && !s.cfg.GoASTExactProven {
+		return false
+	}
+	if hasTreeSitter && len(status.Languages) == 0 {
+		return false
+	}
+	for _, rawLang := range status.Languages {
+		norm := normalizeLanguageName(rawLang)
+		if norm == "" {
+			return false
+		}
+		if norm == "go" {
+			if hasGoAST {
+				continue
+			}
+			if !s.isTreeSitterLanguageProven("go") {
+				return false
+			}
+			continue
+		}
+		if !hasTreeSitter || !s.isTreeSitterLanguageProven(norm) {
+			return false
+		}
+	}
+	return hasGoAST || hasTreeSitter
+}
+
+func isFullResultSet(offset, count, total int, truncated bool) bool {
+	return offset == 0 && !truncated && count == total
+}
+
+func allHitsSCIP(hits []localsqlite.TraversalHit) bool {
+	if len(hits) == 0 {
+		return false
+	}
+	for _, h := range hits {
+		if !h.AllHopsSCIP {
+			return false
+		}
+	}
+	return true
+}
+
+func allChainsSCIP(chains []localsqlite.CallChain) bool {
+	if len(chains) == 0 {
+		return false
+	}
+	for _, ch := range chains {
+		if len(ch.ResolutionMethods) == 0 {
+			return false
+		}
+		for _, m := range ch.ResolutionMethods {
+			if strings.TrimSpace(m) != localsqlite.ResolutionSCIP {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func normalizeLocalCodegraphExtractor(extractor, lang string) string {
+	switch strings.TrimSpace(extractor) {
+	case localsqlite.ExtractorGoAST, localsqlite.ExtractorTreeSitter, localsqlite.ExtractorLexical:
+		return strings.TrimSpace(extractor)
+	case localsqlite.ExtractorSCIP:
+		if normalizeLanguageName(lang) == "go" {
+			return localsqlite.ExtractorGoAST
+		}
+		return localsqlite.ExtractorTreeSitter
+	default:
+		return strings.TrimSpace(extractor)
+	}
+}
+
+func normalizeLocalCodegraphResolutionMethod(method, sourcePath, targetPath string) string {
+	trimmed := strings.TrimSpace(method)
+	switch trimmed {
+	case localsqlite.ResolutionSameFile,
+		localsqlite.ResolutionImportBinding,
+		localsqlite.ResolutionScopeUniqueName,
+		localsqlite.ResolutionRepoUniqueName:
+		return trimmed
+	case localsqlite.ResolutionSCIP:
+		if sourcePath != "" && sourcePath == targetPath {
+			return localsqlite.ResolutionSameFile
+		}
+		return localsqlite.ResolutionImportBinding
+	default:
+		return trimmed
 	}
 }
 
