@@ -114,7 +114,7 @@ func TestRouteLiveToolsOmitEmptyAndNilFilters(t *testing.T) {
 		"repo_id", "cursor", "group_by",
 	}
 	for _, blank := range []any{"", nil} {
-		args := routecontract.Arguments{"object_id": "o1"}
+		args := routecontract.Arguments{"object_id": "o1", "offset": blank}
 		for _, key := range optional {
 			args[key] = blank
 		}
@@ -131,5 +131,89 @@ func TestRouteLiveToolsOmitEmptyAndNilFilters(t *testing.T) {
 				t.Errorf("%s with %#v filters: query = %#v, want %#v", tool, blank, got.Query, want)
 			}
 		}
+	}
+}
+
+func TestRouteCountKubernetesResourcesForwardsOffset(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name      string
+		args      routecontract.Arguments
+		wantQuery map[string]string
+	}{
+		{
+			name:      "positive_int_offset",
+			args:      routecontract.Arguments{"group_by": "kind", "offset": 50},
+			wantQuery: map[string]string{"group_by": "kind", "limit": "50", "offset": "50"},
+		},
+		{
+			name:      "positive_float64_offset",
+			args:      routecontract.Arguments{"group_by": "kind", "offset": float64(50)},
+			wantQuery: map[string]string{"group_by": "kind", "limit": "50", "offset": "50"},
+		},
+		{
+			name:      "zero_offset_preserved",
+			args:      routecontract.Arguments{"group_by": "kind", "offset": 0},
+			wantQuery: map[string]string{"group_by": "kind", "limit": "50", "offset": "0"},
+		},
+		{
+			name:      "omitted_offset_absent",
+			args:      routecontract.Arguments{"group_by": "kind"},
+			wantQuery: map[string]string{"group_by": "kind", "limit": "50"},
+		},
+		{
+			name:      "invalid_string_offset_forwarded_verbatim",
+			args:      routecontract.Arguments{"group_by": "kind", "offset": "bad"},
+			wantQuery: map[string]string{"group_by": "kind", "limit": "50", "offset": "bad"},
+		},
+		{
+			name:      "fractional_offset_forwarded_verbatim",
+			args:      routecontract.Arguments{"group_by": "kind", "offset": float64(12.5)},
+			wantQuery: map[string]string{"group_by": "kind", "limit": "50", "offset": "12.5"},
+		},
+		{
+			name:      "whitespace_string_offset_omitted",
+			args:      routecontract.Arguments{"group_by": "kind", "offset": "   "},
+			wantQuery: map[string]string{"group_by": "kind", "limit": "50"},
+		},
+		{
+			name:      "negative_offset_forwarded_verbatim",
+			args:      routecontract.Arguments{"group_by": "kind", "offset": -1},
+			wantQuery: map[string]string{"group_by": "kind", "limit": "50", "offset": "-1"},
+		},
+		{
+			name:      "above_max_offset_forwarded_verbatim",
+			args:      routecontract.Arguments{"group_by": "kind", "offset": 10001},
+			wantQuery: map[string]string{"group_by": "kind", "limit": "50", "offset": "10001"},
+		},
+		{
+			name:      "overflow_float64_offset_not_wrapped_to_int64",
+			args:      routecontract.Arguments{"group_by": "kind", "offset": float64(1e20)},
+			wantQuery: map[string]string{"group_by": "kind", "limit": "50", "offset": "1e+20"},
+		},
+		{
+			name:      "overflow_float32_offset_not_wrapped_to_int64",
+			args:      routecontract.Arguments{"group_by": "kind", "offset": float32(1e20)},
+			wantQuery: map[string]string{"group_by": "kind", "limit": "50", "offset": "1e+20"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, ok := Route("count_kubernetes_resources", tc.args)
+			if !ok {
+				t.Fatal("count_kubernetes_resources not handled")
+			}
+			want := routecontract.Request{
+				Method: "GET",
+				Path:   "/api/v0/kubernetes/resources/summary",
+				Query:  tc.wantQuery,
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("Route() = %#v, want %#v", got, want)
+			}
+		})
 	}
 }

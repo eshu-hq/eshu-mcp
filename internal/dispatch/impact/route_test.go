@@ -170,3 +170,129 @@ func TestRouteOwnsInvestigateHostBlastRadius(t *testing.T) {
 		}
 	}
 }
+
+func TestTraceDeploymentChainSelectors(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name     string
+		args     routecontract.Arguments
+		wantBody map[string]any
+		omitted  []string
+	}{
+		{
+			name: "workload_id_only",
+			args: routecontract.Arguments{"workload_id": "workload:payments-api"},
+			wantBody: map[string]any{
+				"workload_id":                  "workload:payments-api",
+				"direct_only":                  true,
+				"max_depth":                    0,
+				"include_related_module_usage": false,
+				"evidence_detail":              "handles",
+			},
+			omitted: []string{"service_name", "service_id"},
+		},
+		{
+			name: "service_id_only",
+			args: routecontract.Arguments{"service_id": "service:payments-api"},
+			wantBody: map[string]any{
+				"service_id":                   "service:payments-api",
+				"direct_only":                  true,
+				"max_depth":                    0,
+				"include_related_module_usage": false,
+				"evidence_detail":              "handles",
+			},
+			omitted: []string{"service_name", "workload_id"},
+		},
+		{
+			name: "service_name_only",
+			args: routecontract.Arguments{"service_name": "payments-api"},
+			wantBody: map[string]any{
+				"service_name":                 "payments-api",
+				"direct_only":                  true,
+				"max_depth":                    0,
+				"include_related_module_usage": false,
+				"evidence_detail":              "handles",
+			},
+			omitted: []string{"workload_id", "service_id"},
+		},
+		{
+			name: "whitespace_selectors_omitted",
+			args: routecontract.Arguments{
+				"service_name": "   ",
+				"workload_id":  "workload:payments-api",
+				"service_id":   "",
+			},
+			wantBody: map[string]any{
+				"workload_id":                  "workload:payments-api",
+				"direct_only":                  true,
+				"max_depth":                    0,
+				"include_related_module_usage": false,
+				"evidence_detail":              "handles",
+			},
+			omitted: []string{"service_name", "service_id"},
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			req, handled := Route("trace_deployment_chain", tc.args)
+			if !handled {
+				t.Fatal("Route(trace_deployment_chain) handled = false, want true")
+			}
+			if req.Method != "POST" || req.Path != "/api/v0/impact/trace-deployment-chain" {
+				t.Fatalf("Route = %s %s, want POST /api/v0/impact/trace-deployment-chain", req.Method, req.Path)
+			}
+			body, ok := req.Body.(map[string]any)
+			if !ok {
+				t.Fatalf("Body = %T, want map[string]any", req.Body)
+			}
+			if !reflect.DeepEqual(body, tc.wantBody) {
+				t.Errorf("body = %#v, want %#v", body, tc.wantBody)
+			}
+			for _, key := range tc.omitted {
+				if _, present := body[key]; present {
+					t.Errorf("body unexpectedly contains %q: %#v", key, body)
+				}
+			}
+		})
+	}
+}
+
+func TestTraceResourceToCodeDefaultMaxDepth(t *testing.T) {
+	t.Parallel()
+
+	t.Run("omitted_defaults_to_3", func(t *testing.T) {
+		t.Parallel()
+		req, handled := Route("trace_resource_to_code", routecontract.Arguments{"start": "arn:aws:s3:::bucket"})
+		if !handled {
+			t.Fatal("Route(trace_resource_to_code) handled = false, want true")
+		}
+		body, ok := req.Body.(map[string]any)
+		if !ok {
+			t.Fatalf("Body = %T, want map[string]any", req.Body)
+		}
+		if body["max_depth"] != 3 {
+			t.Errorf("body[max_depth] = %#v, want 3", body["max_depth"])
+		}
+	})
+
+	t.Run("explicit_max_depth_preserved", func(t *testing.T) {
+		t.Parallel()
+		req, handled := Route("trace_resource_to_code", routecontract.Arguments{
+			"start":     "arn:aws:s3:::bucket",
+			"max_depth": float64(6),
+		})
+		if !handled {
+			t.Fatal("Route(trace_resource_to_code) handled = false, want true")
+		}
+		body, ok := req.Body.(map[string]any)
+		if !ok {
+			t.Fatalf("Body = %T, want map[string]any", req.Body)
+		}
+		if body["max_depth"] != 6 {
+			t.Errorf("body[max_depth] = %#v, want 6", body["max_depth"])
+		}
+	})
+}

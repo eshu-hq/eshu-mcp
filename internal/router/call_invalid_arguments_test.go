@@ -129,7 +129,6 @@ func TestCallMissingRequiredArgsIsInvalidArguments(t *testing.T) {
 		"get_service_context",
 		"get_fact_schema_version",
 		"find_change_surface",
-		"trace_deployment_chain",
 	} {
 		invalidArgumentsBody(t, callMissingArgs(t, engine, name, map[string]any{}))
 	}
@@ -165,6 +164,7 @@ func TestCallSelectorAlternativesDispatch(t *testing.T) {
 		"investigate_contract_impact":                     {},
 		"investigate_change_surface":                      {},
 		"investigate_deployment_config":                   {},
+		"trace_deployment_chain":                          {},
 		"investigate_resource":                            {},
 		"list_supply_chain_impact_findings":               {},
 		"explain_supply_chain_impact":                     {},
@@ -242,6 +242,8 @@ func TestCallSelectorRefusalIsInvalidArguments(t *testing.T) {
 		{"investigate_service", map[string]any{}, []string{"service_id", "service_name"}},
 		{"get_repo_summary", map[string]any{}, []string{"repo_id", "repo_name"}},
 		{"get_service_context", map[string]any{"workload_id": "   "}, []string{"workload_id"}},
+		{"trace_deployment_chain", map[string]any{}, []string{"service_name", "workload_id", "service_id"}},
+		{"trace_deployment_chain", map[string]any{"service_name": "   "}, []string{"service_name", "workload_id", "service_id"}},
 	}
 	for _, tc := range cases {
 		out := engine.Call(context.Background(), Request{Dispatch: serverRunDispatch},

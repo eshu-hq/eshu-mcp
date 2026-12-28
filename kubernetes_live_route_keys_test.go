@@ -42,6 +42,7 @@ func liveK8sToolCases() []liveK8sToolCase {
 	countProps := map[string]string{
 		"group_by": "Column to count live objects by.",
 		"limit":    "Maximum buckets to return.",
+		"offset":   "Zero-based bucket offset for deterministic pagination (0..10000, default 0).",
 	}
 	for key, desc := range liveK8sFilterDescriptions {
 		listProps[key] = desc
@@ -111,7 +112,7 @@ func TestKubernetesLiveToolsMirrorSourceSchemas(t *testing.T) {
 			}
 			assertPropertyDescriptions(t, tc.name, props, tc.props)
 			for key := range tc.props {
-				if key == "limit" {
+				if key == "limit" || key == "offset" {
 					continue
 				}
 				prop, ok := props[key].(map[string]any)
@@ -121,6 +122,9 @@ func TestKubernetesLiveToolsMirrorSourceSchemas(t *testing.T) {
 			}
 			if _, hasLimit := tc.props["limit"]; hasLimit {
 				assertIntBounds(t, tc.name, props, "limit", float64(50), 1, 200)
+			}
+			if _, hasOffset := tc.props["offset"]; hasOffset {
+				assertIntBounds(t, tc.name, props, "offset", float64(0), 0, 10000)
 			}
 		})
 	}

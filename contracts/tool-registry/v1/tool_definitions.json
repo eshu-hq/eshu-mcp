@@ -2944,7 +2944,7 @@
       "title": "Investigate Contract Impact"
     },
     {
-      "description": "Trace the full deployment chain for a service across ArgoCD Applications and ApplicationSets.",
+      "description": "Trace the full deployment chain for a service across ArgoCD Applications and ApplicationSets. Provide at least one of service_name, workload_id, or service_id; calls with none are rejected.",
       "inputSchema": {
         "properties": {
           "direct_only": {
@@ -3009,14 +3009,20 @@
             },
             "type": "array"
           },
+          "service_id": {
+            "description": "Canonical service ID to trace when service_name is not used.",
+            "type": "string"
+          },
           "service_name": {
             "description": "Name of the service to trace",
             "type": "string"
+          },
+          "workload_id": {
+            "description": "Canonical workload ID to trace when service_name is not used.",
+            "type": "string"
           }
         },
-        "required": [
-          "service_name"
-        ],
+        "required": [],
         "type": "object"
       },
       "name": "trace_deployment_chain",
@@ -3764,8 +3770,9 @@
             "type": "integer"
           },
           "max_depth": {
-            "default": 8,
+            "default": 3,
             "description": "Maximum traversal depth",
+            "maximum": 20,
             "type": "integer"
           },
           "start": {
@@ -10685,6 +10692,13 @@
             "description": "Node the object is scheduled on.",
             "type": "string"
           },
+          "offset": {
+            "default": 0,
+            "description": "Zero-based bucket offset for deterministic pagination (0..10000, default 0).",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
+          },
           "q": {
             "description": "Case-insensitive substring of the object name; at least 3 characters.",
             "type": "string"
@@ -16015,7 +16029,7 @@
     },
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
     "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
-    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135/#136/#141/#144/#914 overlays; tools/list serves registry_tools in order.",
+    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135/#136/#141/#144/#914/#13462 overlays; tools/list serves registry_tools in order.",
     "repo": "github.com/eshu-hq/eshu",
     "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go"
   }
