@@ -184,7 +184,7 @@ func TestTruthHonestyAcrossExtractors(t *testing.T) {
 
 	t.Run("parity-proven tree_sitter language promotes find_symbol to exact without mentioning go/ast", func(t *testing.T) {
 		r := &stubReader{
-			status:    localsqlite.IndexStatus{Store: "sqlite", Languages: []string{"typescript"}, Extractors: []string{localsqlite.ExtractorTreeSitter}},
+			status:    localsqlite.IndexStatus{Store: "sqlite", FileCount: 1, Languages: []string{"typescript"}, Extractors: []string{localsqlite.ExtractorTreeSitter}},
 			freshness: localsqlite.FreshnessReport{State: "fresh"},
 			symbols: []localsqlite.SymbolRecord{
 				{UID: "app.ts:function:Greet", Path: "app.ts", Name: "Greet", Qualified: "app.Greet", Kind: "function", Language: "typescript", Extractor: localsqlite.ExtractorTreeSitter, StartLine: 1, EndLine: 5},

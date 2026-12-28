@@ -174,7 +174,7 @@ func TestCompilerGoNormalizationAndTruthHonestyProofAP3(t *testing.T) {
 		}
 	})
 
-	t.Run("get_callers normalizes compiler_go and stays derived", func(t *testing.T) {
+	t.Run("get_callers preserves compiler_go on wire and stays derived", func(t *testing.T) {
 		env, err := svc.Execute(ctx, ToolGetCallers, map[string]any{"symbol": "Target", "max_depth": 3})
 		if err != nil || env.Error != nil {
 			t.Fatalf("get_callers = (%+v, %v)", env, err)
@@ -185,16 +185,18 @@ func TestCompilerGoNormalizationAndTruthHonestyProofAP3(t *testing.T) {
 		if !strings.Contains(env.Truth.Reason, wantReasonFragment) {
 			t.Errorf("get_callers truth.reason = %q, want %q", env.Truth.Reason, wantReasonFragment)
 		}
-		rawData, err := json.Marshal(env.Data)
-		if err != nil {
-			t.Fatalf("marshal get_callers data: %v", err)
+		data, ok := env.Data.(TraversalData)
+		if !ok || len(data.Items) != 2 {
+			t.Fatalf("get_callers data = %+v, want 2 items", env.Data)
 		}
-		if strings.Contains(string(rawData), "compiler_go") {
-			t.Errorf("get_callers data leaked raw compiler_go: %s", string(rawData))
+		for _, item := range data.Items {
+			if item.ResolutionMethod != localsqlite.ResolutionCompilerGo {
+				t.Errorf("get_callers hit %s resolution_method = %q, want %q", item.Symbol.Name, item.ResolutionMethod, localsqlite.ResolutionCompilerGo)
+			}
 		}
 	})
 
-	t.Run("get_callees normalizes same-file and cross-file compiler_go and stays derived", func(t *testing.T) {
+	t.Run("get_callees preserves compiler_go on wire and stays derived", func(t *testing.T) {
 		env, err := svc.Execute(ctx, ToolGetCallees, map[string]any{"symbol": "Entry", "max_depth": 3})
 		if err != nil || env.Error != nil {
 			t.Fatalf("get_callees = (%+v, %v)", env, err)
@@ -205,13 +207,6 @@ func TestCompilerGoNormalizationAndTruthHonestyProofAP3(t *testing.T) {
 		if !strings.Contains(env.Truth.Reason, wantReasonFragment) {
 			t.Errorf("get_callees truth.reason = %q, want %q", env.Truth.Reason, wantReasonFragment)
 		}
-		rawData, err := json.Marshal(env.Data)
-		if err != nil {
-			t.Fatalf("marshal get_callees data: %v", err)
-		}
-		if strings.Contains(string(rawData), "compiler_go") {
-			t.Errorf("get_callees data leaked raw compiler_go: %s", string(rawData))
-		}
 		data, ok := env.Data.(TraversalData)
 		if !ok {
 			t.Fatalf("get_callees data type = %T, want TraversalData", env.Data)
@@ -220,15 +215,15 @@ func TestCompilerGoNormalizationAndTruthHonestyProofAP3(t *testing.T) {
 		for _, item := range data.Items {
 			byName[item.Symbol.Name] = item
 		}
-		if got := byName["LocalHelper"].ResolutionMethod; got != localsqlite.ResolutionSameFile {
-			t.Errorf("same-file compiler_go callee method = %q, want %q", got, localsqlite.ResolutionSameFile)
+		if got := byName["LocalHelper"].ResolutionMethod; got != localsqlite.ResolutionCompilerGo {
+			t.Errorf("same-file compiler_go callee method = %q, want %q", got, localsqlite.ResolutionCompilerGo)
 		}
-		if got := byName["Target"].ResolutionMethod; got != localsqlite.ResolutionImportBinding {
-			t.Errorf("cross-file compiler_go callee method = %q, want %q", got, localsqlite.ResolutionImportBinding)
+		if got := byName["Target"].ResolutionMethod; got != localsqlite.ResolutionCompilerGo {
+			t.Errorf("cross-file compiler_go callee method = %q, want %q", got, localsqlite.ResolutionCompilerGo)
 		}
 	})
 
-	t.Run("find_function_call_chain normalizes compiler_go hops and stays derived", func(t *testing.T) {
+	t.Run("find_function_call_chain preserves compiler_go hops on wire and stays derived", func(t *testing.T) {
 		env, err := svc.Execute(ctx, ToolFindFunctionCallChain, map[string]any{"start": "Entry", "end": "Target", "max_depth": 3})
 		if err != nil || env.Error != nil {
 			t.Fatalf("find_function_call_chain = (%+v, %v)", env, err)
@@ -239,18 +234,11 @@ func TestCompilerGoNormalizationAndTruthHonestyProofAP3(t *testing.T) {
 		if !strings.Contains(env.Truth.Reason, wantReasonFragment) {
 			t.Errorf("find_function_call_chain truth.reason = %q, want %q", env.Truth.Reason, wantReasonFragment)
 		}
-		rawData, err := json.Marshal(env.Data)
-		if err != nil {
-			t.Fatalf("marshal find_function_call_chain data: %v", err)
-		}
-		if strings.Contains(string(rawData), "compiler_go") {
-			t.Errorf("find_function_call_chain data leaked raw compiler_go: %s", string(rawData))
-		}
 		data, ok := env.Data.(CallChainData)
 		if !ok || len(data.Chains) != 1 {
 			t.Fatalf("unexpected CallChainData: %+v", env.Data)
 		}
-		wantMethods := []string{localsqlite.ResolutionSameFile, localsqlite.ResolutionImportBinding}
+		wantMethods := []string{localsqlite.ResolutionCompilerGo, localsqlite.ResolutionCompilerGo}
 		if len(data.Chains[0].ResolutionMethods) != 2 ||
 			data.Chains[0].ResolutionMethods[0] != wantMethods[0] ||
 			data.Chains[0].ResolutionMethods[1] != wantMethods[1] {
@@ -285,8 +273,8 @@ func TestCompilerGoMixedWithSCIPStaysDerivedAndPreservesSCIPOnWire(t *testing.T)
 
 	const wantReasonFragment = "compiler_go (go/types + SSA/RTA) edges"
 
-	// Chain has SCIP hop + compiler_go hop: stays derived, preserves "scip" on
-	// hop 0, normalizes hop 1 to "import_binding", never leaks "compiler_go".
+	// Chain has SCIP hop + compiler_go hop: stays derived and preserves both
+	// "scip" and "compiler_go" on wire.
 	chainEnv, err := svc.Execute(ctx, ToolFindFunctionCallChain, map[string]any{"start": "Entry", "end": "Target", "max_depth": 3})
 	if err != nil || chainEnv.Error != nil {
 		t.Fatalf("find_function_call_chain = (%+v, %v)", chainEnv, err)
@@ -301,12 +289,12 @@ func TestCompilerGoMixedWithSCIPStaysDerivedAndPreservesSCIPOnWire(t *testing.T)
 	if !ok || len(chainData.Chains) != 1 {
 		t.Fatalf("unexpected mixed CallChainData: %+v", chainEnv.Data)
 	}
-	if got := chainData.Chains[0].ResolutionMethods; len(got) != 2 || got[0] != localsqlite.ResolutionSCIP || got[1] != localsqlite.ResolutionImportBinding {
-		t.Errorf("mixed chain ResolutionMethods = %v, want [scip import_binding]", got)
+	if got := chainData.Chains[0].ResolutionMethods; len(got) != 2 || got[0] != localsqlite.ResolutionSCIP || got[1] != localsqlite.ResolutionCompilerGo {
+		t.Errorf("mixed chain ResolutionMethods = %v, want [scip compiler_go]", got)
 	}
 
 	// get_callees from Entry sees SCIP (LocalHelper) + compiler_go (Target):
-	// stays derived, preserves "scip" on LocalHelper, normalizes Target.
+	// stays derived and preserves both "scip" and "compiler_go" on wire.
 	calleeEnv, err := svc.Execute(ctx, ToolGetCallees, map[string]any{"symbol": "Entry", "max_depth": 3})
 	if err != nil || calleeEnv.Error != nil {
 		t.Fatalf("get_callees = (%+v, %v)", calleeEnv, err)
@@ -328,21 +316,28 @@ func TestCompilerGoMixedWithSCIPStaysDerivedAndPreservesSCIPOnWire(t *testing.T)
 	if byName["LocalHelper"].ResolutionMethod != localsqlite.ResolutionSCIP {
 		t.Errorf("LocalHelper resolution_method = %q, want scip", byName["LocalHelper"].ResolutionMethod)
 	}
-	if byName["Target"].ResolutionMethod != localsqlite.ResolutionImportBinding {
-		t.Errorf("Target resolution_method = %q, want import_binding", byName["Target"].ResolutionMethod)
+	if byName["Target"].ResolutionMethod != localsqlite.ResolutionCompilerGo {
+		t.Errorf("Target resolution_method = %q, want compiler_go", byName["Target"].ResolutionMethod)
 	}
 
-	// Direct entity_id traversal (targetSym == nil) still normalizes compiler_go.
+	// Direct entity_id traversal (targetSym == nil) also preserves compiler_go on wire.
 	byIDEnv, err := svc.Execute(ctx, ToolGetCallers, map[string]any{"entity_id": "uid:Target", "max_depth": 3})
 	if err != nil || byIDEnv.Error != nil {
 		t.Fatalf("get_callers(entity_id) = (%+v, %v)", byIDEnv, err)
 	}
-	rawByID, err := json.Marshal(byIDEnv.Data)
-	if err != nil {
-		t.Fatalf("marshal entity_id get_callers: %v", err)
+	byIDData, ok := byIDEnv.Data.(TraversalData)
+	if !ok || len(byIDData.Items) != 2 {
+		t.Fatalf("entity_id get_callers data = %+v, want 2 items", byIDEnv.Data)
 	}
-	if strings.Contains(string(rawByID), localsqlite.ResolutionCompilerGo) {
-		t.Errorf("entity_id get_callers leaked compiler_go: %s", string(rawByID))
+	byIDMap := make(map[string]localsqlite.TraversalHit, len(byIDData.Items))
+	for _, h := range byIDData.Items {
+		byIDMap[h.Symbol.Name] = h
+	}
+	if byIDMap["LocalHelper"].ResolutionMethod != localsqlite.ResolutionCompilerGo {
+		t.Errorf("entity_id LocalHelper resolution_method = %q, want compiler_go", byIDMap["LocalHelper"].ResolutionMethod)
+	}
+	if byIDMap["Entry"].ResolutionMethod != localsqlite.ResolutionSCIP {
+		t.Errorf("entity_id Entry resolution_method = %q, want scip", byIDMap["Entry"].ResolutionMethod)
 	}
 
 	// Unit checks for normalizeLocalCodegraphResolutionMethod + describeCallGraphBasis.

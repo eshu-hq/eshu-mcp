@@ -77,13 +77,14 @@ func (s *Service) findFunctionCallChain(
 	}
 	nextOff, truncated := nextOffsetPtr(normalized.Offset, len(chains), total)
 	fullResultSet := isFullResultSet(normalized.Offset, len(chains), total, truncated)
-	scipExact := fullResultSet && allChainsSCIP(chains)
+	scipExact := fullResultSet && !hasUnindexedFiles(status) && allChainsSCIP(chains)
 	eff := evidence.effective(status.Extractors)
 	basis := evidence.basis(status.Extractors)
 	level := wirecontract.TruthLevelDerived
 	reason := fmt.Sprintf(
-		"call chains derived from %s%s",
+		"call chains derived from %s%s%s",
 		describeCallGraphBasis(eff),
+		unindexedCoverageReasonSuffix(status),
 		freshnessReasonSuffix(freshness),
 	)
 	if isFreshnessStaleOrUnavailable(freshness.State) {
@@ -94,6 +95,9 @@ func (s *Service) findFunctionCallChain(
 		reason = "call chains proven by SCIP compiler-exact call-graph edges"
 	}
 	truth := newTruthEnvelope(ToolFindFunctionCallChain, level, basis, freshness, reason)
+	if omissions := findSymbolCoverageOmissions(status); len(omissions) > 0 {
+		truth.Omissions = omissions
+	}
 
 	data := CallChainData{
 		Store:      StoreKindSQLite,

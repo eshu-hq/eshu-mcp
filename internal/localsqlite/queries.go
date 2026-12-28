@@ -214,6 +214,14 @@ func (s *Store) Status(ctx context.Context) (IndexStatus, error) {
 	}
 	status.SCIPCoveredFiles = scipCovered
 	status.AllFilesSCIPCovered = allSCIPCovered
+
+	coverage, err := s.loadCoverageMeta(ctx, worktreeID)
+	if err != nil {
+		return IndexStatus{}, err
+	}
+	status.SkippedFiles = coverage.skippedFiles
+	status.UnsupportedFileCount = coverage.unsupportedFileCount
+	status.UnsupportedExtensions = coverage.unsupportedExtensions
 	return status, nil
 }
 

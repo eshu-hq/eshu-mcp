@@ -95,7 +95,7 @@ func normalizeRenderOptions(opts RenderOptions) RenderOptions {
 }
 
 func buildToolResult(toolName string, env wirecontract.ResponseEnvelope, opts RenderOptions) (ToolResult, int, error) {
-	summary := formatSummaryText(toolName, env, opts.Compact)
+	summary := formatSummaryText(toolName, env, opts.Shape, opts.Compact)
 	content := []ContentBlock{
 		{
 			Type: "text",
@@ -145,7 +145,7 @@ func marshalEnvelopeJSON(env wirecontract.ResponseEnvelope, compact bool) ([]byt
 	return b, nil
 }
 
-func formatSummaryText(toolName string, env wirecontract.ResponseEnvelope, compact bool) string {
+func formatSummaryText(toolName string, env wirecontract.ResponseEnvelope, shape resultshape.Mode, compact bool) string {
 	if env.Error != nil {
 		return fmt.Sprintf("%s error=%s: %s", toolName, env.Error.Code, env.Error.Message)
 	}
@@ -156,6 +156,18 @@ func formatSummaryText(toolName string, env wirecontract.ResponseEnvelope, compa
 			level = string(env.Truth.Level)
 		}
 		truncated = env.Truth.Truncated
+	}
+	if shape == resultshape.Dual {
+		if compact {
+			if truncated {
+				return fmt.Sprintf("%s ok truth=%s shape=dual truncated=true", toolName, level)
+			}
+			return fmt.Sprintf("%s ok truth=%s shape=dual", toolName, level)
+		}
+		if truncated {
+			return fmt.Sprintf("Tool %s completed (truth=%s, truncated=true; see embedded resource and structuredContent for rows and next_offset).", toolName, level)
+		}
+		return fmt.Sprintf("Tool %s completed (truth=%s; see embedded resource and structuredContent).", toolName, level)
 	}
 	if compact {
 		if truncated {

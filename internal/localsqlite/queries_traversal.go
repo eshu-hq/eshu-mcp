@@ -182,22 +182,40 @@ func (s *Store) FindCallChains(
 	rowOffset := max(0, offset)
 
 	const cte = `
-	WITH RECURSIVE walk(uid, depth, visited, methods) AS (
-		SELECT e.target_uid, 1,
-		       '|' || e.source_uid || '|' || e.target_uid || '|',
-		       e.resolution_method
+	WITH RECURSIVE
+	unique_calls(source_uid, target_uid, resolution_method) AS (
+		SELECT e.source_uid,
+		       e.target_uid,
+		       substr(MIN(
+		           CASE e.resolution_method
+		               WHEN 'scip' THEN '0:scip'
+		               WHEN 'compiler_go' THEN '1:compiler_go'
+		               WHEN 'same_file' THEN '2:same_file'
+		               WHEN 'import_binding' THEN '3:import_binding'
+		               WHEN 'scope_unique_name' THEN '4:scope_unique_name'
+		               WHEN 'repo_unique_name' THEN '5:repo_unique_name'
+		               ELSE '9:' || e.resolution_method
+		           END
+		       ), 3)
 		FROM edges e
-		WHERE e.worktree_id = ? AND e.edge_kind = 'CALLS' AND e.source_uid = ?
-		  AND e.target_uid != e.source_uid
+		WHERE e.worktree_id = ? AND e.edge_kind = 'CALLS' AND e.source_uid != e.target_uid
+		GROUP BY e.source_uid, e.target_uid
+	),
+	walk(uid, depth, visited, methods) AS (
+		SELECT u.target_uid, 1,
+		       '|' || u.source_uid || '|' || u.target_uid || '|',
+		       u.resolution_method
+		FROM unique_calls u
+		WHERE u.source_uid = ?
 		UNION ALL
-		SELECT e.target_uid, w.depth + 1,
-		       w.visited || e.target_uid || '|',
-		       w.methods || ',' || e.resolution_method
+		SELECT u.target_uid, w.depth + 1,
+		       w.visited || u.target_uid || '|',
+		       w.methods || ',' || u.resolution_method
 		FROM walk w
-		CROSS JOIN edges e ON e.worktree_id = ? AND e.edge_kind = 'CALLS' AND e.source_uid = w.uid
+		CROSS JOIN unique_calls u ON u.source_uid = w.uid
 		WHERE w.uid != ?
 		  AND w.depth < ?
-		  AND instr(w.visited, '|' || e.target_uid || '|') = 0
+		  AND instr(w.visited, '|' || u.target_uid || '|') = 0
 		ORDER BY 2 ASC
 		LIMIT ?
 	)`
@@ -206,7 +224,7 @@ func (s *Store) FindCallChains(
 	if err := s.reader.QueryRowContext(
 		ctx,
 		cte+` SELECT COUNT(*) FROM walk WHERE uid = ?`,
-		worktreeID, startUID, worktreeID, endUID, depthCap, maxCTEWalkRows, endUID,
+		worktreeID, startUID, endUID, depthCap, maxCTEWalkRows, endUID,
 	).Scan(&total); err != nil {
 		return nil, 0, s.wrapDBErr("count call chains", err)
 	}
@@ -217,7 +235,7 @@ func (s *Store) FindCallChains(
 	rows, err := s.reader.QueryContext(
 		ctx,
 		cte+` SELECT depth, visited, methods FROM walk WHERE uid = ? ORDER BY depth ASC, visited ASC LIMIT ? OFFSET ?`,
-		worktreeID, startUID, worktreeID, endUID, depthCap, maxCTEWalkRows, endUID, rowLimit, rowOffset,
+		worktreeID, startUID, endUID, depthCap, maxCTEWalkRows, endUID, rowLimit, rowOffset,
 	)
 	if err != nil {
 		return nil, 0, s.wrapDBErr("query call chains", err)

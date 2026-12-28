@@ -309,6 +309,7 @@ func TestC38PerLanguageParityTruthPromotion(t *testing.T) {
 		r := &stubReader{
 			status: localsqlite.IndexStatus{
 				Store:      "sqlite",
+				FileCount:  1,
 				Languages:  []string{"typescript"},
 				Extractors: []string{localsqlite.ExtractorTreeSitter},
 			},
@@ -337,6 +338,7 @@ func TestC38PerLanguageParityTruthPromotion(t *testing.T) {
 		r := &stubReader{
 			status: localsqlite.IndexStatus{
 				Store:      "sqlite",
+				FileCount:  3,
 				Languages:  []string{"go", "python", "typescript"},
 				Extractors: []string{localsqlite.ExtractorGoAST, localsqlite.ExtractorTreeSitter},
 			},
@@ -366,6 +368,7 @@ func TestC38PerLanguageParityTruthPromotion(t *testing.T) {
 		r := &stubReader{
 			status: localsqlite.IndexStatus{
 				Store:      "sqlite",
+				FileCount:  2,
 				Languages:  []string{"go", "typescript"},
 				Extractors: []string{localsqlite.ExtractorGoAST, localsqlite.ExtractorTreeSitter},
 			},

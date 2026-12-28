@@ -45,10 +45,11 @@ const (
 	ResolutionRepoUniqueName  = codegraph.ResolutionRepoUniqueName
 	ResolutionSCIP            = codegraph.ResolutionSCIP
 
-	// ResolutionCompilerGo is a storage-only resolution_method written to
-	// SQLite v2 databases by `eshu local index --go-typecheck` (go/types +
-	// SSA/RTA). It is NOT a wire value and must be normalized before leaving
-	// localquery onto any MCP/wirecontract response.
+	// ResolutionCompilerGo identifies call edges resolved by `eshu local index
+	// --go-typecheck` (go/types + SSA/RTA). Traversal and call-chain tools
+	// (get_callers, get_callees, find_function_call_chain) preserve it on wire
+	// responses while capping truth.level at derived; detect_changes continues
+	// normalizing it alongside scip onto the 4-value wirecontract/codegraph enum.
 	ResolutionCompilerGo = "compiler_go"
 )
 
@@ -147,20 +148,23 @@ type StoreMetrics struct {
 
 // IndexStatus summarizes the current persisted state of a local SQLite index.
 type IndexStatus struct {
-	Store               string       `json:"store"` // always "sqlite"
-	SchemaVersion       int          `json:"schema_version"`
-	WorktreeID          string       `json:"worktree_id"`
-	WorktreeRoot        string       `json:"worktree_root"`
-	HeadSHA             string       `json:"head_sha,omitempty"`
-	IndexedAt           string       `json:"indexed_at,omitempty"`
-	FileCount           int          `json:"file_count"`
-	NodeCount           int          `json:"node_count"`
-	EdgeCount           int          `json:"edge_count"`
-	Languages           []string     `json:"languages,omitempty"`
-	Extractors          []string     `json:"extractors,omitempty"`
-	SCIPCoveredFiles    []string     `json:"scip_covered_files,omitempty"`
-	AllFilesSCIPCovered bool         `json:"all_files_scip_covered,omitempty"`
-	Metrics             StoreMetrics `json:"metrics"`
+	Store                 string       `json:"store"` // always "sqlite"
+	SchemaVersion         int          `json:"schema_version"`
+	WorktreeID            string       `json:"worktree_id"`
+	WorktreeRoot          string       `json:"worktree_root"`
+	HeadSHA               string       `json:"head_sha,omitempty"`
+	IndexedAt             string       `json:"indexed_at,omitempty"`
+	FileCount             int          `json:"file_count"`
+	NodeCount             int          `json:"node_count"`
+	EdgeCount             int          `json:"edge_count"`
+	Languages             []string     `json:"languages,omitempty"`
+	Extractors            []string     `json:"extractors,omitempty"`
+	SCIPCoveredFiles      []string     `json:"scip_covered_files,omitempty"`
+	AllFilesSCIPCovered   bool         `json:"all_files_scip_covered,omitempty"`
+	SkippedFiles          []string     `json:"skipped_files,omitempty"`
+	UnsupportedFileCount  int          `json:"unsupported_file_count,omitempty"`
+	UnsupportedExtensions []string     `json:"unsupported_extensions,omitempty"`
+	Metrics               StoreMetrics `json:"metrics"`
 }
 
 // Reader defines the read-only query seam consumed by internal/localquery.

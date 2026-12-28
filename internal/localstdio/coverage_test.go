@@ -42,11 +42,17 @@ func TestProtocolBudgetAndWriterEdgeCases(t *testing.T) {
 	if err != nil || len(res.Content) != 2 || strings.Contains(res.Content[1].Resource.Text, "\n  ") {
 		t.Fatalf("expected compact JSON in dual compact=true: %+v err=%v", res, err)
 	}
-	if !strings.Contains(formatSummaryText(ToolFindSymbol, env, false), "truncated=true") {
-		t.Fatal("verbose summary should mention truncated=true")
+	if !strings.Contains(formatSummaryText(ToolFindSymbol, env, resultshape.Structured, false), "truncated=true") {
+		t.Fatal("verbose structured summary should mention truncated=true")
 	}
-	if !strings.Contains(formatSummaryText(ToolFindSymbol, env, true), "truncated=true") {
-		t.Fatal("compact summary should mention truncated=true")
+	if !strings.Contains(formatSummaryText(ToolFindSymbol, env, resultshape.Structured, true), "truncated=true") {
+		t.Fatal("compact structured summary should mention truncated=true")
+	}
+	if !strings.Contains(formatSummaryText(ToolFindSymbol, env, resultshape.Dual, false), "embedded resource") {
+		t.Fatal("verbose dual summary should mention embedded resource")
+	}
+	if !strings.Contains(formatSummaryText(ToolFindSymbol, env, resultshape.Dual, true), "shape=dual") {
+		t.Fatal("compact dual summary should mention shape=dual")
 	}
 
 	// buildBudgetCutEnvelope with nil Truth and with existing Omissions.
