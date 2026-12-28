@@ -100,8 +100,8 @@ func createV2LocalQuerySQLite(
 		('wt1', 'uid:Entry', 'pkg/a.go', 'Entry', 'pkg.Entry', 'function', 'go', 'go_ast', 1, 0, 1, 10, 'func Entry()', '', 'pkg', ?),
 		('wt1', 'uid:LocalHelper', 'pkg/a.go', 'LocalHelper', 'pkg.LocalHelper', 'function', 'go', 'go_ast', 0, 0, 12, 20, 'func LocalHelper()', '', 'pkg', ?),
 		('wt1', 'uid:Target', 'pkg/b.go', 'Target', 'pkg.Target', 'function', 'go', 'go_ast', 1, 0, 1, 10, 'func Target()', '', 'pkg', ?),
-		('wt1', 'uid:RootedDead', 'pkg/b.go', 'RootedDead', 'pkg.RootedDead', 'function', 'go', 'go_ast', 0, 0, 12, 20, 'func RootedDead()', '', 'pkg', ?),
-		('wt1', 'uid:TrueDead', 'pkg/b.go', 'TrueDead', 'pkg.TrueDead', 'function', 'go', 'go_ast', 0, 0, 22, 30, 'func TrueDead()', '', 'pkg', ?)`,
+		('wt1', 'uid:RootedDead', 'pkg/b.go', 'rootedDead', 'pkg.rootedDead', 'function', 'go', 'go_ast', 0, 0, 12, 20, 'func rootedDead()', '', 'pkg', ?),
+		('wt1', 'uid:TrueDead', 'pkg/b.go', 'trueDead', 'pkg.trueDead', 'function', 'go', 'go_ast', 0, 0, 22, 30, 'func trueDead()', '', 'pkg', ?)`,
 		srcHash, srcHash, srcHash, srcHash, srcHash)
 
 	for i, e := range edges {
@@ -370,7 +370,7 @@ func TestFindDeadCodeSymbolRootsExclusionV2AndV1(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
-	t.Run("v2 symbol_roots shrinks dead code, stays derived, and reports excluded count", func(t *testing.T) {
+	t.Run("v2 fresh compiler_go Go-only scope certifies exact, suppresses roots, and populates analysis", func(t *testing.T) {
 		store, wtRoot := createV2LocalQuerySQLite(t, [][4]string{
 			{"uid:Entry", "uid:LocalHelper", "pkg/a.go", localsqlite.ResolutionCompilerGo},
 			{"uid:LocalHelper", "uid:Target", "pkg/a.go", localsqlite.ResolutionCompilerGo},
@@ -381,33 +381,30 @@ func TestFindDeadCodeSymbolRootsExclusionV2AndV1(t *testing.T) {
 		if err != nil || env.Error != nil {
 			t.Fatalf("find_dead_code(v2) = (%+v, %v)", env, err)
 		}
-		if env.Truth.Level != wirecontract.TruthLevelDerived {
-			t.Errorf("find_dead_code(v2) truth.level = %q, want derived", env.Truth.Level)
+		if env.Truth.Level != wirecontract.TruthLevelExact {
+			t.Errorf("find_dead_code(v2) truth.level = %q, want exact (reason=%q)", env.Truth.Level, env.Truth.Reason)
 		}
-		if !strings.Contains(env.Truth.Reason, "excluded 1 symbol_roots") {
-			t.Errorf("find_dead_code(v2) truth.reason = %q, want excluded 1 symbol_roots", env.Truth.Reason)
+		if !strings.Contains(env.Truth.Reason, "exactdeadcode reachability") {
+			t.Errorf("find_dead_code(v2) truth.reason = %q, want exactdeadcode reachability disclosure", env.Truth.Reason)
 		}
 		data, ok := env.Data.(DeadCodeData)
 		if !ok {
 			t.Fatalf("find_dead_code(v2) data type = %T, want DeadCodeData", env.Data)
+		}
+		if data.Analysis == nil || !data.Analysis.ExactnessCertified {
+			t.Fatalf("find_dead_code(v2) analysis = %+v, want exactness_certified=true", data.Analysis)
 		}
 		for _, item := range data.Items {
 			if item.UID == "uid:RootedDead" {
 				t.Errorf("find_dead_code(v2) failed to exclude symbol_roots candidate %s", item.UID)
 			}
 		}
-		foundTrueDead := false
-		for _, item := range data.Items {
-			if item.UID == "uid:TrueDead" {
-				foundTrueDead = true
-			}
+		// Entry is a library_public_api root (reaches LocalHelper -> Target), RootedDead is a symbol_roots root; only TrueDead is dead.
+		if data.Total != 1 || len(data.Items) != 1 || data.Items[0].UID != "uid:TrueDead" {
+			t.Errorf("find_dead_code(v2) = total=%d items=%+v, want only uid:TrueDead", data.Total, data.Items)
 		}
-		if !foundTrueDead {
-			t.Errorf("find_dead_code(v2) missing unrooted dead symbol uid:TrueDead: %+v", data.Items)
-		}
-		// Entry and TrueDead remain (LocalHelper and Target have callers, RootedDead is in symbol_roots).
-		if data.Total != 2 {
-			t.Errorf("find_dead_code(v2) total = %d, want 2 (Entry, TrueDead)", data.Total)
+		if data.Items[0].Extractor != localsqlite.ExtractorGoAST || data.Items[0].Signature != "func trueDead()" || data.Items[0].ModulePath != "pkg" {
+			t.Errorf("find_dead_code(v2) projected SymbolRecord missing full fields: %+v", data.Items[0])
 		}
 	})
 

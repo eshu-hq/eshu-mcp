@@ -1,0 +1,327 @@
+{
+  "blocked_scope": {
+    "store": "sqlite",
+    "scope_prefix": "legacy/blocked",
+    "truth": {
+      "level": "derived",
+      "basis": "semantic_facts",
+      "profile": "local_lightweight",
+      "capability": "localgraph.find_dead_code",
+      "reason": "scope has 1 exactness blocker(s): reflect_usage"
+    },
+    "dead": [
+      {
+        "uid": "uid:blocked_dead",
+        "path": "legacy/blocked/dyn.go",
+        "name": "dynDead",
+        "qualified": "blocked.dynDead",
+        "kind": "function",
+        "language": "go",
+        "start_line": 5,
+        "end_line": 12,
+        "exported": false,
+        "classification": "unused"
+      }
+    ],
+    "test_only_consumers": [],
+    "suppressed": [
+      {
+        "uid": "uid:blocked_pub",
+        "path": "legacy/blocked/dyn.go",
+        "name": "DynPublic",
+        "kind": "function",
+        "root_category": "library_public_api",
+        "root_kind": "go.exported_package_symbol",
+        "start_line": 14
+      }
+    ],
+    "truncated": false,
+    "suppressed_truncated": false,
+    "total_dead": 1,
+    "total_test_only": 0,
+    "analysis": {
+      "exactness_certified": false,
+      "root_categories_used": [
+        "library_public_api"
+      ],
+      "frameworks_recognized": [],
+      "modeled_frameworks": [
+        "chi",
+        "cobra",
+        "controller_runtime",
+        "echo",
+        "fiber",
+        "gin",
+        "net_http"
+      ],
+      "observed_blockers": [
+        {
+          "path": "legacy/blocked/dyn.go",
+          "blocker_kind": "reflect_usage",
+          "line": 15,
+          "detail": "reflect.ValueOf dispatch"
+        }
+      ],
+      "tests_excluded": true,
+      "generated_code_excluded": true,
+      "coverage": {
+        "total_files": 1,
+        "compiler_go_files": 1,
+        "scip_files": 0,
+        "heuristic_files": 0,
+        "uncovered_files": 0,
+        "stale_coverage_files": 0,
+        "skipped_files": 0,
+        "test_files": 0,
+        "generated_files": 0
+      }
+    }
+  },
+  "internal_exact": {
+    "store": "sqlite",
+    "scope_prefix": "svc/internal/clean",
+    "truth": {
+      "level": "exact",
+      "basis": "semantic_facts",
+      "profile": "local_lightweight",
+      "capability": "localgraph.find_dead_code"
+    },
+    "dead": [
+      {
+        "uid": "uid:clean_dead_exp",
+        "path": "svc/internal/clean/clean.go",
+        "name": "DeadExported",
+        "qualified": "clean.DeadExported",
+        "kind": "function",
+        "language": "go",
+        "start_line": 22,
+        "end_line": 28,
+        "exported": true,
+        "classification": "unused"
+      },
+      {
+        "uid": "uid:clean_dead_int",
+        "path": "svc/internal/clean/clean.go",
+        "name": "deadInternal",
+        "qualified": "clean.deadInternal",
+        "kind": "function",
+        "language": "go",
+        "start_line": 30,
+        "end_line": 36,
+        "exported": false,
+        "classification": "unused"
+      }
+    ],
+    "test_only_consumers": [
+      {
+        "uid": "uid:clean_test_only",
+        "path": "svc/internal/clean/clean.go",
+        "name": "testOnlyHelper",
+        "qualified": "clean.testOnlyHelper",
+        "kind": "function",
+        "language": "go",
+        "start_line": 38,
+        "end_line": 44,
+        "exported": false,
+        "classification": "test_only_consumers",
+        "test_only_consumers": true,
+        "test_consumer_paths": [
+          "svc/internal/clean/clean_test.go"
+        ]
+      }
+    ],
+    "suppressed": [
+      {
+        "uid": "uid:clean_rooted",
+        "path": "svc/internal/clean/clean.go",
+        "name": "rootedHandler",
+        "kind": "function",
+        "root_category": "http_and_rpc_roots",
+        "root_kind": "go.net_http_handler",
+        "framework": "net_http",
+        "start_line": 46
+      }
+    ],
+    "truncated": false,
+    "suppressed_truncated": false,
+    "total_dead": 2,
+    "total_test_only": 1,
+    "analysis": {
+      "exactness_certified": true,
+      "root_categories_used": [
+        "generated_and_tool_owned",
+        "http_and_rpc_roots",
+        "test_roots"
+      ],
+      "frameworks_recognized": [
+        "net_http"
+      ],
+      "modeled_frameworks": [
+        "chi",
+        "cobra",
+        "controller_runtime",
+        "echo",
+        "fiber",
+        "gin",
+        "net_http"
+      ],
+      "observed_blockers": [],
+      "tests_excluded": true,
+      "generated_code_excluded": true,
+      "coverage": {
+        "total_files": 3,
+        "compiler_go_files": 3,
+        "scip_files": 0,
+        "heuristic_files": 0,
+        "uncovered_files": 0,
+        "stale_coverage_files": 0,
+        "skipped_files": 0,
+        "test_files": 1,
+        "generated_files": 1
+      }
+    }
+  },
+  "whole_worktree": {
+    "store": "sqlite",
+    "truth": {
+      "level": "derived",
+      "basis": "semantic_facts",
+      "profile": "local_lightweight",
+      "capability": "localgraph.find_dead_code",
+      "reason": "scope has 1 exactness blocker(s): reflect_usage"
+    },
+    "dead": [
+      {
+        "uid": "uid:blocked_dead",
+        "path": "legacy/blocked/dyn.go",
+        "name": "dynDead",
+        "qualified": "blocked.dynDead",
+        "kind": "function",
+        "language": "go",
+        "start_line": 5,
+        "end_line": 12,
+        "exported": false,
+        "classification": "unused"
+      },
+      {
+        "uid": "uid:clean_dead_exp",
+        "path": "svc/internal/clean/clean.go",
+        "name": "DeadExported",
+        "qualified": "clean.DeadExported",
+        "kind": "function",
+        "language": "go",
+        "start_line": 22,
+        "end_line": 28,
+        "exported": true,
+        "classification": "unused"
+      },
+      {
+        "uid": "uid:clean_dead_int",
+        "path": "svc/internal/clean/clean.go",
+        "name": "deadInternal",
+        "qualified": "clean.deadInternal",
+        "kind": "function",
+        "language": "go",
+        "start_line": 30,
+        "end_line": 36,
+        "exported": false,
+        "classification": "unused"
+      }
+    ],
+    "test_only_consumers": [
+      {
+        "uid": "uid:clean_test_only",
+        "path": "svc/internal/clean/clean.go",
+        "name": "testOnlyHelper",
+        "qualified": "clean.testOnlyHelper",
+        "kind": "function",
+        "language": "go",
+        "start_line": 38,
+        "end_line": 44,
+        "exported": false,
+        "classification": "test_only_consumers",
+        "test_only_consumers": true,
+        "test_consumer_paths": [
+          "svc/internal/clean/clean_test.go"
+        ]
+      }
+    ],
+    "suppressed": [
+      {
+        "uid": "uid:blocked_pub",
+        "path": "legacy/blocked/dyn.go",
+        "name": "DynPublic",
+        "kind": "function",
+        "root_category": "library_public_api",
+        "root_kind": "go.exported_package_symbol",
+        "start_line": 14
+      },
+      {
+        "uid": "uid:main",
+        "path": "svc/cmd/app/main.go",
+        "name": "main",
+        "kind": "function",
+        "root_category": "language_entrypoints",
+        "root_kind": "go.main_function",
+        "start_line": 3
+      },
+      {
+        "uid": "uid:clean_rooted",
+        "path": "svc/internal/clean/clean.go",
+        "name": "rootedHandler",
+        "kind": "function",
+        "root_category": "http_and_rpc_roots",
+        "root_kind": "go.net_http_handler",
+        "framework": "net_http",
+        "start_line": 46
+      }
+    ],
+    "truncated": false,
+    "suppressed_truncated": false,
+    "total_dead": 3,
+    "total_test_only": 1,
+    "analysis": {
+      "exactness_certified": false,
+      "root_categories_used": [
+        "generated_and_tool_owned",
+        "http_and_rpc_roots",
+        "language_entrypoints",
+        "library_public_api",
+        "test_roots"
+      ],
+      "frameworks_recognized": [
+        "net_http"
+      ],
+      "modeled_frameworks": [
+        "chi",
+        "cobra",
+        "controller_runtime",
+        "echo",
+        "fiber",
+        "gin",
+        "net_http"
+      ],
+      "observed_blockers": [
+        {
+          "path": "legacy/blocked/dyn.go",
+          "blocker_kind": "reflect_usage",
+          "line": 15,
+          "detail": "reflect.ValueOf dispatch"
+        }
+      ],
+      "tests_excluded": true,
+      "generated_code_excluded": true,
+      "coverage": {
+        "total_files": 5,
+        "compiler_go_files": 5,
+        "scip_files": 0,
+        "heuristic_files": 0,
+        "uncovered_files": 0,
+        "stale_coverage_files": 0,
+        "skipped_files": 0,
+        "test_files": 1,
+        "generated_files": 1
+      }
+    }
+  }
+}

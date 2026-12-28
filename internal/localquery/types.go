@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/eshu-hq/eshu-mcp/internal/localsqlite"
+	"github.com/eshu-hq/eshu-sdk/runtimecontract/exactdeadcode"
 	"github.com/eshu-hq/eshu-sdk/wirecontract/codegraph"
 )
 
@@ -59,6 +60,21 @@ const (
 	DefaultDeadCodeLimit = 25
 	MaxDeadCodeLimit     = 500
 	MaxDeadCodeOffset    = 2499
+	// deadCodeReportMaxBytes bounds exactdeadcode.Evaluate's internal report
+	// serialization so that DeadCodeData (which expands Candidate -> SymbolRecord
+	// with extractor/signature/module_path/content_hash) wrapped in dual-shape
+	// MCP ToolResult stays safely below localstdio's 65,536-byte cap.
+	// Measured on TestDeadCodeReportMaxBytesFitsDualShapeBudget worst-case fixture:
+	//   structured/compact: 19,613 B
+	//   structured/pretty:  19,651 B
+	//   dual/compact:       40,464 B
+	//   dual/pretty:        44,786 B (20,750 B headroom under 65,536 B).
+	deadCodeReportMaxBytes = 12288
+	// maxDeadCodeObservedBlockers caps analysis.observed_blockers on wire
+	// responses so large uncertified scopes (with thousands of uncovered/blocked
+	// files) never blow past the 64 KiB MCP budget while preserving at least one
+	// representative blocker for every distinct blocker kind.
+	maxDeadCodeObservedBlockers = 25
 
 	DefaultDetectChangesMaxDepth  = codegraph.DefaultDetectChangesMaxDepth
 	MaxDetectChangesDepth         = codegraph.MaxDetectChangesDepth
@@ -220,6 +236,7 @@ type CallChainData struct {
 
 // FindDeadCodeRequest specifies parameters for find_dead_code.
 type FindDeadCodeRequest struct {
+	ScopePrefix          string   `json:"scope_prefix,omitempty"`
 	ExcludeDecoratedWith []string `json:"exclude_decorated_with,omitempty"`
 	Limit                int      `json:"limit,omitempty"`
 	Offset               int      `json:"offset,omitempty"`
@@ -229,15 +246,21 @@ type FindDeadCodeRequest struct {
 
 // DeadCodeData is the canonical response payload for find_dead_code.
 type DeadCodeData struct {
-	Store                string                     `json:"store"`
-	ExcludeDecoratedWith []string                   `json:"exclude_decorated_with,omitempty"`
-	Items                []localsqlite.SymbolRecord `json:"items"`
-	Count                int                        `json:"count"`
-	Total                int                        `json:"total"`
-	Limit                int                        `json:"limit"`
-	Offset               int                        `json:"offset"`
-	Truncated            bool                       `json:"truncated"`
-	NextOffset           *int                       `json:"next_offset,omitempty"`
+	Store                string                           `json:"store"`
+	ScopePrefix          string                           `json:"scope_prefix,omitempty"`
+	ExcludeDecoratedWith []string                         `json:"exclude_decorated_with,omitempty"`
+	Items                []localsqlite.SymbolRecord       `json:"items"`
+	Count                int                              `json:"count"`
+	Total                int                              `json:"total"`
+	Limit                int                              `json:"limit"`
+	Offset               int                              `json:"offset"`
+	Truncated            bool                             `json:"truncated"`
+	NextOffset           *int                             `json:"next_offset,omitempty"`
+	TestOnlyConsumers    []exactdeadcode.Candidate        `json:"test_only_consumers,omitempty"`
+	TotalTestOnly        int                              `json:"total_test_only,omitempty"`
+	Suppressed           []exactdeadcode.SuppressedSymbol `json:"suppressed,omitempty"`
+	SuppressedTruncated  bool                             `json:"suppressed_truncated,omitempty"`
+	Analysis             *exactdeadcode.Analysis          `json:"analysis,omitempty"`
 }
 
 // GetIndexStatusRequest specifies parameters for get_index_status.

@@ -231,7 +231,7 @@ func findFunctionCallChainTool() ToolDefinition {
 func findDeadCodeTool() ToolDefinition {
 	return ToolDefinition{
 		Name:        ToolFindDeadCode,
-		Description: "Find potentially unused functions in the local worktree code graph with explicit static-analysis blind-spot disclosures.",
+		Description: "Find unused functions in the local worktree code graph; certifies exactness on Schema v2 compiler-covered Go scopes and discloses blockers or static blind spots otherwise.",
 		InputSchema: map[string]any{
 			"type":     "object",
 			"required": []string{},
@@ -258,6 +258,11 @@ func findDeadCodeTool() ToolDefinition {
 					"maximum":     2499,
 					"minimum":     0,
 					"type":        "integer",
+				},
+				"scope_prefix": map[string]any{
+					"default":     "",
+					"description": "Optional worktree-relative directory or file prefix to scope dead-code analysis (default empty = whole worktree; '..' segments are rejected)",
+					"type":        "string",
 				},
 			},
 		},

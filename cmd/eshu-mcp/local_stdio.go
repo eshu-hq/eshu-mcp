@@ -20,6 +20,7 @@ import (
 	"github.com/eshu-hq/eshu-mcp/internal/localquery"
 	"github.com/eshu-hq/eshu-mcp/internal/localsqlite"
 	"github.com/eshu-hq/eshu-mcp/internal/localstdio"
+	"github.com/eshu-hq/eshu-sdk/runtimecontract/exactdeadcode"
 	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
@@ -405,6 +406,14 @@ func (m *managedLocalReader) FindDeadCode(ctx context.Context, req localsqlite.D
 		return localsqlite.DeadCodeResult{}, err
 	}
 	return st.FindDeadCode(ctx, req)
+}
+
+func (m *managedLocalReader) LoadDeadCodeSnapshot(ctx context.Context) (exactdeadcode.Snapshot, error) {
+	st, err := m.getOrOpen(ctx)
+	if err != nil {
+		return exactdeadcode.Snapshot{}, err
+	}
+	return st.LoadDeadCodeSnapshot(ctx)
 }
 
 func (m *managedLocalReader) TopHubs(ctx context.Context, limit int) ([]localsqlite.HubRecord, error) {

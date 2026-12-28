@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/eshu-hq/eshu-mcp/internal/localsqlite"
+	"github.com/eshu-hq/eshu-sdk/runtimecontract/exactdeadcode"
 )
 
 type schemaTestReader struct {
@@ -61,6 +62,10 @@ func (r *schemaTestReader) FindCallChains(_ context.Context, _, _ string, _, _, 
 
 func (r *schemaTestReader) FindDeadCode(_ context.Context, _ localsqlite.DeadCodeQuery) (localsqlite.DeadCodeResult, error) {
 	return localsqlite.DeadCodeResult{}, nil
+}
+
+func (r *schemaTestReader) LoadDeadCodeSnapshot(_ context.Context) (exactdeadcode.Snapshot, error) {
+	return exactdeadcode.Snapshot{}, nil
 }
 
 func (r *schemaTestReader) TopHubs(_ context.Context, _ int) ([]localsqlite.HubRecord, error) {

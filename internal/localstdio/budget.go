@@ -226,6 +226,15 @@ func buildBudgetCutEnvelope(
 	}
 	clonedData["truncated"] = true
 	clonedData["next_offset"] = baseOffset + len(prefix)
+	hadCertifiedAnalysis := false
+	if rawAnalysis, ok := clonedData["analysis"].(map[string]any); ok {
+		if cert, ok := rawAnalysis["exactness_certified"].(bool); ok && cert {
+			hadCertifiedAnalysis = true
+		}
+		clonedAnalysis := deepCopyAnyMap(rawAnalysis)
+		clonedAnalysis["exactness_certified"] = false
+		clonedData["analysis"] = clonedAnalysis
+	}
 
 	var truth wirecontract.TruthEnvelope
 	if orig.Truth != nil {
@@ -237,9 +246,16 @@ func buildBudgetCutEnvelope(
 		truth.Profile = wirecontract.ProfileLocalLightweight
 		truth.Freshness = wirecontract.TruthFreshness{State: wirecontract.FreshnessFresh}
 	}
+	wasExact := truth.Level == wirecontract.TruthLevelExact
 	truth.Truncated = true
 	if truth.Level != wirecontract.TruthLevelFallback {
 		truth.Level = wirecontract.TruthLevelPartial
+	}
+	if wasExact || hadCertifiedAnalysis {
+		truth.Reason = fmt.Sprintf(
+			"response truncated to %d of %d %s to fit MCP byte budget; exactness certification cleared (partial view)",
+			len(prefix), origLen, listKey,
+		)
 	}
 	truth.Omissions = append(truth.Omissions, wirecontract.TruthOmission{
 		Section: listKey,
@@ -335,4 +351,30 @@ func intFromAny(v any) (int, bool) {
 		}
 	}
 	return 0, false
+}
+
+func deepCopyAnyMap(src map[string]any) map[string]any {
+	if src == nil {
+		return nil
+	}
+	dst := make(map[string]any, len(src))
+	for k, v := range src {
+		dst[k] = deepCopyAny(v)
+	}
+	return dst
+}
+
+func deepCopyAny(v any) any {
+	switch typed := v.(type) {
+	case map[string]any:
+		return deepCopyAnyMap(typed)
+	case []any:
+		out := make([]any, len(typed))
+		for i, elem := range typed {
+			out[i] = deepCopyAny(elem)
+		}
+		return out
+	default:
+		return v
+	}
 }

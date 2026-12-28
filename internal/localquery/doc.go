@@ -13,5 +13,10 @@
 // responses wrap payloads in wirecontract.ResponseEnvelope with honest
 // local_lightweight truth envelopes across go_ast, tree_sitter (C3.8
 // per-language parity allowlist), lexical, SCIP, and storage-only compiler_go
-// (normalized before wire serialization, never promoted to exact) provenance.
+// provenance. On Schema v2 databases, `find_dead_code` evaluates
+// `github.com/eshu-hq/eshu-sdk/runtimecontract/exactdeadcode` over a single
+// read-only SQLite transaction snapshot with optional `scope_prefix` and
+// certifies `exact` only on fresh, untruncated, offset-0, zero-blocker
+// non-test Go scopes (test-only, empty, mixed-language, and non-Go scopes
+// conservatively take the heuristic SQL path with exactness_certified=false).
 package localquery

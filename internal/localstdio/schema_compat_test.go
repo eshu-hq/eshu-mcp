@@ -20,9 +20,14 @@ import (
 func TestHostedCompatibleSchemasMatchEmbeddedDefinitions(t *testing.T) {
 	t.Parallel()
 
+	// ToolFindDeadCode is intentionally excluded from hostedCompatible: core
+	// go/internal/mcp is retired and hosted POST /api/v0/code/dead-code is a
+	// frozen multi-repo corpus scan (repo_id + scope), whereas local
+	// find_dead_code adds worktree-relative scope_prefix for Schema v2 exact
+	// certification. Shared properties (exclude_decorated_with, fields, limit)
+	// are verified separately by TestFindDeadCodeSharedPropertiesMatchHosted.
 	hostedCompatible := []string{
 		ToolFindSymbol,
-		ToolFindDeadCode,
 		ToolFindFunctionCallChain,
 		ToolGetIndexStatus,
 	}
@@ -302,5 +307,84 @@ func TestCodeGraphLocalSchemasAreCompatibleSubsetsOfHosted(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestFindDeadCodeSharedPropertiesMatchHosted(t *testing.T) {
+	t.Parallel()
+
+	hostedDef, ok := eshuregistry.Definition(ToolFindDeadCode)
+	if !ok {
+		t.Fatalf("embedded eshu-mcp definitions.go missing %q", ToolFindDeadCode)
+	}
+	localDef, ok := LookupTool(ToolFindDeadCode)
+	if !ok {
+		t.Fatalf("localstdio catalog missing %q", ToolFindDeadCode)
+	}
+
+	localSchema := normalizeSchemaJSON(t, localDef.InputSchema)
+	hostedSchema := normalizeSchemaJSON(t, hostedDef.InputSchema)
+
+	if localSchema["type"] != hostedSchema["type"] {
+		t.Fatalf("schema type = %v, want %v", localSchema["type"], hostedSchema["type"])
+	}
+	localReq := toStringSlice(t, localSchema["required"])
+	hostedReq := toStringSlice(t, hostedSchema["required"])
+	slices.Sort(localReq)
+	slices.Sort(hostedReq)
+	if !slices.Equal(localReq, hostedReq) {
+		t.Fatalf("required = %v, want exact match with hosted %v", localReq, hostedReq)
+	}
+
+	localProps, ok := localSchema["properties"].(map[string]any)
+	if !ok {
+		t.Fatalf("local %s properties not map", ToolFindDeadCode)
+	}
+	hostedProps, ok := hostedSchema["properties"].(map[string]any)
+	if !ok {
+		t.Fatalf("hosted %s properties not map", ToolFindDeadCode)
+	}
+
+	for _, propName := range []string{"exclude_decorated_with", "fields", "limit"} {
+		localProp, lok := localProps[propName].(map[string]any)
+		if !lok {
+			t.Fatalf("local %s missing shared property %q", ToolFindDeadCode, propName)
+		}
+		hostedProp, hok := hostedProps[propName].(map[string]any)
+		if !hok {
+			t.Fatalf("hosted %s missing shared property %q", ToolFindDeadCode, propName)
+		}
+		for _, key := range []string{"type", "enum", "maxItems", "default"} {
+			if !reflect.DeepEqual(localProp[key], hostedProp[key]) {
+				t.Errorf("%s.%s.%s = %#v, want hosted %#v", ToolFindDeadCode, propName, key, localProp[key], hostedProp[key])
+			}
+		}
+		if hostedMin, ok := hostedProp["minimum"].(float64); ok {
+			if localMin, lok := localProp["minimum"].(float64); !lok || localMin < hostedMin {
+				t.Errorf("%s.%s.minimum = %v, want >= hosted %v", ToolFindDeadCode, propName, localProp["minimum"], hostedMin)
+			}
+		}
+		if hostedMax, ok := hostedProp["maximum"].(float64); ok {
+			if localMax, lok := localProp["maximum"].(float64); !lok || localMax > hostedMax {
+				t.Errorf("%s.%s.maximum = %v, want <= hosted %v", ToolFindDeadCode, propName, localProp["maximum"], hostedMax)
+			}
+		}
+		if localProp["type"] == "array" {
+			localItems, lok := localProp["items"].(map[string]any)
+			hostedItems, hok := hostedProp["items"].(map[string]any)
+			if !lok || !hok || localItems["type"] != hostedItems["type"] {
+				t.Errorf("%s.%s.items.type mismatch: local=%#v hosted=%#v", ToolFindDeadCode, propName, localProp["items"], hostedProp["items"])
+			}
+		}
+	}
+
+	scopeProp, ok := localProps["scope_prefix"].(map[string]any)
+	if !ok || scopeProp["type"] != "string" || scopeProp["default"] != "" {
+		t.Errorf("local %s scope_prefix = %#v, want string with default \"\"", ToolFindDeadCode, localProps["scope_prefix"])
+	}
+	for _, deferred := range []string{"include_tests", "include_generated", "closed_world"} {
+		if _, exists := localProps[deferred]; exists {
+			t.Errorf("Phase 1 %s schema must not expose deferred property %q", ToolFindDeadCode, deferred)
+		}
 	}
 }
