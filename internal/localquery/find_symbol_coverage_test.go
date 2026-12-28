@@ -275,3 +275,102 @@ func TestFindSymbolCoverageGapsDowngradeExactTruth(t *testing.T) {
 		}
 	})
 }
+
+func TestSCIPTraversalAndCallChainDowngradeWithUnindexedFiles(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	symA := localsqlite.SymbolRecord{
+		UID: "a.go:function:A", Path: "a.go", Name: "A", Qualified: "pkg.A",
+		Kind: "function", Language: "go", Extractor: localsqlite.ExtractorGoAST, StartLine: 1, EndLine: 5,
+	}
+	symB := localsqlite.SymbolRecord{
+		UID: "b.go:function:B", Path: "b.go", Name: "B", Qualified: "pkg.B",
+		Kind: "function", Language: "go", Extractor: localsqlite.ExtractorGoAST, StartLine: 1, EndLine: 5,
+	}
+
+	makeReader := func(skipped []string, unsupported int) *stubReader {
+		return &stubReader{
+			worktreeRoot: "/repo",
+			status: localsqlite.IndexStatus{
+				Store:                "sqlite",
+				FileCount:            2,
+				Languages:            []string{"go"},
+				Extractors:           []string{localsqlite.ExtractorGoAST},
+				SCIPCoveredFiles:     []string{"a.go", "b.go"},
+				AllFilesSCIPCovered:  true,
+				SkippedFiles:         skipped,
+				UnsupportedFileCount: unsupported,
+			},
+			freshness: localsqlite.FreshnessReport{State: "fresh"},
+			symbols:   []localsqlite.SymbolRecord{symA, symB},
+			callers: map[string][]localsqlite.TraversalHit{
+				symB.UID: {{Symbol: symA, Depth: 1, ResolutionMethod: localsqlite.ResolutionSCIP, AllHopsSCIP: true}},
+			},
+			callees: map[string][]localsqlite.TraversalHit{
+				symA.UID: {{Symbol: symB, Depth: 1, ResolutionMethod: localsqlite.ResolutionSCIP, AllHopsSCIP: true}},
+			},
+			chains: []localsqlite.CallChain{
+				{Depth: 1, Nodes: []localsqlite.SymbolRecord{symA, symB}, ResolutionMethods: []string{localsqlite.ResolutionSCIP}},
+			},
+		}
+	}
+
+	// Control: without coverage gaps, all-SCIP hit/zero-hit traversals and chains promote to exact.
+	cleanSvc := NewService(makeReader(nil, 0), WithGoASTExactProven(true))
+	for _, tc := range []struct {
+		name string
+		tool string
+		args map[string]any
+	}{
+		{"zero-hit get_callers", ToolGetCallers, map[string]any{"symbol": "A"}},
+		{"hit get_callers", ToolGetCallers, map[string]any{"symbol": "B"}},
+		{"zero-hit get_callees", ToolGetCallees, map[string]any{"symbol": "B"}},
+		{"hit get_callees", ToolGetCallees, map[string]any{"symbol": "A"}},
+		{"hit call_chain", ToolFindFunctionCallChain, map[string]any{"start": "A", "end": "B"}},
+	} {
+		env, err := cleanSvc.Execute(ctx, tc.tool, tc.args)
+		if err != nil || env.Error != nil {
+			t.Fatalf("clean %s = (%+v, %v)", tc.name, env, err)
+		}
+		if env.Truth.Level != wirecontract.TruthLevelExact {
+			t.Fatalf("clean %s truth.level = %q, want exact", tc.name, env.Truth.Level)
+		}
+	}
+
+	// With skipped or unsupported files, AllFilesSCIPCovered must NOT promote hit or zero-hit
+	// traversals or call chains to exact, and must disclose truth.omissions.
+	for _, gap := range []struct {
+		name        string
+		skipped     []string
+		unsupported int
+		wantSection string
+	}{
+		{"skipped_files", []string{"huge.go"}, 0, "skipped_files"},
+		{"unsupported_files", nil, 3, "unsupported_files"},
+	} {
+		svc := NewService(makeReader(gap.skipped, gap.unsupported), WithGoASTExactProven(true))
+		for _, tc := range []struct {
+			name string
+			tool string
+			args map[string]any
+		}{
+			{"zero-hit get_callers", ToolGetCallers, map[string]any{"symbol": "A"}},
+			{"hit get_callers", ToolGetCallers, map[string]any{"symbol": "B"}},
+			{"zero-hit get_callees", ToolGetCallees, map[string]any{"symbol": "B"}},
+			{"hit get_callees", ToolGetCallees, map[string]any{"symbol": "A"}},
+			{"hit call_chain", ToolFindFunctionCallChain, map[string]any{"start": "A", "end": "B"}},
+		} {
+			env, err := svc.Execute(ctx, tc.tool, tc.args)
+			if err != nil || env.Error != nil {
+				t.Fatalf("%s/%s = (%+v, %v)", gap.name, tc.name, env, err)
+			}
+			if env.Truth.Level != wirecontract.TruthLevelDerived {
+				t.Errorf("%s/%s truth.level = %q, want derived", gap.name, tc.name, env.Truth.Level)
+			}
+			if len(env.Truth.Omissions) == 0 || env.Truth.Omissions[0].Section != gap.wantSection {
+				t.Errorf("%s/%s omissions = %+v, want section %q", gap.name, tc.name, env.Truth.Omissions, gap.wantSection)
+			}
+		}
+	}
+}

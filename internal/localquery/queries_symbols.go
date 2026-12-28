@@ -217,7 +217,7 @@ func (s *Service) runTraversal(
 	}
 	nextOff, truncated := nextOffsetPtr(normalized.Offset, len(hits), total)
 	fullResultSet := isFullResultSet(normalized.Offset, len(hits), total, truncated)
-	scipExact := fullResultSet && ((len(hits) > 0 && allHitsSCIP(hits)) || (total == 0 && status.AllFilesSCIPCovered))
+	scipExact := fullResultSet && !hasUnindexedFiles(status) && ((len(hits) > 0 && allHitsSCIP(hits)) || (total == 0 && status.AllFilesSCIPCovered))
 	if scipExact {
 		evidence.add(localsqlite.ExtractorSCIP)
 	}
@@ -225,9 +225,10 @@ func (s *Service) runTraversal(
 	basis := evidence.basis(status.Extractors)
 	level := wirecontract.TruthLevelDerived
 	reason := fmt.Sprintf(
-		"%s traversal derived from %s%s",
+		"%s traversal derived from %s%s%s",
 		direction,
 		describeCallGraphBasis(eff),
+		unindexedCoverageReasonSuffix(status),
 		freshnessReasonSuffix(freshness),
 	)
 	if isFreshnessStaleOrUnavailable(freshness.State) {
@@ -238,6 +239,9 @@ func (s *Service) runTraversal(
 		reason = fmt.Sprintf("%s traversal proven by SCIP compiler-exact call-graph edges", direction)
 	}
 	truth := newTruthEnvelope(toolName, level, basis, freshness, reason)
+	if omissions := findSymbolCoverageOmissions(status); len(omissions) > 0 {
+		truth.Omissions = omissions
+	}
 
 	data := TraversalData{
 		Store:      StoreKindSQLite,
