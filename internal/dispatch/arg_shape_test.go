@@ -112,20 +112,29 @@ func TestResolveCallChainRequiresTarget(t *testing.T) {
 	}
 }
 
-// TestDispatchAnchor400Passthrough proves the deliberate edge contract for
-// the anchor-group tools: with no selector the dispatcher forwards the
-// request and the core plain-text 400 renders as the historic "HTTP 400"
-// error (not the invalid-arguments envelope, which the schema cannot
-// express for an anyOf group).
+// TestDispatchAnchor400Passthrough proves the edge contract for anchor-group
+// tools: with no selector the dispatcher forwards the request to core (rather
+// than refusing pre-dispatch with mcp_router_invalid_arguments) and wraps
+// core's non-canonical HTTP 400 validation body in the canonical
+// {data, truth, error} envelope preserving the core anchor text.
 func TestDispatchAnchor400Passthrough(t *testing.T) {
 	t.Parallel()
 
-	stub := &stubCore{status: 400, body: `{"error":"Bad Request","detail":"scope_id, cluster_id, workload_object_id, namespace, image_ref, or source_digest is required"}`}
-	_, err := dispatchAgainstStub(t, stub, "list_kubernetes_correlations", map[string]any{}, "", DefaultOptions())
-	if err == nil || !strings.HasPrefix(err.Error(), "HTTP 400:") {
-		t.Fatalf("Dispatch() error = %v, want the HTTP 400 passthrough text", err)
+	stub := &stubCore{t: t, status: 400, body: `{"error":"Bad Request","detail":"scope_id, cluster_id, workload_object_id, namespace, image_ref, or source_digest is required"}`}
+	res, err := dispatchAgainstStub(t, stub, "list_kubernetes_correlations", map[string]any{}, "", DefaultOptions())
+	if err != nil {
+		t.Fatalf("Dispatch() error = %v, want wrapped {data, truth, error} Result", err)
 	}
-	if !strings.Contains(err.Error(), "source_digest is required") {
-		t.Errorf("Dispatch() error = %v, want the core anchor text", err)
+	if stub.seenPath == "" {
+		t.Fatal("core never saw the forwarded anchor-group request")
+	}
+	if res == nil || !res.IsError || res.Envelope == nil || res.Envelope.Error == nil {
+		t.Fatalf("Dispatch() result = %+v, want IsError=true canonical error envelope", res)
+	}
+	if res.Envelope.Error.Code != "invalid_argument" {
+		t.Errorf("error.code = %q, want invalid_argument", res.Envelope.Error.Code)
+	}
+	if !strings.Contains(res.Envelope.Error.Message, "source_digest is required") {
+		t.Errorf("error.message = %q, want the core anchor text", res.Envelope.Error.Message)
 	}
 }

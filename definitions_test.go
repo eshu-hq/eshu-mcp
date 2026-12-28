@@ -196,3 +196,42 @@ func TestRegistryAccessors(t *testing.T) {
 		t.Errorf("SourceBounds protocols = %v, want [2024-11-05]", protocols)
 	}
 }
+
+// TestGetGenerationLifecycleStatusEnum pins that get_generation_lifecycle's
+// status parameter advertises the stored lifecycle states ("active",
+// "superseded") alongside "pending", "completed", and "failed".
+func TestGetGenerationLifecycleStatusEnum(t *testing.T) {
+	t.Parallel()
+
+	def, ok := Definition("get_generation_lifecycle")
+	if !ok {
+		t.Fatal("Definition(get_generation_lifecycle) missing")
+	}
+	schema, ok := def.InputSchema.(map[string]any)
+	if !ok {
+		t.Fatalf("inputSchema = %T, want map[string]any", def.InputSchema)
+	}
+	props, ok := schema["properties"].(map[string]any)
+	if !ok {
+		t.Fatalf("properties = %T, want map[string]any", schema["properties"])
+	}
+	statusProp, ok := props["status"].(map[string]any)
+	if !ok {
+		t.Fatalf("status property = %T, want map[string]any", props["status"])
+	}
+	rawEnum, ok := statusProp["enum"].([]any)
+	if !ok {
+		t.Fatalf("status enum = %T, want []any", statusProp["enum"])
+	}
+	got := make(map[string]bool, len(rawEnum))
+	for _, v := range rawEnum {
+		if s, ok := v.(string); ok {
+			got[s] = true
+		}
+	}
+	for _, want := range []string{"pending", "active", "superseded", "completed", "failed"} {
+		if !got[want] {
+			t.Errorf("get_generation_lifecycle status enum %v missing %q", rawEnum, want)
+		}
+	}
+}

@@ -79,10 +79,11 @@ func truncateForLog(value string) string {
 // budgetPage is the outcome of trimming an over-budget success envelope to
 // a page of whole rows.
 type budgetPage struct {
-	result       *Result
-	rowsReturned int
-	rowsAvail    int
-	bytes        int
+	result          *Result
+	rowsReturned    int
+	rowsAvail       int
+	sectionsTrimmed int
+	bytes           int
 }
 
 var boundedToolLabels = sync.OnceValue(func() map[string]bool {
@@ -169,6 +170,21 @@ func applyResponseBudget(result *Result, toolName string, budget int, logger *sl
 				"response_bytes", size,
 				"emitted_bytes", page.bytes,
 				"budget_bytes", budget,
+				"rows_returned", page.rowsReturned,
+				"rows_available", page.rowsAvail,
+			)
+		}
+		return page.result
+	}
+	if page, ok := trimDossierToBudget(result, toolName, budget); ok {
+		if logger != nil {
+			logger.Info("mcp tool response dossier budget trim",
+				"tool", label,
+				"shape", string(mode),
+				"response_bytes", size,
+				"emitted_bytes", page.bytes,
+				"budget_bytes", budget,
+				"sections_trimmed", page.sectionsTrimmed,
 				"rows_returned", page.rowsReturned,
 				"rows_available", page.rowsAvail,
 			)
