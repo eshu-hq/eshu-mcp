@@ -227,8 +227,8 @@ func reducerInputInvalidFactsRoute(toolName string, args map[string]any) (*route
 // list_changed_since_poisoned_links: the changed-since link writer
 // (go/internal/storage/postgres/freshness/links) is a runner over its own
 // changed_since_scope_cursor ledger, not a fact_work_items queue domain, so
-// its poisoned and retrying scopes never appear in list_dead_letter_work_items
-//  (ruling 8.10). limit and timeout_ms are required; status, scope_id,
+// its poisoned and retrying scopes never appear in list_dead_letter_work_items.
+// limit and timeout_ms are required; status, scope_id,
 // and cursor are optional passthrough filters. Extracted from statusRoute to
 // keep that switch under the funlen cap.
 func changedSincePoisonedLinksRoute(toolName string, args map[string]any) (*routecontract.Request, bool, error) {

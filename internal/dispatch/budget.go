@@ -30,7 +30,7 @@ import (
 
 // defaultToolResponseByteBudget caps the serialized ToolResult, excluding the
 // enclosing JSON-RPC response and transport newline. 64 KiB matches core
-//  (roughly 16k tokens at the repo's ~4-bytes-per-token heuristic) and
+// (roughly 16k tokens at the repo's ~4-bytes-per-token heuristic) and
 // is overridable via ESHU_MCP_RESPONSE_BYTE_BUDGET.
 const defaultToolResponseByteBudget = 64 * 1024
 

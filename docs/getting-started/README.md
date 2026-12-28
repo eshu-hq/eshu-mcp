@@ -83,7 +83,7 @@ for Claude Code, Cursor, VS Code, and Antigravity. `eshu mcp setup` in
 when using `--hosted` with a custom listener port.
 
 On **`eshu-mcp` `main` (source build / next release)**, the server registers
-228 read-only tools (224 advertised under `ESHU_MCP_QUERY_PROFILE=production`)
+230 read-only tools (226 advertised under `ESHU_MCP_QUERY_PROFILE=production`)
 and advertises all of them by default (`ESHU_MCP_TOOL_SURFACE=full`). Set
 `router` to advertise only the 3-tool router (`find_tool`, `call_tool`,
 `batch_call_tools`). Tagged release **`v0.2.18`** serves 180 tools and a

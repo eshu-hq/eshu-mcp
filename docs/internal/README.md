@@ -12,7 +12,6 @@ getting the server running and operating it.
 | [Cutover ownership](source/CUTOVER_OWNERSHIP.md) | Verbatim copy of the core ownership map; the reseed tests pin its hash and routes. |
 | [Route-read census](route-read-census.md) | Per-tool route-read coverage claim behind closed-world argument validation. |
 | [Walking skeleton](skeleton.md) | Scope record for the destination build as it landed. |
-| `qa/` | Point-in-time QA and parity notes. |
 
 If you are looking for operator or developer guidance, start at the
 [docs index](../README.md) instead.
