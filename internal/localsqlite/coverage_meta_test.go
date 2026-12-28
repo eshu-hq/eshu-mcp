@@ -5,12 +5,17 @@ package localsqlite
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
+	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/eshu-hq/eshu-sdk/runtimecontract/exactdeadcode"
 )
 
 func TestStatusCoverageMetadataReaders(t *testing.T) {
@@ -306,4 +311,57 @@ func TestStatusSkippedFileBlockers(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestReadGoPackageNameAndPopulateSnapshot(t *testing.T) {
+	t.Parallel()
+
+	wtRoot := t.TempDir()
+	goodSrc := []byte("package libmain\nfunc main() {}\n")
+	goodSum := sha256.Sum256(goodSrc)
+	goodHash := hex.EncodeToString(goodSum[:])
+	if err := os.WriteFile(filepath.Join(wtRoot, "good.go"), goodSrc, 0o600); err != nil {
+		t.Fatalf("write good.go: %v", err)
+	}
+	badSrc := []byte("not valid go syntax\n")
+	badSum := sha256.Sum256(badSrc)
+	badHash := hex.EncodeToString(badSum[:])
+	if err := os.WriteFile(filepath.Join(wtRoot, "bad.go"), badSrc, 0o600); err != nil {
+		t.Fatalf("write bad.go: %v", err)
+	}
+
+	if got := readGoPackageName(wtRoot, "good.go", goodHash); got != "libmain" {
+		t.Fatalf("readGoPackageName(good) = %q, want libmain", got)
+	}
+	if got := readGoPackageName(wtRoot, "good.go", ""); got != "" {
+		t.Fatalf("readGoPackageName(empty hash) = %q, want empty", got)
+	}
+	if got := readGoPackageName(wtRoot, "good.go", "deadbeef"); got != "" {
+		t.Fatalf("readGoPackageName(hash mismatch) = %q, want empty", got)
+	}
+	if got := readGoPackageName(wtRoot, "../outside.go", goodHash); got != "" {
+		t.Fatalf("readGoPackageName(escape) = %q, want empty", got)
+	}
+	if got := readGoPackageName(wtRoot, "missing.go", goodHash); got != "" {
+		t.Fatalf("readGoPackageName(missing) = %q, want empty", got)
+	}
+	if got := readGoPackageName(wtRoot, "bad.go", badHash); got != "" {
+		t.Fatalf("readGoPackageName(unparseable) = %q, want empty", got)
+	}
+
+	files := []exactdeadcode.FileRecord{
+		{Path: "good.go", Language: "go", ContentHash: goodHash},
+		{Path: "readme.md", Language: "markdown", ContentHash: goodHash},
+	}
+	populateSnapshotGoPackageNames("", files)
+	if files[0].PackageName != "" {
+		t.Fatalf("empty worktreeRoot populated PackageName = %q", files[0].PackageName)
+	}
+	populateSnapshotGoPackageNames(wtRoot, files)
+	if files[0].PackageName != "libmain" {
+		t.Fatalf("files[0].PackageName = %q, want libmain", files[0].PackageName)
+	}
+	if files[1].PackageName != "" {
+		t.Fatalf("non-Go files[1].PackageName = %q, want empty", files[1].PackageName)
+	}
 }
