@@ -184,6 +184,10 @@ func (s *Store) loadSnapshotFilesTx(
 			return nil, s.wrapDBErr("scan snapshot file", scanErr)
 		}
 		_, f.IsGenerated = generatedSet[f.Path]
+		// Match core localgraph.Store.loadSnapshotFilesTx: exactdeadcode only
+		// certifies Go scopes (non-Go files emit unsupported_exact_language
+		// blockers and route to heuristic SQL), so Go's _test.go suffix is
+		// sufficient for exact certification without diverging from core.
 		f.IsTest = strings.HasSuffix(f.Path, "_test.go")
 		out = append(out, f)
 	}
