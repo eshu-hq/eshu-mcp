@@ -14,7 +14,10 @@
 // deduplicates multi-line call edges in [Store.FindCallChains] with
 // deterministic precedence, reads `scip_covered_files:<worktree_id>` and
 // fail-closed coverage-gap metadata (`skipped_files:<worktree_id>`,
-// `unsupported_files:<worktree_id>`, `unsupported_extensions:<worktree_id>`),
+// `skipped_file_blockers:<worktree_id>`,
+// `unsupported_files:<worktree_id>` — canonical
+// `{"total":N,"by_extension":{...}}` plus legacy integer/array forms — and
+// `unsupported_extensions:<worktree_id>`),
 // loads consistent Schema v2 dead-code snapshots inside a single read-only
 // SQLite transaction ([Store.LoadDeadCodeSnapshot], failing closed on corrupt
 // meta JSON), and executes bounded queries (including scope-filtered

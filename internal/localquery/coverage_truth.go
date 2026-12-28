@@ -5,6 +5,7 @@ package localquery
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/eshu-hq/eshu-mcp/internal/localsqlite"
@@ -12,16 +13,44 @@ import (
 )
 
 func hasUnindexedFiles(status localsqlite.IndexStatus) bool {
-	return len(status.SkippedFiles) > 0 || status.UnsupportedFileCount > 0 || len(status.UnsupportedExtensions) > 0
+	return len(status.SkippedFiles) > 0 || len(status.SkippedFileBlockers) > 0 ||
+		status.UnsupportedFileCount > 0 || len(status.UnsupportedExtensions) > 0 ||
+		len(status.UnsupportedByExtension) > 0
+}
+
+// skippedFileCount reports the disclosed skipped-file count, preferring the
+// explicit skipped_files list and falling back to skipped_file_blockers.
+func skippedFileCount(status localsqlite.IndexStatus) int {
+	if len(status.SkippedFiles) > 0 {
+		return len(status.SkippedFiles)
+	}
+	return len(status.SkippedFileBlockers)
+}
+
+func effectiveUnsupportedExtensions(status localsqlite.IndexStatus) []string {
+	if len(status.UnsupportedExtensions) > 0 {
+		return status.UnsupportedExtensions
+	}
+	if len(status.UnsupportedByExtension) == 0 {
+		return nil
+	}
+	exts := make([]string, 0, len(status.UnsupportedByExtension))
+	for ext, count := range status.UnsupportedByExtension {
+		if count > 0 {
+			exts = append(exts, ext)
+		}
+	}
+	sort.Strings(exts)
+	return exts
 }
 
 func findSymbolCoverageOmissions(status localsqlite.IndexStatus) []wirecontract.TruthOmission {
 	var omissions []wirecontract.TruthOmission
-	if len(status.SkippedFiles) > 0 {
+	if n := skippedFileCount(status); n > 0 {
 		omissions = append(omissions, wirecontract.TruthOmission{
 			Section: "skipped_files",
 			Detail:  "skipped_source_files",
-			Total:   len(status.SkippedFiles),
+			Total:   n,
 		})
 	}
 	if status.UnsupportedFileCount > 0 {
@@ -30,11 +59,11 @@ func findSymbolCoverageOmissions(status localsqlite.IndexStatus) []wirecontract.
 			Detail:  "unsupported_source_files",
 			Total:   status.UnsupportedFileCount,
 		})
-	} else if len(status.UnsupportedExtensions) > 0 {
+	} else if exts := effectiveUnsupportedExtensions(status); len(exts) > 0 {
 		omissions = append(omissions, wirecontract.TruthOmission{
 			Section: "unsupported_files",
 			Detail:  "unsupported_source_extensions",
-			Total:   len(status.UnsupportedExtensions),
+			Total:   len(exts),
 		})
 	}
 	return omissions
@@ -42,21 +71,22 @@ func findSymbolCoverageOmissions(status localsqlite.IndexStatus) []wirecontract.
 
 func unindexedCoverageReasonParts(status localsqlite.IndexStatus) []string {
 	var parts []string
-	if len(status.SkippedFiles) > 0 {
-		parts = append(parts, fmt.Sprintf("%d skipped source file(s) not indexed", len(status.SkippedFiles)))
+	if n := skippedFileCount(status); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d skipped source file(s) not indexed", n))
 	}
-	if status.UnsupportedFileCount > 0 && len(status.UnsupportedExtensions) > 0 {
+	exts := effectiveUnsupportedExtensions(status)
+	if status.UnsupportedFileCount > 0 && len(exts) > 0 {
 		parts = append(parts, fmt.Sprintf(
 			"%d unsupported source file(s) not indexed (extensions: %s)",
 			status.UnsupportedFileCount,
-			strings.Join(status.UnsupportedExtensions, ", "),
+			strings.Join(exts, ", "),
 		))
 	} else if status.UnsupportedFileCount > 0 {
 		parts = append(parts, fmt.Sprintf("%d unsupported source file(s) not indexed", status.UnsupportedFileCount))
-	} else if len(status.UnsupportedExtensions) > 0 {
+	} else if len(exts) > 0 {
 		parts = append(parts, fmt.Sprintf(
 			"unsupported source file extensions not indexed (%s)",
-			strings.Join(status.UnsupportedExtensions, ", "),
+			strings.Join(exts, ", "),
 		))
 	}
 	return parts
