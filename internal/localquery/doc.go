@@ -12,8 +12,11 @@
 // and validate against its validators and Draft 2020-12 JSON Schemas. All
 // responses wrap payloads in wirecontract.ResponseEnvelope with honest
 // local_lightweight truth envelopes across go_ast, tree_sitter (C3.8
-// per-language parity allowlist), lexical, SCIP, and storage-only compiler_go
-// provenance. On Schema v2 databases, `find_dead_code` evaluates
+// per-language parity allowlist), lexical, SCIP, and compiler_go provenance.
+// Traversal and call-chain tools preserve compiler_go and scip on wire
+// responses (keeping compiler_go capped at derived), while detect_changes
+// normalizes both onto the 4-value wirecontract/codegraph enum. On Schema v2
+// databases, `find_dead_code` evaluates
 // `github.com/eshu-hq/eshu-sdk/runtimecontract/exactdeadcode` over a single
 // read-only SQLite transaction snapshot with optional `scope_prefix` and
 // certifies `exact` only on fresh, untruncated, offset-0, zero-blocker

@@ -71,8 +71,13 @@ func (s *Service) findSymbol(
 	} else if fullResultSet && s.isFindSymbolExactProven(items, status) {
 		level = wirecontract.TruthLevelExact
 	}
-	reason := describeSymbolBasis(eff, level == wirecontract.TruthLevelExact) + freshnessReasonSuffix(freshness)
+	reason := describeSymbolBasis(eff, level == wirecontract.TruthLevelExact) +
+		findSymbolCoverageReasonSuffix(items, status) +
+		freshnessReasonSuffix(freshness)
 	truth := newTruthEnvelope(ToolFindSymbol, level, basis, freshness, reason)
+	if omissions := findSymbolCoverageOmissions(status); len(omissions) > 0 {
+		truth.Omissions = omissions
+	}
 
 	data := FindSymbolData{
 		Store:      StoreKindSQLite,
@@ -240,7 +245,7 @@ func (s *Service) runTraversal(
 		TargetUID:  targetUID,
 		Target:     targetSym,
 		MaxDepth:   normalized.MaxDepth,
-		Items:      normalizeTraversalHitsForWire(hits, symbolPath(targetSym)),
+		Items:      normalizeTraversalHitsForWire(hits),
 		Count:      len(hits),
 		Total:      total,
 		Limit:      normalized.Limit,

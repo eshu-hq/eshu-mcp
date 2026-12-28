@@ -211,9 +211,11 @@ func TestSCIPTruthHelpersAndEdgeBranches(t *testing.T) {
 		{"go_ast without GoASTExactProven", svcUnprovenGo, localsqlite.IndexStatus{Extractors: []string{localsqlite.ExtractorGoAST}, Languages: []string{"go"}}, false},
 		{"tree_sitter without languages", svcProvenGo, localsqlite.IndexStatus{Extractors: []string{localsqlite.ExtractorTreeSitter}}, false},
 		{"blank language entry", svcProvenGo, localsqlite.IndexStatus{Extractors: []string{localsqlite.ExtractorGoAST}, Languages: []string{""}}, false},
-		{"go indexed with tree_sitter unproven", svcUnprovenGo, localsqlite.IndexStatus{Extractors: []string{localsqlite.ExtractorTreeSitter}, Languages: []string{"go"}}, false},
-		{"go indexed with tree_sitter proven", svcProvenGo, localsqlite.IndexStatus{Extractors: []string{localsqlite.ExtractorTreeSitter}, Languages: []string{"go"}}, true},
-		{"non-go language with go_ast only", svcProvenGo, localsqlite.IndexStatus{Extractors: []string{localsqlite.ExtractorGoAST}, Languages: []string{"python"}}, false},
+		{"go indexed with tree_sitter unproven", svcUnprovenGo, localsqlite.IndexStatus{FileCount: 1, Extractors: []string{localsqlite.ExtractorTreeSitter}, Languages: []string{"go"}}, false},
+		{"go indexed with tree_sitter proven", svcProvenGo, localsqlite.IndexStatus{FileCount: 1, Extractors: []string{localsqlite.ExtractorTreeSitter}, Languages: []string{"go"}}, true},
+		{"go indexed with tree_sitter proven but empty index", svcProvenGo, localsqlite.IndexStatus{FileCount: 0, Extractors: []string{localsqlite.ExtractorTreeSitter}, Languages: []string{"go"}}, false},
+		{"go indexed with skipped files", svcProvenGo, localsqlite.IndexStatus{FileCount: 1, Extractors: []string{localsqlite.ExtractorGoAST}, Languages: []string{"go"}, SkippedFiles: []string{"a.go"}}, false},
+		{"non-go language with go_ast only", svcProvenGo, localsqlite.IndexStatus{FileCount: 1, Extractors: []string{localsqlite.ExtractorGoAST}, Languages: []string{"python"}}, false},
 	} {
 		if got := tc.svc.isFindSymbolExactProven(nil, tc.status); got != tc.want {
 			t.Errorf("isFindSymbolExactProven(%s) = %v, want %v", tc.name, got, tc.want)

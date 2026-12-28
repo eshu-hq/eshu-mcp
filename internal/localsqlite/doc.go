@@ -10,11 +10,14 @@
 // `foreign_keys=ON`, `busy_timeout=5000`), fails closed on missing databases
 // ([ErrNotIndexed]) or schema version / required-table mismatches
 // ([ErrSchemaMismatch]), tracks path-wide SCIP call-edge provenance across
-// recursive CTE traversals (never conflating storage-only [ResolutionCompilerGo]
-// with SCIP) and `scip_covered_files:<worktree_id>` metadata, loads consistent
-// Schema v2 dead-code snapshots inside a single read-only SQLite transaction
-// ([Store.LoadDeadCodeSnapshot], failing closed on corrupt meta JSON), and
-// executes bounded queries (including scope-filtered [Store.FindDeadCode]) plus
-// read-only working-tree freshness verification across go_ast, tree_sitter,
-// lexical, and scip extractors.
+// recursive CTE traversals (never conflating [ResolutionCompilerGo] with SCIP),
+// deduplicates multi-line call edges in [Store.FindCallChains] with
+// deterministic precedence, reads `scip_covered_files:<worktree_id>` and
+// fail-closed coverage-gap metadata (`skipped_files:<worktree_id>`,
+// `unsupported_files:<worktree_id>`, `unsupported_extensions:<worktree_id>`),
+// loads consistent Schema v2 dead-code snapshots inside a single read-only
+// SQLite transaction ([Store.LoadDeadCodeSnapshot], failing closed on corrupt
+// meta JSON), and executes bounded queries (including scope-filtered
+// [Store.FindDeadCode]) plus read-only working-tree freshness verification
+// across go_ast, tree_sitter, lexical, and scip extractors.
 package localsqlite

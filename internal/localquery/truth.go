@@ -161,7 +161,61 @@ func (s *Service) isSymbolExactProven(extractor, lang string) bool {
 	}
 }
 
+func hasUnindexedFiles(status localsqlite.IndexStatus) bool {
+	return len(status.SkippedFiles) > 0 || status.UnsupportedFileCount > 0 || len(status.UnsupportedExtensions) > 0
+}
+
+func findSymbolCoverageOmissions(status localsqlite.IndexStatus) []wirecontract.TruthOmission {
+	var omissions []wirecontract.TruthOmission
+	if len(status.SkippedFiles) > 0 {
+		omissions = append(omissions, wirecontract.TruthOmission{
+			Section: "skipped_files",
+			Detail:  "skipped_source_files",
+			Total:   len(status.SkippedFiles),
+		})
+	}
+	if status.UnsupportedFileCount > 0 || len(status.UnsupportedExtensions) > 0 {
+		omissions = append(omissions, wirecontract.TruthOmission{
+			Section: "unsupported_files",
+			Detail:  "unsupported_source_files",
+			Total:   max(status.UnsupportedFileCount, len(status.UnsupportedExtensions)),
+		})
+	}
+	return omissions
+}
+
+func findSymbolCoverageReasonSuffix(items []localsqlite.SymbolRecord, status localsqlite.IndexStatus) string {
+	var parts []string
+	if len(items) == 0 && status.FileCount == 0 {
+		parts = append(parts, "no indexed source files in worktree")
+	}
+	if len(status.SkippedFiles) > 0 {
+		parts = append(parts, fmt.Sprintf("%d skipped source file(s) not indexed", len(status.SkippedFiles)))
+	}
+	if status.UnsupportedFileCount > 0 && len(status.UnsupportedExtensions) > 0 {
+		parts = append(parts, fmt.Sprintf(
+			"%d unsupported source file(s) not indexed (extensions: %s)",
+			status.UnsupportedFileCount,
+			strings.Join(status.UnsupportedExtensions, ", "),
+		))
+	} else if status.UnsupportedFileCount > 0 {
+		parts = append(parts, fmt.Sprintf("%d unsupported source file(s) not indexed", status.UnsupportedFileCount))
+	} else if len(status.UnsupportedExtensions) > 0 {
+		parts = append(parts, fmt.Sprintf(
+			"unsupported source file extensions not indexed (%s)",
+			strings.Join(status.UnsupportedExtensions, ", "),
+		))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "; " + strings.Join(parts, "; ")
+}
+
 func (s *Service) isFindSymbolExactProven(items []localsqlite.SymbolRecord, status localsqlite.IndexStatus) bool {
+	if hasUnindexedFiles(status) {
+		return false
+	}
 	if len(items) > 0 {
 		for _, item := range items {
 			if !s.isSymbolExactProven(item.Extractor, item.Language) {
@@ -171,7 +225,7 @@ func (s *Service) isFindSymbolExactProven(items []localsqlite.SymbolRecord, stat
 		return true
 	}
 
-	if len(status.Extractors) == 0 {
+	if status.FileCount == 0 || len(status.Extractors) == 0 {
 		return false
 	}
 	var hasGoAST, hasTreeSitter bool
@@ -277,39 +331,24 @@ func normalizeLocalCodegraphResolutionMethod(method, sourcePath, targetPath stri
 	}
 }
 
-// normalizeStorageOnlyResolutionMethod maps storage-only resolution methods
-// (such as ResolutionCompilerGo) onto canonical wire values while preserving
-// wire-valid values like ResolutionSCIP for traversal and call-chain tools.
-func normalizeStorageOnlyResolutionMethod(method, sourcePath, targetPath string) string {
-	trimmed := strings.TrimSpace(method)
-	if trimmed == localsqlite.ResolutionCompilerGo {
-		if sourcePath != "" && sourcePath == targetPath {
-			return localsqlite.ResolutionSameFile
-		}
-		return localsqlite.ResolutionImportBinding
-	}
-	return trimmed
-}
-
-func symbolPath(sym *localsqlite.SymbolRecord) string {
-	if sym == nil {
-		return ""
-	}
-	return sym.Path
-}
-
-func normalizeTraversalHitsForWire(hits []localsqlite.TraversalHit, targetPath string) []localsqlite.TraversalHit {
+// normalizeTraversalHitsForWire trims whitespace on resolution_method while
+// preserving compiler_go and scip on wire responses and returning a non-nil
+// empty slice when hits is empty.
+func normalizeTraversalHitsForWire(hits []localsqlite.TraversalHit) []localsqlite.TraversalHit {
 	if len(hits) == 0 {
 		return []localsqlite.TraversalHit{}
 	}
 	out := make([]localsqlite.TraversalHit, len(hits))
 	for i, h := range hits {
-		h.ResolutionMethod = normalizeStorageOnlyResolutionMethod(h.ResolutionMethod, h.Symbol.Path, targetPath)
+		h.ResolutionMethod = strings.TrimSpace(h.ResolutionMethod)
 		out[i] = h
 	}
 	return out
 }
 
+// normalizeCallChainsForWire trims whitespace on resolution_methods while
+// preserving compiler_go and scip on wire responses and returning a non-nil
+// empty slice when chains is empty.
 func normalizeCallChainsForWire(chains []localsqlite.CallChain) []localsqlite.CallChain {
 	if len(chains) == 0 {
 		return []localsqlite.CallChain{}
@@ -318,14 +357,7 @@ func normalizeCallChainsForWire(chains []localsqlite.CallChain) []localsqlite.Ca
 	for i, ch := range chains {
 		methods := make([]string, len(ch.ResolutionMethods))
 		for j, m := range ch.ResolutionMethods {
-			var srcPath, dstPath string
-			if j < len(ch.Nodes) {
-				srcPath = ch.Nodes[j].Path
-			}
-			if j+1 < len(ch.Nodes) {
-				dstPath = ch.Nodes[j+1].Path
-			}
-			methods[j] = normalizeStorageOnlyResolutionMethod(m, srcPath, dstPath)
+			methods[j] = strings.TrimSpace(m)
 		}
 		ch.ResolutionMethods = methods
 		out[i] = ch
