@@ -3,7 +3,7 @@
 
 package terraformtools
 
-// Ported from go/internal/mcp/terraform/tools.go at eshu-hq/eshu#12225
+// Ported from go/internal/mcp/terraform/tools.go
 // (5ce5003548): only the tool-name constants and forwarded filter key lists
 // the route selector needs. The served definitions (descriptions and input
 // schemas) live in contracts/tool-registry/v1/tool_definitions.json so the

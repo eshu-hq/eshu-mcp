@@ -3,7 +3,7 @@
 
 package mcpserver
 
-// Canonical forwarded principals (eshu-hq/eshu-mcp#50). The principal keys the
+// Canonical forwarded principals. The principal keys the
 // per-principal SSE session cap, the session-owner check, and the admission
 // cache, so one credential must map to one principal. RFC 7235 makes the
 // scheme case-insensitive and Verify already matches the shared key that way,

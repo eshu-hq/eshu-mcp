@@ -254,8 +254,8 @@ func buildServerWithBudget(logOut *slog.Logger, client *readcontract.Client, cor
 		// issuers are known, so Bearer JWTs can be verified at the edge.
 		// Without discovery Bearer JWTs forward like any other credential.
 		// Either way a credential the edge cannot verify (a dotless Bearer
-		// or a non-Bearer scheme) is served only after core admits it
-		// (eshu-hq/eshu-mcp#50), so initialize, tools/list, ping, and the
+		// or a non-Bearer scheme) is served only after core admits it,
+		// so initialize, tools/list, ping, and the
 		// SSE session mint turn bad callers away at the door.
 		admission = mcpserver.NewAdmission(client, logOut)
 		var verifier *mcpserver.TokenVerifier

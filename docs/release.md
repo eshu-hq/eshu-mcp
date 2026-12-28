@@ -1,4 +1,4 @@
-# Release (Refs `eshu-hq/eshu#9521`, part of `eshu-hq/eshu#6707`)
+# Release
 
 Pushes to `main` and `v[0-9]*` tag runs (a tag push, or a
 `workflow_dispatch` on a tag ref) are the publishing events.
@@ -12,9 +12,8 @@ to the image. Main pushes publish the moving `main`, `latest`, and
 GitHub Release carrying the SBOM (the Release cut stays tag-only).
 Nothing here deploys: cluster wiring lives in your GitOps deployment
 repository (the `mcpServer.image` knob). Staging deploys for transport/auth/envelope proof are
-live (see `docs/internal/qa/`); the router-surface/ranker delta (blocker 3 on
-#9521) gates cutover and full ranker-truth parity, not the QA deploy
-itself.
+live; router-surface and ranker-truth parity
+gates cutover, not the QA deploy itself.
 
 ## Cut a release
 
@@ -23,7 +22,7 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-Automatic patch tags (Refs #40): a PR merged to `main` with the
+Automatic patch tags: a PR merged to `main` with the
 `release:patch` label is tagged with the next patch version by
 `.github/workflows/auto-tag.yml`, with no manual push. Minor/major
 bumps and merges without the label stay manual. A tag pushed with the
@@ -104,9 +103,9 @@ SBOM. `auto-tag` fails if the dispatch errors or no release run appears
 within about a minute, so a bare tag is never a silent outcome.
 
 The local tests stub the GitHub and registry behavior, so the points
-below were also checked against live runs (Refs `eshu-hq/eshu-mcp#53`).
+below were also checked against live runs.
 
-Auto path, `v0.2.7`: merging #52 (label `release:patch`, merge commit
+Auto path, `v0.2.7`: merge commit
 `290246a0`) ran `auto-tag` (run `41272337425`), which logged `tagged
 290246a0... as v0.2.7` and `dispatched release.yml on v0.2.7`. The
 dispatched `release` run `41272348688` (event `workflow_dispatch`,
@@ -133,7 +132,7 @@ Confirmed by those runs:
 - `docker buildx imagetools inspect --raw` hashes to the `Digest:` line
   against GHCR, so the `verify-published` digest comparison works.
 
-Repeat run, `v0.2.9`: merging #55 (label `release:patch`, merge commit
+Repeat run, `v0.2.9`: merge commit
 `4c47d698`) ran auto-tag run 41288733120, which pushed the annotated tag
 and dispatched release run 41288741739 (`headBranch` `v0.2.9`, `headSha`
 `4c47d698`). `build-and-scan`, `push`, `github-release` and
@@ -185,6 +184,5 @@ publishing anything.
 
 The workflow has cut real releases: `v0.2.7` (auto), `v0.2.8`
 (manual) and `v0.2.9` (auto), each with Trivy, provenance, SBOM, and
-`verify-published` green (see above). The router-surface/ranker delta (blocker 3 on
-`eshu-hq/eshu#9521`) still gates cutover and full ranker-truth parity; QA
-deploys for transport/auth/envelope proof are live (see `docs/internal/qa/`).
+`verify-published` green (see above). Router-surface and ranker-truth parity
+still gates cutover; QA deploys for transport/auth/envelope proof are live.

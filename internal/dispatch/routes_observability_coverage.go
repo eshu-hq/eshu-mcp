@@ -16,7 +16,7 @@ func observabilityCoverageRoute(toolName string, args map[string]any) (*routecon
 }
 
 // observabilityAssetsRoute adapts the child package's fleet observability
-// assets request into the root dispatcher's transport route (#12237).
+// assets request into the root dispatcher's transport route.
 func observabilityAssetsRoute(toolName string, args map[string]any) (*routecontract.Request, bool) {
 	return adaptChildRoute(observabilityassettools.Route(toolName, routecontract.Arguments(args)))
 }

@@ -31,7 +31,7 @@ func EdgeRoute(toolName string, args routecontract.Arguments) (routecontract.Req
 	if tool != "" {
 		body["source_tool"] = tool
 	}
-	// eshu-hq/eshu#12709: forward the opaque keyset cursor verbatim so core
+	// : forward the opaque keyset cursor verbatim so core
 	// continues pagination for the same verb and source_tool. Absent, null,
 	// and empty cursors are omitted (matching the satellite cursor convention
 	// on trace_repo_to_infrastructure and get_ecosystem_dependency_graph);

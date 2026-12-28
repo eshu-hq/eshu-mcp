@@ -11,7 +11,7 @@ package dispatch
 // keyset-paged) list response to whole rows via internal/resultpage. The OTEL
 // instruments (per-tool histogram, over-budget/fallback/page counters) stay in
 // core: the destination has no telemetry bootstrap yet (NOT_CHECKED under
-// #9498), so the record calls are dropped and the operator-visible slog lines
+// ), so the record calls are dropped and the operator-visible slog lines
 // are kept. See docs/internal/parity.md.
 
 import (
@@ -30,7 +30,7 @@ import (
 
 // defaultToolResponseByteBudget caps the serialized ToolResult, excluding the
 // enclosing JSON-RPC response and transport newline. 64 KiB matches core
-// #12758 (roughly 16k tokens at the repo's ~4-bytes-per-token heuristic) and
+// (roughly 16k tokens at the repo's ~4-bytes-per-token heuristic) and
 // is overridable via ESHU_MCP_RESPONSE_BYTE_BUDGET.
 const defaultToolResponseByteBudget = 64 * 1024
 

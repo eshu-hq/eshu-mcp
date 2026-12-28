@@ -168,7 +168,7 @@ func summarizeIndexStatus(data map[string]any) string {
 	return summary
 }
 
-// summarizeScopedIndexStatus renders the scoped index-status shape (#5167): a
+// summarizeScopedIndexStatus renders the scoped index-status shape: a
 // grant-bound repository count and the disclosure that the deployment-wide
 // sections were withheld, so a caller does not read the absent status as an
 // unknown health.
@@ -254,7 +254,7 @@ func summarizeCollectorList(data map[string]any) string {
 }
 
 // summarizeCodeRelationships renders a bounded relationship-story summary that
-// makes code-relationship uncertainty explicit (issue #3158): how many edges are
+// makes code-relationship uncertainty explicit: how many edges are
 // derived (canonical code truth) versus heuristic/ambiguous or unsupported, and
 // why the result is empty or short. It reads the structured content only and
 // never reinterprets confidence or truth — it surfaces what the answer already
@@ -422,7 +422,7 @@ func summarizeEcosystemDependencyGraph(data map[string]any) string {
 	if truncated {
 		parts = append(parts, "truncated")
 	}
-	// eshu-hq/eshu#12711: edges_truncated is present and true only when an
+	// : edges_truncated is present and true only when an
 	// edge cap cut this page's edge set, distinguishing a capped edge set
 	// from an ordinary has_more page.
 	if boolVal(data, "edges_truncated") {
@@ -436,7 +436,7 @@ func summarizeEcosystemDependencyGraph(data map[string]any) string {
 
 // summarizeRelationshipEdges renders a bounded, deterministic summary for
 // list_relationship_edges (POST /api/v0/relationships/edges,
-// eshu-hq/eshu#12709). Upstream core has no dedicated edges summarizer; this
+// ). Upstream core has no dedicated edges summarizer; this
 // satellite-side summary surfaces the verb, the returned edge count, and the
 // keyset continuation (truncated/has_more with next_cursor) that the generic
 // envelope summary cannot recognize.

@@ -10,7 +10,7 @@ golangci-lint v2.13.0 (the version Eshu uses and CI installs).
 
 The first `go.mod` has landed, so every Go target runs for real and every
 `setup-go` step in `ci.yml` reads `go-version-file: go.mod`. The coverage
-baseline is measured at that floor (issues #3, #11).
+baseline is measured at that floor.
 
 Shell scripts pass `shellcheck` (see the `shell` lane). The contract
 surface keeps its own gate: `python3 scripts/check-parity.py`,
@@ -52,8 +52,8 @@ the `shell`-only PR path cannot know about that edge on its own.
 ## Coverage floor
 
 The floor is 90, set via the `coverage-floor` input on the `go-ci`
-reusable call and enforced by the upstream `race`-lane comparison (closed
-issue #11; ratcheted from 80.3 by #24). It may only rise. Never lower it,
+reusable call and enforced by the upstream `race`-lane comparison (ratcheted
+from 80.3). It may only rise. Never lower it,
 exclude packages silently, or delete assertions to move the number.
 
 ## Fixture-only CI

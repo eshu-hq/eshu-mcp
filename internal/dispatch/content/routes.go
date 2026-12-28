@@ -63,7 +63,7 @@ func Route(toolName string, args routecontract.Arguments) (routecontract.Request
 		if pathPrefix := args.String("path_prefix"); pathPrefix != "" {
 			body["path_prefix"] = pathPrefix
 		}
-		// The resume cursor of a partial unscoped search (#7730) goes to the
+		// The resume cursor of a partial unscoped search goes to the
 		// file search; the entity search takes its own cursor below.
 		if cursor, ok := args["cursor"].(map[string]any); ok && len(cursor) > 0 {
 			body["cursor"] = cursor
@@ -106,7 +106,7 @@ func Route(toolName string, args routecontract.Arguments) (routecontract.Request
 		if v, ok := args["include_lockfiles"]; ok {
 			body["include_lockfiles"] = v
 		}
-		// The resume cursor of a partial unscoped entity search (#7730)
+		// The resume cursor of a partial unscoped entity search
 		// resumes after the cursor entity; refused when repo_ids is set.
 		if cursor, ok := args["cursor"].(map[string]any); ok && len(cursor) > 0 {
 			body["cursor"] = cursor
@@ -151,7 +151,7 @@ func contentSearchBody(args routecontract.Arguments) map[string]any {
 	default:
 		body["repo_ids"] = repoIDs
 	}
-	// The #7746 relevance-walk cursor is sent only when set, so a call
+	// The relevance-walk cursor is sent only when set, so a call
 	// without it keeps its exact wire body. The file route refuses it with a
 	// typed 400 rather than this selector dropping it.
 	if rankCursor := args.String("rank_cursor"); rankCursor != "" {

@@ -9,7 +9,7 @@ package routecontract
 // Fields names the selector arguments, in the precedence order the route
 // checks them, so the dispatch renderer can answer the structured
 // mcp_router_invalid_arguments error telling the caller what to fix
-// (eshu-hq/eshu-mcp#73). It lives here, next to Arguments and Request,
+// . It lives here, next to Arguments and Request,
 // because family route builders (which the dispatcher imports) construct it
 // while the dispatcher renders it — neither side can own the type without
 // an import cycle.

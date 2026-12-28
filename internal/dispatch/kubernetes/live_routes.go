@@ -3,7 +3,7 @@
 
 package kubernetestools
 
-// Ported from go/internal/mcp/kubernetes/live_routes.go at eshu-hq/eshu#12232
+// Ported from go/internal/mcp/kubernetes/live_routes.go
 // (4d6507d663); only the routecontract import path changed. See
 // docs/internal/parity.md.
 

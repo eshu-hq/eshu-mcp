@@ -10,7 +10,7 @@ import (
 const incidentFleetDefaultLimit = 50
 
 // incidentFleetRoute selects the internal HTTP request for the four fleet
-// incident and PagerDuty read-model tools (#12237).
+// incident and PagerDuty read-model tools.
 func incidentFleetRoute(toolName string, args map[string]any) (*routecontract.Request, bool) {
 	switch toolName {
 	case "list_incidents":

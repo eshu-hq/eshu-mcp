@@ -36,7 +36,7 @@ const (
 	EdgeKindReferences = "REFERENCES"
 )
 
-// ResolutionMethod values form the closed ADR #2222 local provenance set plus
+// ResolutionMethod values form the closed ADR local provenance set plus
 // compiler-exact SCIP call edges.
 const (
 	ResolutionSameFile        = codegraph.ResolutionSameFile

@@ -30,7 +30,7 @@ func Route(toolName string, args routecontract.Arguments) (routecontract.Request
 
 // imagesRequest maps list_container_images to the bounded graph-backed
 // container-image inventory route GET /api/v0/images, served by
-// query.ImageHandler.listImages (eshu-hq/eshu#12259). limit defaults to 50
+// query.ImageHandler.listImages. limit defaults to 50
 // (the handler owns the 1-200 bound) and offset defaults to 0; digest,
 // repository_id, and tag are optional filters.
 func imagesRequest(args routecontract.Arguments) routecontract.Request {
@@ -82,7 +82,7 @@ func identitiesRequest(args routecontract.Arguments) routecontract.Request {
 // empty limit and owns the 1-200 bound and the non-negative offset check.
 //
 // Both continuations are forwarded because the route serves two caller classes
-// (#6564): cursor is the opaque token every caller should follow and the ONLY
+// : cursor is the opaque token every caller should follow and the ONLY
 // one a scoped token may use, while offset stays for unscoped/shared-key
 // callers. The offset default of 0 is load-bearing rather than cosmetic --
 // the handler refuses a non-zero offset from a scoped caller, and 0 names the

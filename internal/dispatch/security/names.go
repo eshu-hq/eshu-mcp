@@ -3,9 +3,9 @@
 
 package securitytools
 
-// Ported from go/internal/mcp/security/{tools.go,routes.go} at eshu-hq/eshu#12396
-// (b6c9244e4a0b) and extended for eshu-hq/eshu#12406 (9759df51a618) and
-// eshu-hq/eshu-mcp#106 (Wave 2-B of eshu-hq/eshu#12415): only the tool-name
+// Ported from go/internal/mcp/security/{tools.go,routes.go}
+// (b6c9244e4a0b) and extended for (9759df51a618) and
+//  (-B of): only the tool-name
 // constants and schema-declared filter key lists the route selector and schema
 // parity tests need. The served definitions (descriptions and input schemas)
 // live in contracts/tool-registry/v1/tool_definitions.json so the JSON contract

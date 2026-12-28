@@ -16,7 +16,7 @@ func codeownersRoute(toolName string, args map[string]any) (*routecontract.Reque
 }
 
 // ownershipRoute adapts the child package's batch resource ownership resolution
-// request into the root dispatcher's transport route (#12463).
+// request into the root dispatcher's transport route.
 func ownershipRoute(toolName string, args map[string]any) (*routecontract.Request, bool) {
 	return adaptChildRoute(ownershiptools.Route(toolName, routecontract.Arguments(args)))
 }

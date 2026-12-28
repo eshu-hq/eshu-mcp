@@ -28,7 +28,7 @@ func Route(toolName string, args routecontract.Arguments) (routecontract.Request
 			"offset":   args.IntOr("offset", 0),
 			"exact":    args.BoolOr("exact", false),
 		}
-		// The #7746 relevance-walk cursor is sent only when set, so a call
+		// The relevance-walk cursor is sent only when set, so a call
 		// without it keeps its exact wire body.
 		if rankCursor := args.String("rank_cursor"); rankCursor != "" {
 			body["rank_cursor"] = rankCursor

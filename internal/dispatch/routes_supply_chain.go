@@ -23,7 +23,7 @@ func supplyChainEvidenceRoute(toolName string, args map[string]any) (*routecontr
 }
 
 // supplyChainReadModelRoute adapts the supply-chain read-model child package's
-// requests (eshu-hq/eshu#12259) into the root dispatcher's transport route,
+// requests into the root dispatcher's transport route,
 // propagating typed parameter validation errors such as a non-boolean kev.
 func supplyChainReadModelRoute(toolName string, args map[string]any) (*routecontract.Request, bool, error) {
 	request, handled, err := supplychainreadmodeltools.Route(toolName, routecontract.Arguments(args))

@@ -6,7 +6,7 @@ package dispatch
 import "fmt"
 
 // summarizeVulnerabilityDetail summarizes the single advisory evidence row
-// get_vulnerability_detail returns (eshu-hq/eshu#12259): its canonical id
+// get_vulnerability_detail returns: its canonical id
 // (falling back to advisory_key), source, affected-package, and reference
 // counts, and whether any KEV observation is attached.
 func summarizeVulnerabilityDetail(data map[string]any) string {

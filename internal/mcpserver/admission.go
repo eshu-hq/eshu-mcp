@@ -3,7 +3,7 @@
 
 package mcpserver
 
-// Edge admission of forwarded principals (eshu-hq/eshu-mcp#50). The door
+// Edge admission of forwarded principals. The door
 // check verifies dotted Bearer JWTs itself, but a dotless Bearer (Eshu
 // personal and scoped tokens) and every non-Bearer scheme carry nothing the
 // edge can inspect, so they forward as "fwd:" principals. tools/call is

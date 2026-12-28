@@ -4,7 +4,7 @@
 package observabilityassettools
 
 // Ported from go/internal/mcp/observability/assets/routes.go at
-// eshu-hq/eshu#12237; only the routecontract import path changed.
+// ; only the routecontract import path changed.
 
 import (
 	"strconv"

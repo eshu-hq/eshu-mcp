@@ -47,7 +47,7 @@ func Route(toolName string, args routecontract.Arguments) (routecontract.Request
 // (normalizeTraceDeploymentChainMaxDepth clamps into [0, 1000]), so no value
 // selected here can turn into a 400.
 //
-// #7174: the MCP default for evidence_detail is "handles" (identity rows plus
+// : the MCP default for evidence_detail is "handles" (identity rows plus
 // section_detail and truth.omissions) so an at-cap trace fits the dispatch
 // response budget; the HTTP default stays "full". A caller that names
 // sections is drilling down, so evidence_detail defaults to "full" there. An
@@ -75,7 +75,7 @@ func traceDeploymentChainRequest(args routecontract.Arguments) routecontract.Req
 // namesSections reports whether a sections argument names at least one family.
 // nil and an empty list name nothing: the handler reads them as the mode's
 // default set, so the adapter must keep the "handles" default rather than turn
-// them into "full" and ship every family (#7174 review F2). Any other value,
+// them into "full" and ship every family (review F2). Any other value,
 // including a wrong type, counts as named and is forwarded so the handler
 // rejects it with a 400.
 func namesSections(value any) bool {

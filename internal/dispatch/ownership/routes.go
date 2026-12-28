@@ -3,7 +3,7 @@
 
 package ownershiptools
 
-// Ported from go/internal/mcp/ownership/routes.go at eshu-hq/eshu#12463;
+// Ported from go/internal/mcp/ownership/routes.go;
 // only the routecontract import path changed.
 
 import (

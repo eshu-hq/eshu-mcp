@@ -26,7 +26,7 @@ var deployedInfrastructureFilterKeys = []string{
 }
 
 // repoWorkingContextRoute maps get_repo_working_context to
-// GET /api/v0/repositories/{repo_id}/working-context (eshu-hq/eshu#12645).
+// GET /api/v0/repositories/{repo_id}/working-context.
 // Absent, nil, and empty/whitespace-only environment values are skipped via
 // setVerbatimQueryArg; present non-empty values are forwarded verbatim so core
 // owns canonical environment alias resolution and max-length validation.
@@ -89,7 +89,7 @@ func repositorySummarySelector(toolName string, args map[string]any) (string, er
 }
 
 // runtimeDeclarationRoute adapts the child package's runtime declaration
-// request into the root dispatcher's transport route (#8817). It lives here,
+// request into the root dispatcher's transport route. It lives here,
 // not in a new dispatch_*.go file, to keep the root non-test file count at its
 // dirgate pin.
 func runtimeDeclarationRoute(toolName string, args map[string]any) (*routecontract.Request, bool) {
@@ -97,13 +97,13 @@ func runtimeDeclarationRoute(toolName string, args map[string]any) (*routecontra
 }
 
 // deployConfigRoute adapts the child package's deployment-config request into
-// the root dispatcher's transport route (eshu-hq/eshu#12308).
+// the root dispatcher's transport route.
 func deployConfigRoute(toolName string, args map[string]any) (*routecontract.Request, bool) {
 	return adaptChildRoute(deployconfigtools.Route(toolName, routecontract.Arguments(args)))
 }
 
 func repositoryRoute(toolName string, args map[string]any) (*routecontract.Request, bool, error) {
-	// Families extracted under #6058 answer first. Their tool names are
+	// Families extracted answer first. Their tool names are
 	// disjoint from the arms below, so this keeps repositoryRoute's own
 	// position in resolveRoute and each family's resolution unchanged.
 	if route, ok := packageRegistryRoute(toolName, args); ok {
@@ -162,7 +162,7 @@ func repositoryRoute(toolName string, args map[string]any) (*routecontract.Reque
 		query := paginationQuery(args, 100)
 		// The name and org filters compose with the grant on the handler; an
 		// empty or whitespace-only value means absent and is not forwarded
-		// (eshu-hq/eshu#12710).
+		//
 		if name := strings.TrimSpace(str(args, "name")); name != "" {
 			query["name"] = name
 		}
@@ -202,7 +202,7 @@ func repositoryRoute(toolName string, args map[string]any) (*routecontract.Reque
 		return &routecontract.Request{Method: "GET", Path: "/api/v0/repositories/" + url.PathEscape(repoID) + "/stats"}, true, nil
 	case "get_repo_context":
 		q := map[string]string{"evidence_detail": "handles"}
-		// #10654: handles keeps a populated repo context inside the response
+		// : handles keeps a populated repo context inside the response
 		// budget; an explicit value wins, and the handler rejects an unknown
 		// one.
 		if detail := str(args, "evidence_detail"); detail != "" {
@@ -215,7 +215,7 @@ func repositoryRoute(toolName string, args map[string]any) (*routecontract.Reque
 		return serviceCatalogCorrelationsRoute(args), true, nil
 	case "get_repo_story":
 		q := map[string]string{"evidence_detail": "handles"}
-		// #10605: handles keeps a populated repo story inside the response
+		// : handles keeps a populated repo story inside the response
 		// budget; an explicit value wins, and the handler rejects an unknown
 		// one.
 		if detail := str(args, "evidence_detail"); detail != "" {

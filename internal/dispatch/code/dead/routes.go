@@ -10,7 +10,7 @@ import "github.com/eshu-hq/eshu-mcp/internal/routecontract"
 // relationship of analyze_code_relationships, which imports this constant so
 // the two cannot drift. It is sized to the MCP response budget, not to the
 // HTTP handler: 100 candidate rows overran the 256 KiB dispatch budget on most
-// measured repositories (#7168); 25 keeps the worst measured repository well
+// measured repositories; 25 keeps the worst measured repository well
 // inside it. The HTTP handlers keep their own default of 100 because an HTTP caller has no byte
 // budget; the two defaults are independent on purpose. tools.go advertises
 // this same value as the schema default so tools/list and the dispatcher
@@ -39,7 +39,7 @@ func Route(toolName string, args routecontract.Arguments) (routecontract.Request
 			"exclude_decorated_with": args.StringSlice("exclude_decorated_with"),
 		}}, true
 	case "find_cross_repo_dead_code":
-		// #7129: the MCP default is handles so a populated producer fits the
+		// : the MCP default is handles so a populated producer fits the
 		// response budget; the HTTP default stays full. An explicit value wins,
 		// and the handler rejects an unknown one. Naming consumer_repo_ids does
 		// not change the default: a named consumer bounds who is read, not how

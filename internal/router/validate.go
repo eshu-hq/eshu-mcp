@@ -101,7 +101,7 @@ func boundEcho(text string) string {
 // An explicit additionalProperties: false closes the object: a key the
 // schema's properties do not declare is an additionalProperties violation, so
 // a call_tool typo fails here naming the key instead of dispatching into a
-// route refusal (eshu-hq/eshu-mcp#86). An additionalProperties schema still
+// route refusal. An additionalProperties schema still
 // governs the keys it covers, and an absent or explicit additionalProperties:
 // true keeps the object open. The direct tools/call path validates with this
 // same rule.
@@ -235,7 +235,7 @@ func validateObject(schema map[string]any, object map[string]any, path string, e
 		}
 		// additionalProperties: false rejects a key the schema's properties
 		// do not declare, so a call_tool typo fails here naming the key
-		// instead of dispatching into a route refusal (eshu-hq/eshu-mcp#86).
+		// instead of dispatching into a route refusal.
 		// An absent additionalProperties or an explicit true keeps the open
 		// world, and an additionalProperties schema governed the key above.
 		if closed, ok := extra.(bool); ok && !closed {
