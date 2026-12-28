@@ -10,6 +10,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -393,6 +394,9 @@ func TestManagedLocalReaderAllMethods(t *testing.T) {
 	if _, err := r.FindDeadCode(ctx, localsqlite.DeadCodeQuery{Limit: 10}); err != nil {
 		t.Fatalf("FindDeadCode: %v", err)
 	}
+	if _, err := r.LoadDeadCodeSnapshot(ctx); !errors.Is(err, localsqlite.ErrSchemaMismatch) {
+		t.Fatalf("LoadDeadCodeSnapshot(v1) err = %v, want ErrSchemaMismatch", err)
+	}
 	if _, err := r.TopHubs(ctx, 5); err != nil {
 		t.Fatalf("TopHubs: %v", err)
 	}
@@ -432,6 +436,9 @@ func TestManagedLocalReaderAllMethods(t *testing.T) {
 	}
 	if _, err := missing.FindDeadCode(ctx, localsqlite.DeadCodeQuery{Limit: 10}); err == nil {
 		t.Fatal("FindDeadCode(missing) expected error")
+	}
+	if _, err := missing.LoadDeadCodeSnapshot(ctx); err == nil {
+		t.Fatal("LoadDeadCodeSnapshot(missing) expected error")
 	}
 	if _, err := missing.TopHubs(ctx, 5); err == nil {
 		t.Fatal("TopHubs(missing) expected error")
