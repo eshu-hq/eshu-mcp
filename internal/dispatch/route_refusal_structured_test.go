@@ -158,6 +158,11 @@ func selectorRefusalCases() map[string]selectorRefusalCase {
 			message: "provider_incident_id is required",
 			fields:  []string{"provider_incident_id"},
 		},
+		"trace_deployment_chain": {
+			args:    map[string]any{},
+			message: "trace_deployment_chain requires at least one of service_name, workload_id, or service_id",
+			fields:  []string{"service_name", "workload_id", "service_id"},
+		},
 	}
 }
 

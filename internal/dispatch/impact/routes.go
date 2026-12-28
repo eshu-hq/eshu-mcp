@@ -3,7 +3,11 @@
 
 package impacttools
 
-import "github.com/eshu-hq/eshu-mcp/internal/routecontract"
+import (
+	"strings"
+
+	"github.com/eshu-hq/eshu-mcp/internal/routecontract"
+)
 
 // Route selects the internal HTTP request for an impact-analysis tool without
 // executing it. It reports handled only for the ten tools this package owns.
@@ -55,10 +59,14 @@ func Route(toolName string, args routecontract.Arguments) (routecontract.Request
 // handler, not this adapter, rejects an unknown or mistyped value.
 func traceDeploymentChainRequest(args routecontract.Arguments) routecontract.Request {
 	body := map[string]any{
-		"service_name":                 args.String("service_name"),
 		"direct_only":                  args.BoolOr("direct_only", true),
 		"max_depth":                    args.IntOr("max_depth", 0),
 		"include_related_module_usage": args.BoolOr("include_related_module_usage", false),
+	}
+	for _, key := range []string{"service_name", "workload_id", "service_id"} {
+		if value := strings.TrimSpace(args.String(key)); value != "" {
+			body[key] = value
+		}
 	}
 	evidenceDetail := "handles"
 	if sections := args["sections"]; namesSections(sections) {
@@ -168,12 +176,12 @@ func changeSurfaceInvestigationRequest(args routecontract.Arguments) routecontra
 
 // resourceToCodeRequest maps trace_resource_to_code to
 // POST /api/v0/impact/trace-resource-to-code with dispatcher-side defaults of
-// max_depth 8 and limit 50.
+// max_depth 3 and limit 50.
 func resourceToCodeRequest(args routecontract.Arguments) routecontract.Request {
 	return routecontract.Request{Method: "POST", Path: "/api/v0/impact/trace-resource-to-code", Body: map[string]any{
 		"start":       args.String("start"),
 		"environment": args.String("environment"),
-		"max_depth":   args.IntOr("max_depth", 8),
+		"max_depth":   args.IntOr("max_depth", 3),
 		"limit":       args.IntOr("limit", 50),
 	}}
 }

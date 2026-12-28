@@ -3,9 +3,8 @@
 # Copyright (c) 2025-2026 eshu-hq
 """render.py tests for the eshu-api#914 hosted codegraph parity overlay.
 
-strip_914_overlay is the root of the strip chain: strip_144_overlay calls it
-first, so every prior reproduction test removes the #914 overlay before
-re-rendering.
+strip_914_overlay chains strip_13462_overlay (the later overlay) so every prior
+reproduction test removes both overlays before re-rendering.
 """
 
 import copy
@@ -19,14 +18,19 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
 import parity_overlays_914 as overlay  # noqa: E402
+from test_render_13462 import strip_13462_overlay  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 NEW_TOOLS = overlay.TOOL_NAMES
 
 
 def strip_914_overlay(defs_doc, sweep_doc=None):
-    """Return copies of served docs with the #914 overlay removed."""
-    defs = copy.deepcopy(defs_doc)
+    """Return copies of served docs with the #13462 and #914 overlays removed."""
+    if sweep_doc is None:
+        defs = strip_13462_overlay(defs_doc)
+    else:
+        defs, sweep_doc = strip_13462_overlay(defs_doc, sweep_doc)
+    defs = copy.deepcopy(defs)
     defs["registry_tools"] = [
         tool for tool in defs.get("registry_tools", []) if tool.get("name") not in NEW_TOOLS
     ]

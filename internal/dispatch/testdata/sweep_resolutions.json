@@ -4031,7 +4031,7 @@
       "body": {
         "environment": "",
         "limit": 5,
-        "max_depth": 8,
+        "max_depth": 3,
         "start": "$REPO"
       },
       "label": "default",

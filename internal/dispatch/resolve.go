@@ -85,6 +85,18 @@ func validateDispatchSelectors(toolName string, args map[string]any) error {
 				Message: toolName + " requires repo_id",
 			}
 		}
+	case "trace_deployment_chain":
+		fields := []string{"service_name", "workload_id", "service_id"}
+		for _, field := range fields {
+			if strings.TrimSpace(str(args, field)) != "" {
+				return nil
+			}
+		}
+		return &routecontract.MissingSelectorError{
+			Tool:    toolName,
+			Fields:  fields,
+			Message: "trace_deployment_chain requires at least one of service_name, workload_id, or service_id",
+		}
 	}
 	return nil
 }
