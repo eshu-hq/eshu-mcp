@@ -9,6 +9,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/parser"
+	"go/token"
+	"path/filepath"
 	"strings"
 
 	"github.com/eshu-hq/eshu-sdk/runtimecontract/exactdeadcode"
@@ -177,6 +180,7 @@ func (s *Store) loadSnapshotFilesTx(
 			s.logger.Warn("close snapshot files rows", "error", closeErr)
 		}
 	}()
+	worktreeRoot := s.WorktreeRoot()
 	var out []exactdeadcode.FileRecord
 	for rows.Next() {
 		var f exactdeadcode.FileRecord
@@ -189,12 +193,33 @@ func (s *Store) loadSnapshotFilesTx(
 		// blockers and route to heuristic SQL), so Go's _test.go suffix is
 		// sufficient for exact certification without diverging from core.
 		f.IsTest = strings.HasSuffix(f.Path, "_test.go")
+		if f.Language == "go" && worktreeRoot != "" {
+			f.PackageName = readGoPackageName(worktreeRoot, f.Path)
+		}
 		out = append(out, f)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, s.wrapDBErr("iterate snapshot files", err)
 	}
 	return out, nil
+}
+
+// readGoPackageName parses only the Go package clause for relPath under
+// worktreeRoot. Missing, escaped, or unparseable files return "" so offline
+// snapshots fall back to exactdeadcode's signature/path classification.
+func readGoPackageName(worktreeRoot, relPath string) string {
+	cleanRoot := filepath.Clean(worktreeRoot)
+	fullPath := filepath.Clean(filepath.Join(cleanRoot, filepath.FromSlash(relPath)))
+	rel, err := filepath.Rel(cleanRoot, fullPath)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return ""
+	}
+	fset := token.NewFileSet()
+	parsed, err := parser.ParseFile(fset, fullPath, nil, parser.PackageClauseOnly)
+	if err != nil || parsed == nil || parsed.Name == nil {
+		return ""
+	}
+	return parsed.Name.Name
 }
 
 func (s *Store) loadSnapshotCoverageTx(ctx context.Context, tx *sql.Tx, worktreeID string) ([]exactdeadcode.FileCoverage, error) {
