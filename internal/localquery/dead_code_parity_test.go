@@ -168,7 +168,18 @@ func openDeadCodeParityV2Store(t *testing.T, extraSQL ...string) (*localsqlite.S
 	return store, wtRoot, dbPath
 }
 
-func TestDeadCodeV2ParityFixtureMatchesGoldenByteForByte(t *testing.T) {
+// TestDeadCodeV2SnapshotMatchesFrozenCoreGolden locks localsqlite's
+// LoadDeadCodeSnapshot + runtimecontract/exactdeadcode.Evaluate output for the
+// 3-scope Schema v2 fixture against testdata/exactdeadcode_v2_parity.golden.json.
+//
+// The golden file is a frozen 8,577-byte baseline verified byte-for-byte
+// against core Eshu's localgraph.Store.EvaluateDeadCode on the identical
+// Schema v2 SQLite fixture (both sides share runtimecontract/exactdeadcode
+// v0.3.0). This unit test guards against snapshot-loader or SDK-evaluation
+// regressions; it does not invoke core live at test time, so regenerate the
+// golden from core Eshu if snapshot SQL or runtimecontract/exactdeadcode
+// changes.
+func TestDeadCodeV2SnapshotMatchesFrozenCoreGolden(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	store, _, _ := openDeadCodeParityV2Store(t)
@@ -201,16 +212,11 @@ func TestDeadCodeV2ParityFixtureMatchesGoldenByteForByte(t *testing.T) {
 	gotBytes = append(gotBytes, '\n')
 
 	goldenPath := filepath.Join("testdata", "exactdeadcode_v2_parity.golden.json")
-	if os.Getenv("UPDATE_DEADCODE_GOLDEN") == "1" {
-		if err := os.WriteFile(goldenPath, gotBytes, 0o600); err != nil {
-			t.Fatalf("write golden: %v", err)
-		}
-	}
 	wantBytes, err := os.ReadFile(goldenPath)
 	if err != nil {
 		t.Fatalf("read golden %s: %v", goldenPath, err)
 	}
 	if !bytes.Equal(gotBytes, wantBytes) {
-		t.Fatalf("parity fixture report mismatch against %s:\ngot:\n%s\nwant:\n%s", goldenPath, string(gotBytes), string(wantBytes))
+		t.Fatalf("v2 snapshot report mismatch against frozen core golden %s:\ngot:\n%s\nwant:\n%s", goldenPath, string(gotBytes), string(wantBytes))
 	}
 }

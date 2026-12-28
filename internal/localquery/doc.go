@@ -16,6 +16,7 @@
 // provenance. On Schema v2 databases, `find_dead_code` evaluates
 // `github.com/eshu-hq/eshu-sdk/runtimecontract/exactdeadcode` over a single
 // read-only SQLite transaction snapshot with optional `scope_prefix` and
-// certifies `exact` only on fresh, untruncated, offset-0, zero-blocker Go
-// scopes.
+// certifies `exact` only on fresh, untruncated, offset-0, zero-blocker
+// non-test Go scopes (test-only, empty, mixed-language, and non-Go scopes
+// conservatively take the heuristic SQL path with exactness_certified=false).
 package localquery

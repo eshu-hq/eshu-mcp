@@ -105,6 +105,12 @@ func TestBudgetCutDowngradesExactDeadCodeAnalysisInStructuredAndDualShapes(t *te
 			if sc.Truth == nil || sc.Truth.Level != wirecontract.TruthLevelPartial || !sc.Truth.Truncated {
 				t.Fatalf("expected partial+truncated truth, got %+v", sc.Truth)
 			}
+			if strings.Contains(strings.ToLower(sc.Truth.Reason), "certified exact") {
+				t.Fatalf("budget-cut partial truth.reason retained exact-only claim: %q", sc.Truth.Reason)
+			}
+			if !strings.Contains(sc.Truth.Reason, "exactness certification cleared") || !strings.Contains(sc.Truth.Reason, "MCP byte budget") {
+				t.Fatalf("budget-cut partial truth.reason should disclose budget downgrade: %q", sc.Truth.Reason)
+			}
 			dataMap, ok := sc.Data.(map[string]any)
 			if !ok {
 				t.Fatalf("sc.Data type = %T, want map[string]any", sc.Data)
@@ -129,6 +135,10 @@ func TestBudgetCutDowngradesExactDeadCodeAnalysisInStructuredAndDualShapes(t *te
 				if !ok || resTruth["level"] != string(wirecontract.TruthLevelPartial) {
 					t.Fatalf("dual resource truth = %+v, want partial", resEnv["truth"])
 				}
+				resReason, ok := resTruth["reason"].(string)
+				if !ok || strings.Contains(strings.ToLower(resReason), "certified exact") || !strings.Contains(resReason, "exactness certification cleared") {
+					t.Fatalf("dual resource truth.reason = %q (ok=%v), want rewritten budget-cut reason", resReason, ok)
+				}
 				resData, ok := resEnv["data"].(map[string]any)
 				if !ok {
 					t.Fatalf("dual resource data missing: %+v", resEnv)
@@ -142,12 +152,61 @@ func TestBudgetCutDowngradesExactDeadCodeAnalysisInStructuredAndDualShapes(t *te
 				}
 			}
 
-			// Verify original envelope analysis was not mutated.
+			// Verify original envelope analysis and truth reason were not mutated.
 			if !analysis.ExactnessCertified {
 				t.Fatal("original DeadCodeData.Analysis.ExactnessCertified was mutated to false")
 			}
+			if !strings.Contains(origEnv.Truth.Reason, "certified exact") {
+				t.Fatalf("original Truth.Reason was mutated: %q", origEnv.Truth.Reason)
+			}
 		})
 	}
+
+	t.Run("fields_projected_map_data_also_rewrites_reason_and_clears_certification", func(t *testing.T) {
+		projectedItems := make([]map[string]any, 12)
+		for i := range projectedItems {
+			projectedItems[i] = map[string]any{
+				"uid":       items[i].UID,
+				"signature": items[i].Signature,
+			}
+		}
+		projEnv := wirecontract.ResponseEnvelope{
+			Data: map[string]any{
+				"store":     localquery.StoreKindSQLite,
+				"items":     projectedItems,
+				"count":     len(projectedItems),
+				"total":     len(projectedItems),
+				"limit":     25,
+				"offset":    0,
+				"truncated": false,
+				"analysis":  analysis,
+			},
+			Truth: origEnv.Truth,
+		}
+		res, cut, rawLen, err := RenderEnvelope(ToolFindDeadCode, projEnv, RenderOptions{
+			Shape:      resultshape.Structured,
+			Compact:    true,
+			ByteBudget: 2400,
+		})
+		if err != nil || !cut || res.IsError || rawLen > 2400 {
+			t.Fatalf("RenderEnvelope(fields projected) = cut=%v isErr=%v len=%d err=%v", cut, res.IsError, rawLen, err)
+		}
+		sc := mustEnvelope(t, res.StructuredContent)
+		if sc.Truth.Level != wirecontract.TruthLevelPartial || strings.Contains(strings.ToLower(sc.Truth.Reason), "certified exact") || !strings.Contains(sc.Truth.Reason, "exactness certification cleared") {
+			t.Fatalf("fields projected budget cut truth = %+v", sc.Truth)
+		}
+		projData, ok := sc.Data.(map[string]any)
+		if !ok {
+			t.Fatalf("fields projected sc.Data type = %T, want map[string]any", sc.Data)
+		}
+		anMap, ok := projData["analysis"].(map[string]any)
+		if !ok {
+			t.Fatalf("fields projected analysis type = %T, want map[string]any", projData["analysis"])
+		}
+		if cert, ok := anMap["exactness_certified"].(bool); !ok || cert {
+			t.Fatalf("fields projected analysis.exactness_certified = %v, want false", anMap["exactness_certified"])
+		}
+	})
 }
 
 type worstCaseSnapshotReader struct {

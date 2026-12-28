@@ -13,6 +13,12 @@ import (
 	"github.com/eshu-hq/eshu-sdk/wirecontract"
 )
 
+// isGoOnlyNonEmptyScope returns true when the certified scope has at least one
+// non-test Go file and zero unsupported_exact_language blockers. Empty scopes
+// and test-only Go scopes (TotalFiles <= TestFiles) intentionally return false
+// and route through buildHeuristicDeadCodeV2Response with
+// analysis.exactness_certified = false (a conservative divergence from core's
+// CLI, which certifies 0 dead on a test-only Go scope).
 func isGoOnlyNonEmptyScope(cert exactdeadcode.Certification) bool {
 	if cert.Coverage.TotalFiles <= cert.Coverage.TestFiles {
 		return false

@@ -172,6 +172,30 @@ func TestDeadCodeV2FreshnessAndPaginationMatrix(t *testing.T) {
 			t.Fatalf("truncated page data = %+v, want ExactnessCertified=false Truncated=true NextOffset=1", pageEnv.Data)
 		}
 	})
+
+	t.Run("test-only Go scope takes heuristic path with exactness_certified=false", func(t *testing.T) {
+		svc := NewService(store, WithWorktreeRoot(wtRoot))
+		env, execErr := svc.Execute(ctx, ToolFindDeadCode, map[string]any{
+			"scope_prefix": "svc/internal/clean/clean_test.go",
+			"limit":        25,
+		})
+		if execErr != nil || env.Error != nil {
+			t.Fatalf("test-only Go scope = (%+v, %v)", env, execErr)
+		}
+		if env.Truth.Level != wirecontract.TruthLevelDerived {
+			t.Fatalf("test-only Go scope level = %q, want derived (reason=%q)", env.Truth.Level, env.Truth.Reason)
+		}
+		if !strings.Contains(env.Truth.Reason, "heuristic SQL") {
+			t.Errorf("test-only Go scope reason should report heuristic SQL: %q", env.Truth.Reason)
+		}
+		data, ok := env.Data.(DeadCodeData)
+		if !ok || data.Analysis == nil {
+			t.Fatalf("test-only Go scope data = %+v, want DeadCodeData with analysis", env.Data)
+		}
+		if data.Analysis.ExactnessCertified {
+			t.Fatalf("test-only Go scope must clear exactness_certified on heuristic path: %+v", data.Analysis)
+		}
+	})
 }
 
 func TestDeadCodeV2CorruptSkippedFilesReturnsErrorEnvelope(t *testing.T) {
