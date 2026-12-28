@@ -10,15 +10,14 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/eshu-hq/eshu-mcp/internal/localsqlite"
 	"github.com/eshu-hq/eshu-mcp/internal/localstdio"
+	"github.com/eshu-hq/eshu-mcp/localmcp"
 	_ "github.com/ncruces/go-sqlite3/driver"
 )
 
@@ -193,7 +192,7 @@ func TestLocalStdioSessionStdoutPurityAndQueries(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(wtRoot, "hello.go"), src, 0o644); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
-	id, err := localsqlite.ResolveWorktreeIdentity(wtRoot)
+	id, err := localmcp.ResolveWorktreeIdentity(wtRoot)
 	if err != nil {
 		t.Fatalf("ResolveWorktreeIdentity: %v", err)
 	}
@@ -253,7 +252,7 @@ func TestLocalStdioAutoIndexSubprocessHookAndFallback(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(wtRoot, "hello.go"), src, 0o644); err != nil {
 		t.Fatalf("WriteFile: %v", err)
 	}
-	id, err := localsqlite.ResolveWorktreeIdentity(wtRoot)
+	id, err := localmcp.ResolveWorktreeIdentity(wtRoot)
 	if err != nil {
 		t.Fatalf("ResolveWorktreeIdentity: %v", err)
 	}
@@ -348,110 +347,53 @@ func TestLocalStdioAutoIndexSubprocessHookAndFallback(t *testing.T) {
 	}
 }
 
-func TestManagedLocalReaderAllMethods(t *testing.T) {
-	homeDir := t.TempDir()
-	t.Setenv("ESHU_HOME", homeDir)
+func TestIndexerBinaryDefaultAndOverrides(t *testing.T) {
+	baseArgs := []string{"--transport", "stdio", "--local-sqlite"}
 
-	wtRoot := t.TempDir()
-	src := []byte("package main\nfunc Hello() {}\n")
-	if err := os.WriteFile(filepath.Join(wtRoot, "hello.go"), src, 0o644); err != nil {
-		t.Fatalf("WriteFile: %v", err)
-	}
-	id, err := localsqlite.ResolveWorktreeIdentity(wtRoot)
+	// Empty PATH (no eshu-local installed) falls back to legacy 'eshu'.
+	t.Setenv("PATH", t.TempDir())
+	opts, err := parseCLIOptions(baseArgs, e2eEnvGetter(nil))
 	if err != nil {
-		t.Fatalf("ResolveWorktreeIdentity: %v", err)
+		t.Fatalf("parseCLIOptions(default fallback) = %v", err)
 	}
-	seedLocalSQLiteDB(t, id.DBPath, id.WorktreeID, id.WorktreeRoot, src)
-
-	ctx := context.Background()
-	r := newManagedLocalReader(id, "eshu", quietLogger())
-	defer func() {
-		if closeErr := r.Close(); closeErr != nil {
-			t.Errorf("r.Close(): %v", closeErr)
-		}
-	}()
-
-	if r.WorktreeRoot() != id.WorktreeRoot {
-		t.Fatalf("WorktreeRoot = %q, want %q", r.WorktreeRoot(), id.WorktreeRoot)
-	}
-	if err := r.EnsureFresh(ctx); err != nil {
-		t.Fatalf("EnsureFresh(already fresh) = %v", err)
-	}
-	if _, _, err := r.FindSymbols(ctx, localsqlite.SymbolQuery{Symbol: "Hello"}); err != nil {
-		t.Fatalf("FindSymbols: %v", err)
-	}
-	if _, err := r.SymbolsByFileRanges(ctx, "hello.go", nil); err != nil {
-		t.Fatalf("SymbolsByFileRanges: %v", err)
-	}
-	if _, _, err := r.GetCallers(ctx, "hello.go:function:Hello", 2, 10, 0); err != nil {
-		t.Fatalf("GetCallers: %v", err)
-	}
-	if _, _, err := r.GetCallees(ctx, "hello.go:function:Hello", 2, 10, 0); err != nil {
-		t.Fatalf("GetCallees: %v", err)
-	}
-	if _, _, err := r.FindCallChains(ctx, "hello.go:function:Hello", "hello.go:function:Other", 3, 5, 0); err != nil {
-		t.Fatalf("FindCallChains: %v", err)
-	}
-	if _, err := r.FindDeadCode(ctx, localsqlite.DeadCodeQuery{Limit: 10}); err != nil {
-		t.Fatalf("FindDeadCode: %v", err)
-	}
-	if _, err := r.LoadDeadCodeSnapshot(ctx); !errors.Is(err, localsqlite.ErrSchemaMismatch) {
-		t.Fatalf("LoadDeadCodeSnapshot(v1) err = %v, want ErrSchemaMismatch", err)
-	}
-	if _, err := r.TopHubs(ctx, 5); err != nil {
-		t.Fatalf("TopHubs: %v", err)
-	}
-	if _, err := r.ModuleClusters(ctx, 5); err != nil {
-		t.Fatalf("ModuleClusters: %v", err)
-	}
-	if _, err := r.Status(ctx); err != nil {
-		t.Fatalf("Status: %v", err)
-	}
-	if _, err := r.CheckFreshness(ctx, id.WorktreeRoot); err != nil {
-		t.Fatalf("CheckFreshness: %v", err)
+	if opts.indexerBinary != "eshu" {
+		t.Fatalf("default indexerBinary without eshu-local on PATH = %q, want %q", opts.indexerBinary, "eshu")
 	}
 
-	// Missing DB propagates ErrNotIndexed with remediation hint on every Reader method.
-	missingID := id
-	missingID.DBPath = filepath.Join(t.TempDir(), "missing.sqlite")
-	missing := newManagedLocalReader(missingID, "eshu", quietLogger())
-	defer func() {
-		if closeErr := missing.Close(); closeErr != nil {
-			t.Errorf("missing.Close(): %v", closeErr)
-		}
-	}()
-	if _, _, err := missing.FindSymbols(ctx, localsqlite.SymbolQuery{Symbol: "Hello"}); err == nil {
-		t.Fatal("FindSymbols(missing) expected error")
+	// When eshu-local IS on PATH, default prefers 'eshu-local'.
+	binDir := t.TempDir()
+	fakeLocal := filepath.Join(binDir, "eshu-local")
+	if err := os.WriteFile(fakeLocal, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatalf("WriteFile(eshu-local): %v", err)
 	}
-	if _, err := missing.SymbolsByFileRanges(ctx, "hello.go", nil); err == nil {
-		t.Fatal("SymbolsByFileRanges(missing) expected error")
+	t.Setenv("PATH", binDir)
+	opts, err = parseCLIOptions(baseArgs, e2eEnvGetter(nil))
+	if err != nil {
+		t.Fatalf("parseCLIOptions(default eshu-local) = %v", err)
 	}
-	if _, _, err := missing.GetCallers(ctx, "u", 2, 10, 0); err == nil {
-		t.Fatal("GetCallers(missing) expected error")
+	if opts.indexerBinary != "eshu-local" {
+		t.Fatalf("default indexerBinary with eshu-local on PATH = %q, want %q", opts.indexerBinary, "eshu-local")
 	}
-	if _, _, err := missing.GetCallees(ctx, "u", 2, 10, 0); err == nil {
-		t.Fatal("GetCallees(missing) expected error")
+
+	opts, err = parseCLIOptions(baseArgs, e2eEnvGetter(map[string]string{
+		localIndexerBinEnv: "/custom/env-indexer",
+	}))
+	if err != nil {
+		t.Fatalf("parseCLIOptions(env) = %v", err)
 	}
-	if _, _, err := missing.FindCallChains(ctx, "u1", "u2", 2, 5, 0); err == nil {
-		t.Fatal("FindCallChains(missing) expected error")
+	if opts.indexerBinary != "/custom/env-indexer" {
+		t.Fatalf("env indexerBinary = %q, want %q", opts.indexerBinary, "/custom/env-indexer")
 	}
-	if _, err := missing.FindDeadCode(ctx, localsqlite.DeadCodeQuery{Limit: 10}); err == nil {
-		t.Fatal("FindDeadCode(missing) expected error")
+
+	opts, err = parseCLIOptions(
+		append(append([]string(nil), baseArgs...), "--indexer-binary", "/custom/flag-indexer"),
+		e2eEnvGetter(map[string]string{localIndexerBinEnv: "/custom/env-indexer"}),
+	)
+	if err != nil {
+		t.Fatalf("parseCLIOptions(flag) = %v", err)
 	}
-	if _, err := missing.LoadDeadCodeSnapshot(ctx); err == nil {
-		t.Fatal("LoadDeadCodeSnapshot(missing) expected error")
-	}
-	if _, err := missing.TopHubs(ctx, 5); err == nil {
-		t.Fatal("TopHubs(missing) expected error")
-	}
-	if _, err := missing.ModuleClusters(ctx, 5); err == nil {
-		t.Fatal("ModuleClusters(missing) expected error")
-	}
-	if _, err := missing.Status(ctx); err == nil {
-		t.Fatal("Status(missing) expected error")
-	}
-	if _, err := missing.CheckFreshness(ctx, missingID.WorktreeRoot); err == nil {
-		t.Fatal("CheckFreshness(missing) expected error")
+	if opts.indexerBinary != "/custom/flag-indexer" {
+		t.Fatalf("flag indexerBinary = %q, want %q", opts.indexerBinary, "/custom/flag-indexer")
 	}
 }
 

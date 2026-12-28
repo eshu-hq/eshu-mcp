@@ -13,20 +13,18 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
-	"sync"
 	"time"
 
-	"github.com/eshu-hq/eshu-mcp/internal/localquery"
-	"github.com/eshu-hq/eshu-mcp/internal/localsqlite"
-	"github.com/eshu-hq/eshu-mcp/internal/localstdio"
-	"github.com/eshu-hq/eshu-sdk/runtimecontract/exactdeadcode"
+	"github.com/eshu-hq/eshu-mcp/localmcp"
 	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
 const (
 	localIndexerBinEnv      = "ESHU_LOCAL_INDEXER_BIN"
-	defaultIndexerBinary    = "eshu"
+	preferredIndexerBinary  = "eshu-local"
+	fallbackIndexerBinary   = "eshu"
 	defaultAutoIndexTimeout = 2 * time.Minute
 )
 
@@ -54,7 +52,7 @@ const cliUsage = `Usage of eshu-mcp:
   --shape string           local stdio result shape: structured (default) or dual
   --compact                use compact text summaries and JSON in local stdio mode (default true)
   --auto-index             refresh missing or stale local SQLite index via --indexer-binary before tool calls (default true)
-  --indexer-binary string  indexer binary for --auto-index (default ESHU_LOCAL_INDEXER_BIN or 'eshu')
+  --indexer-binary string  indexer binary for --auto-index (default ESHU_LOCAL_INDEXER_BIN, 'eshu-local' if on PATH, else 'eshu')
 `
 
 // isStdioTransport inspects CLI args and env BEFORE logger construction so
@@ -125,7 +123,7 @@ func parseCLIOptionsTo(args []string, getenv func(string) string, usageOut io.Wr
 	flags.StringVar(&opts.shape, "shape", "", "local stdio result shape: structured (default) or dual")
 	flags.BoolVar(&opts.compact, "compact", true, "use compact text summaries and JSON in local stdio mode")
 	flags.BoolVar(&opts.autoIndex, "auto-index", true, "refresh missing or stale local SQLite index via --indexer-binary before tool calls")
-	flags.StringVar(&opts.indexerBinary, "indexer-binary", "", "indexer binary for --auto-index (default ESHU_LOCAL_INDEXER_BIN or 'eshu')")
+	flags.StringVar(&opts.indexerBinary, "indexer-binary", "", "indexer binary for --auto-index (default ESHU_LOCAL_INDEXER_BIN, 'eshu-local' if on PATH, else 'eshu')")
 
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -156,14 +154,62 @@ func parseCLIOptionsTo(args []string, getenv func(string) string, usageOut io.Wr
 		return cliOptions{}, fmt.Errorf("eshu-mcp: ESHU_MCP_TRANSPORT=%q is not supported (want http or stdio)", opts.transport)
 	}
 
-	if strings.TrimSpace(opts.indexerBinary) == "" {
-		opts.indexerBinary = strings.TrimSpace(getenv(localIndexerBinEnv))
-	}
-	if opts.indexerBinary == "" {
-		opts.indexerBinary = defaultIndexerBinary
-	}
+	opts.indexerBinary = resolveIndexerBinary(opts.indexerBinary, getenv(localIndexerBinEnv), exec.LookPath)
 
 	return opts, nil
+}
+
+// resolveIndexerBinary selects the indexer binary in priority order:
+// explicit --indexer-binary flag, ESHU_LOCAL_INDEXER_BIN env var,
+// 'eshu-local' if present on PATH, otherwise fallback 'eshu'.
+func resolveIndexerBinary(flagVal, envVal string, lookPath func(string) (string, error)) string {
+	if bin := strings.TrimSpace(flagVal); bin != "" {
+		return bin
+	}
+	if bin := strings.TrimSpace(envVal); bin != "" {
+		return bin
+	}
+	if lookPath == nil {
+		lookPath = exec.LookPath
+	}
+	if _, err := lookPath(preferredIndexerBinary); err == nil {
+		return preferredIndexerBinary
+	}
+	return fallbackIndexerBinary
+}
+
+// isStandaloneLocalBinary reports whether indexerBinary refers to the
+// standalone eshu-local CLI (invoked as `eshu-local index ...`) rather than
+// the monolithic eshu CLI or a legacy wrapper (`<bin> local index ...`).
+func isStandaloneLocalBinary(indexerBinary string) bool {
+	base := strings.ToLower(filepath.Base(strings.TrimSpace(indexerBinary)))
+	base = strings.TrimSuffix(base, ".exe")
+	return base == preferredIndexerBinary
+}
+
+func indexerArgs(indexerBinary, worktreeRoot string) []string {
+	if isStandaloneLocalBinary(indexerBinary) {
+		return []string{"index", "--quiet", "--worktree", worktreeRoot}
+	}
+	return []string{"local", "index", "--quiet", "--worktree", worktreeRoot}
+}
+
+func indexerCommandString(indexerBinary, worktreeRoot string) string {
+	subcmd := "local index"
+	if isStandaloneLocalBinary(indexerBinary) {
+		subcmd = "index"
+	}
+	if root := strings.TrimSpace(worktreeRoot); root != "" {
+		return fmt.Sprintf("%s %s --worktree %s", indexerBinary, subcmd, root)
+	}
+	return fmt.Sprintf("%s %s", indexerBinary, subcmd)
+}
+
+func indexerRemediationHint(indexerBinary, worktreeRoot string) string {
+	return fmt.Sprintf("run %q or configure --indexer-binary / %s",
+		indexerCommandString(indexerBinary, worktreeRoot),
+		localIndexerBinEnv,
+	)
 }
 
 func runLocalStdio(
@@ -174,33 +220,6 @@ func runLocalStdio(
 	errOut io.Writer,
 	logOut *slog.Logger,
 ) error {
-	surface, err := localstdio.ParseSurface(opts.surface)
-	if err != nil {
-		return fmt.Errorf("eshu-mcp: invalid --surface: %w", err)
-	}
-
-	shape := resultshape.Structured
-	if rawShape := strings.TrimSpace(opts.shape); rawShape != "" {
-		parsed, parseErr := resultshape.Parse(rawShape)
-		if parseErr != nil {
-			return fmt.Errorf("eshu-mcp: invalid --shape: %w", parseErr)
-		}
-		shape = parsed
-	}
-
-	cwd, err := os.Getwd()
-	if err != nil {
-		return fmt.Errorf("eshu-mcp: resolve working directory: %w", err)
-	}
-	root, err := localsqlite.ResolveWorkspaceRoot(cwd, opts.worktree)
-	if err != nil {
-		return fmt.Errorf("eshu-mcp: resolve --worktree: %w", err)
-	}
-	identity, err := localsqlite.ResolveWorktreeIdentity(root)
-	if err != nil {
-		return fmt.Errorf("eshu-mcp: resolve worktree identity: %w", err)
-	}
-
 	logger := logOut
 	if logger == nil {
 		if errOut == nil {
@@ -209,262 +228,53 @@ func runLocalStdio(
 		logger = slog.New(slog.NewJSONHandler(errOut, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	}
 
-	reader := newManagedLocalReader(identity, opts.indexerBinary, logger)
-	defer func() {
-		if closeErr := reader.Close(); closeErr != nil {
-			logger.Warn("close local sqlite reader failed", "error", closeErr)
+	indexerBin := resolveIndexerBinary(opts.indexerBinary, "", exec.LookPath)
+
+	return localmcp.ServeStdio(ctx, localmcp.Config{
+		WorktreeRoot:    opts.worktree,
+		Surface:         localmcp.Surface(opts.surface),
+		Shape:           resultshape.Mode(opts.shape),
+		Compact:         opts.compact,
+		AutoIndex:       opts.autoIndex,
+		ServerName:      "eshu-mcp",
+		ServerVersion:   version,
+		Logger:          logger,
+		RemediationHint: indexerRemediationHint(indexerBin, opts.worktree),
+		RefreshIndex:    subprocessRefreshIndex(indexerBin),
+	}, in, out)
+}
+
+func subprocessRefreshIndex(indexerBinary string) func(ctx context.Context, worktreeRoot string) error {
+	return func(ctx context.Context, worktreeRoot string) error {
+		runCtx := ctx
+		var cancel context.CancelFunc
+		if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+			runCtx, cancel = context.WithTimeout(ctx, defaultAutoIndexTimeout)
+			defer cancel()
 		}
-	}()
 
-	querySvc := localquery.NewService(
-		reader,
-		localquery.WithWorktreeRoot(identity.WorktreeRoot),
-		localquery.WithGoASTExactProven(true),
-		localquery.WithLogger(logger),
-	)
+		remediation := indexerRemediationHint(indexerBinary, worktreeRoot)
+		args := indexerArgs(indexerBinary, worktreeRoot)
 
-	serverOpts := []localstdio.Option{
-		localstdio.WithSurface(surface),
-		localstdio.WithShape(shape),
-		localstdio.WithCompact(opts.compact),
-		localstdio.WithLogger(logger),
-		localstdio.WithServerInfo("eshu-mcp", version),
-	}
-	if opts.autoIndex {
-		serverOpts = append(serverOpts, localstdio.WithAutoIndexer(reader))
-	}
+		// #nosec G204 -- invokes operator-configured indexer binary with fixed local index arguments.
+		cmd := exec.CommandContext(runCtx, indexerBinary, args...)
+		var cmdOut, cmdErr bytes.Buffer
+		cmd.Stdout = &cmdOut
+		cmd.Stderr = &cmdErr
 
-	srv := localstdio.NewServer(querySvc, serverOpts...)
-	logger.Info("eshu-mcp local stdio serving",
-		"worktree_root", identity.WorktreeRoot,
-		"worktree_id", identity.WorktreeID,
-		"db_path", identity.DBPath,
-		"surface", string(surface),
-		"shape", string(shape),
-		"compact", opts.compact,
-		"auto_index", opts.autoIndex,
-	)
-	defer func() {
-		snap := srv.MetricsSnapshot()
-		logger.Info("eshu-mcp local stdio stopped",
-			"calls_total", snap.CallsTotal,
-			"errors_total", snap.ErrorsTotal,
-			"budget_cuts_total", snap.BudgetCutsTotal,
-			"auto_index_runs", snap.AutoIndexRuns,
-			"auto_index_errors", snap.AutoIndexErrors,
-		)
-	}()
-
-	return srv.ServeStdio(ctx, in, out)
-}
-
-// managedLocalReader lazily opens and safely reloads the read-only SQLite
-// store across cold-start and auto-index refreshes.
-type managedLocalReader struct {
-	identity      localsqlite.WorktreeIdentity
-	indexerBinary string
-	logger        *slog.Logger
-
-	mu    sync.RWMutex
-	store *localsqlite.Store
-}
-
-var (
-	_ localsqlite.Reader     = (*managedLocalReader)(nil)
-	_ localstdio.AutoIndexer = (*managedLocalReader)(nil)
-)
-
-func newManagedLocalReader(identity localsqlite.WorktreeIdentity, indexerBinary string, logger *slog.Logger) *managedLocalReader {
-	return &managedLocalReader{
-		identity:      identity,
-		indexerBinary: indexerBinary,
-		logger:        logger,
-	}
-}
-
-func (m *managedLocalReader) WorktreeRoot() string {
-	return m.identity.WorktreeRoot
-}
-
-func (m *managedLocalReader) Close() error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.store == nil {
+		if err := cmd.Run(); err != nil {
+			detail := strings.TrimSpace(cmdErr.String())
+			if detail == "" {
+				detail = strings.TrimSpace(cmdOut.String())
+			}
+			if errors.Is(err, exec.ErrNotFound) {
+				return fmt.Errorf("indexer binary %q not found in PATH; %s: %w", indexerBinary, remediation, err)
+			}
+			if detail != "" {
+				return fmt.Errorf("indexer %q failed (%s); %s: %w", indexerBinary, detail, remediation, err)
+			}
+			return fmt.Errorf("indexer %q failed; %s: %w", indexerBinary, remediation, err)
+		}
 		return nil
 	}
-	err := m.store.Close()
-	m.store = nil
-	return err
-}
-
-func (m *managedLocalReader) remediationHint() string {
-	return fmt.Sprintf("run %q or configure --indexer-binary / %s",
-		fmt.Sprintf("%s local index --worktree %s", m.indexerBinary, m.identity.WorktreeRoot),
-		localIndexerBinEnv,
-	)
-}
-
-func (m *managedLocalReader) getOrOpen(ctx context.Context) (*localsqlite.Store, error) {
-	m.mu.RLock()
-	st := m.store
-	m.mu.RUnlock()
-	if st != nil {
-		return st, nil
-	}
-
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.store != nil {
-		return m.store, nil
-	}
-	opened, err := localsqlite.Open(
-		ctx,
-		m.identity.DBPath,
-		localsqlite.WithWorktreeIdentity(m.identity),
-		localsqlite.WithLogger(m.logger),
-	)
-	if err != nil {
-		return nil, fmt.Errorf("%w (%s)", err, m.remediationHint())
-	}
-	m.store = opened
-	return opened, nil
-}
-
-func (m *managedLocalReader) EnsureFresh(ctx context.Context) error {
-	st, openErr := m.getOrOpen(ctx)
-	if openErr == nil {
-		report, freshErr := st.CheckFreshness(ctx, m.identity.WorktreeRoot)
-		if freshErr == nil && report.State == "fresh" {
-			return nil
-		}
-	}
-
-	// Close any existing read-only handle before the indexer refreshes or rebuilds.
-	if closeErr := m.Close(); closeErr != nil && m.logger != nil {
-		m.logger.Warn("close stale sqlite reader before auto-index", "error", closeErr)
-	}
-
-	runCtx := ctx
-	var cancel context.CancelFunc
-	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
-		runCtx, cancel = context.WithTimeout(ctx, defaultAutoIndexTimeout)
-		defer cancel()
-	}
-
-	// #nosec G204 -- invokes operator-configured indexer binary with fixed local index arguments.
-	cmd := exec.CommandContext(
-		runCtx,
-		m.indexerBinary,
-		"local", "index", "--quiet", "--worktree", m.identity.WorktreeRoot,
-	)
-	var cmdOut, cmdErr bytes.Buffer
-	cmd.Stdout = &cmdOut
-	cmd.Stderr = &cmdErr
-
-	if err := cmd.Run(); err != nil {
-		detail := strings.TrimSpace(cmdErr.String())
-		if detail == "" {
-			detail = strings.TrimSpace(cmdOut.String())
-		}
-		if errors.Is(err, exec.ErrNotFound) {
-			return fmt.Errorf("indexer binary %q not found in PATH; %s: %w", m.indexerBinary, m.remediationHint(), err)
-		}
-		if detail != "" {
-			return fmt.Errorf("indexer %q failed (%s); %s: %w", m.indexerBinary, detail, m.remediationHint(), err)
-		}
-		return fmt.Errorf("indexer %q failed; %s: %w", m.indexerBinary, m.remediationHint(), err)
-	}
-
-	if _, err := m.getOrOpen(ctx); err != nil {
-		return fmt.Errorf("reopen local SQLite store after auto-index: %w", err)
-	}
-	return nil
-}
-
-func (m *managedLocalReader) CheckFreshness(ctx context.Context, worktreeRoot string) (localsqlite.FreshnessReport, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return localsqlite.FreshnessReport{}, err
-	}
-	return st.CheckFreshness(ctx, worktreeRoot)
-}
-
-func (m *managedLocalReader) FindSymbols(ctx context.Context, req localsqlite.SymbolQuery) ([]localsqlite.SymbolRecord, int, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
-	return st.FindSymbols(ctx, req)
-}
-
-func (m *managedLocalReader) SymbolsByFileRanges(ctx context.Context, relPath string, ranges []localsqlite.LineRange) ([]localsqlite.SymbolRecord, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return st.SymbolsByFileRanges(ctx, relPath, ranges)
-}
-
-func (m *managedLocalReader) GetCallers(ctx context.Context, uid string, maxDepth, limit, offset int) ([]localsqlite.TraversalHit, int, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
-	return st.GetCallers(ctx, uid, maxDepth, limit, offset)
-}
-
-func (m *managedLocalReader) GetCallees(ctx context.Context, uid string, maxDepth, limit, offset int) ([]localsqlite.TraversalHit, int, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
-	return st.GetCallees(ctx, uid, maxDepth, limit, offset)
-}
-
-func (m *managedLocalReader) FindCallChains(ctx context.Context, startUID, endUID string, maxDepth, limit, offset int) ([]localsqlite.CallChain, int, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
-	return st.FindCallChains(ctx, startUID, endUID, maxDepth, limit, offset)
-}
-
-func (m *managedLocalReader) FindDeadCode(ctx context.Context, req localsqlite.DeadCodeQuery) (localsqlite.DeadCodeResult, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return localsqlite.DeadCodeResult{}, err
-	}
-	return st.FindDeadCode(ctx, req)
-}
-
-func (m *managedLocalReader) LoadDeadCodeSnapshot(ctx context.Context) (exactdeadcode.Snapshot, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return exactdeadcode.Snapshot{}, err
-	}
-	return st.LoadDeadCodeSnapshot(ctx)
-}
-
-func (m *managedLocalReader) TopHubs(ctx context.Context, limit int) ([]localsqlite.HubRecord, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return st.TopHubs(ctx, limit)
-}
-
-func (m *managedLocalReader) ModuleClusters(ctx context.Context, limit int) ([]localsqlite.ModuleCluster, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return st.ModuleClusters(ctx, limit)
-}
-
-func (m *managedLocalReader) Status(ctx context.Context) (localsqlite.IndexStatus, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return localsqlite.IndexStatus{}, err
-	}
-	return st.Status(ctx)
 }
