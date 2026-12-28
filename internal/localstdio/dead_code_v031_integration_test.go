@@ -5,7 +5,9 @@ package localstdio
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"testing"
@@ -35,10 +37,14 @@ func TestLoadDeadCodeSnapshotPopulatesPackageNameAndOffsetPagination(t *testing.
 		"lib/helper.go": "package libmain\nfunc main() {}\n",
 		"app_test.go":   "package main\nimport \"testing\"\nfunc TestOnlyA(t *testing.T) { testOnlyA() }\nfunc TestOnlyB(t *testing.T) { testOnlyB() }\n",
 	}
+	hashes := make(map[string]string, len(filesOnDisk))
 	for rel, content := range filesOnDisk {
-		if err := os.WriteFile(filepath.Join(wt, filepath.FromSlash(rel)), []byte(content), 0o600); err != nil {
+		raw := []byte(content)
+		if err := os.WriteFile(filepath.Join(wt, filepath.FromSlash(rel)), raw, 0o600); err != nil {
 			t.Fatalf("write %s: %v", rel, err)
 		}
+		sum := sha256.Sum256(raw)
+		hashes[rel] = hex.EncodeToString(sum[:])
 	}
 
 	rawDB, err := sql.Open("sqlite3", "file:"+filepath.ToSlash(dbPath)+"?_pragma=foreign_keys(ON)")
@@ -82,24 +88,17 @@ func TestLoadDeadCodeSnapshotPopulatesPackageNameAndOffsetPagination(t *testing.
 	mustExec(`INSERT INTO meta(key, value) VALUES (?, ?)`, "skipped_files:"+wtID, `[]`)
 	mustExec(`INSERT INTO meta(key, value) VALUES (?, ?)`, "skipped_file_blockers:"+wtID, `[]`)
 
-	for _, f := range []struct {
-		path string
-		hash string
-	}{
-		{"app.go", "h-app"},
-		{"lib/helper.go", "h-lib"},
-		{"app_test.go", "h-test"},
-	} {
+	for _, rel := range []string{"app.go", "lib/helper.go", "app_test.go"} {
 		mustExec(
 			`INSERT INTO files(worktree_id, path, content_hash, language, extractor, line_count, size_bytes, mtime_ns, indexed_at) VALUES (?, ?, ?, 'go', 'go_ast', 6, 100, 1, ?)`,
-			wtID, f.path, f.hash, now,
+			wtID, rel, hashes[rel], now,
 		)
 	}
 	// Certify only app_test.go so the scope is mixed-coverage (no symbol_roots
 	// for app.go or lib/helper.go), exercising exactdeadcode v0.3.1 PackageName.
 	mustExec(
-		`INSERT INTO file_exactness(worktree_id, path, coverage_method, content_hash, analyzed_at) VALUES (?, 'app_test.go', 'compiler_go', 'h-test', ?)`,
-		wtID, now,
+		`INSERT INTO file_exactness(worktree_id, path, coverage_method, content_hash, analyzed_at) VALUES (?, 'app_test.go', 'compiler_go', ?, ?)`,
+		wtID, hashes["app_test.go"], now,
 	)
 
 	insertNode := func(uid, p, name, sig, mod, hash string, isTest int) {
@@ -109,15 +108,15 @@ func TestLoadDeadCodeSnapshotPopulatesPackageNameAndOffsetPagination(t *testing.
 			wtID, uid, p, name, name, isTest, sig, mod, hash,
 		)
 	}
-	insertNode("app.go:function:init", "app.go", "init", "func init()", ".", "h-app", 0)
-	insertNode("app.go:function:main", "app.go", "main", "func main()", ".", "h-app", 0)
-	insertNode("app.go:function:deadA", "app.go", "deadA", "func deadA()", ".", "h-app", 0)
-	insertNode("app.go:function:deadB", "app.go", "deadB", "func deadB()", ".", "h-app", 0)
-	insertNode("app.go:function:testOnlyA", "app.go", "testOnlyA", "func testOnlyA()", ".", "h-app", 0)
-	insertNode("app.go:function:testOnlyB", "app.go", "testOnlyB", "func testOnlyB()", ".", "h-app", 0)
-	insertNode("lib/helper.go:function:main", "lib/helper.go", "main", "func main()", "lib", "h-lib", 0)
-	insertNode("app_test.go:function:TestOnlyA", "app_test.go", "TestOnlyA", "func TestOnlyA(t *testing.T)", ".", "h-test", 1)
-	insertNode("app_test.go:function:TestOnlyB", "app_test.go", "TestOnlyB", "func TestOnlyB(t *testing.T)", ".", "h-test", 1)
+	insertNode("app.go:function:init", "app.go", "init", "func init()", ".", hashes["app.go"], 0)
+	insertNode("app.go:function:main", "app.go", "main", "func main()", ".", hashes["app.go"], 0)
+	insertNode("app.go:function:deadA", "app.go", "deadA", "func deadA()", ".", hashes["app.go"], 0)
+	insertNode("app.go:function:deadB", "app.go", "deadB", "func deadB()", ".", hashes["app.go"], 0)
+	insertNode("app.go:function:testOnlyA", "app.go", "testOnlyA", "func testOnlyA()", ".", hashes["app.go"], 0)
+	insertNode("app.go:function:testOnlyB", "app.go", "testOnlyB", "func testOnlyB()", ".", hashes["app.go"], 0)
+	insertNode("lib/helper.go:function:main", "lib/helper.go", "main", "func main()", "lib", hashes["lib/helper.go"], 0)
+	insertNode("app_test.go:function:TestOnlyA", "app_test.go", "TestOnlyA", "func TestOnlyA(t *testing.T)", ".", hashes["app_test.go"], 1)
+	insertNode("app_test.go:function:TestOnlyB", "app_test.go", "TestOnlyB", "func TestOnlyB(t *testing.T)", ".", hashes["app_test.go"], 1)
 
 	mustExec(
 		`INSERT INTO edges(worktree_id, source_uid, target_uid, edge_kind, source_path, line, resolution_method) VALUES
@@ -193,5 +192,21 @@ func TestLoadDeadCodeSnapshotPopulatesPackageNameAndOffsetPagination(t *testing.
 	}
 	if len(data.Suppressed) != 1 || data.Suppressed[0].UID != full.Suppressed[1].UID {
 		t.Fatalf("offset=1 Suppressed = %+v, want [%s]", data.Suppressed, full.Suppressed[1].UID)
+	}
+
+	// Staleness guard: modifying lib/helper.go on disk without re-indexing must
+	// fail the ContentHash check and leave PackageName empty rather than leaking
+	// post-snapshot edits into the snapshotted FileRecord.
+	if err := os.WriteFile(filepath.Join(wt, "lib", "helper.go"), []byte("package main\nfunc main() {}\n"), 0o600); err != nil {
+		t.Fatalf("overwrite lib/helper.go: %v", err)
+	}
+	staleSnap, err := store.LoadDeadCodeSnapshot(ctx)
+	if err != nil {
+		t.Fatalf("LoadDeadCodeSnapshot(stale): %v", err)
+	}
+	for _, f := range staleSnap.Files {
+		if f.Path == "lib/helper.go" && f.PackageName != "" {
+			t.Fatalf("stale lib/helper.go PackageName = %q, want empty on ContentHash mismatch", f.PackageName)
+		}
 	}
 }

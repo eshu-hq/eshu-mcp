@@ -18,13 +18,25 @@ func hasUnindexedFiles(status localsqlite.IndexStatus) bool {
 		len(status.UnsupportedByExtension) > 0
 }
 
-// skippedFileCount reports the disclosed skipped-file count, preferring the
-// explicit skipped_files list and falling back to skipped_file_blockers.
+// skippedFileCount reports the distinct disclosed skipped-file count across
+// skipped_files and skipped_file_blockers so multiple blocker rows for the
+// same file are never double-counted as separate files.
 func skippedFileCount(status localsqlite.IndexStatus) int {
-	if len(status.SkippedFiles) > 0 {
-		return len(status.SkippedFiles)
+	if len(status.SkippedFiles) == 0 && len(status.SkippedFileBlockers) == 0 {
+		return 0
 	}
-	return len(status.SkippedFileBlockers)
+	seen := make(map[string]struct{}, len(status.SkippedFiles)+len(status.SkippedFileBlockers))
+	for _, p := range status.SkippedFiles {
+		if norm := strings.TrimSpace(p); norm != "" {
+			seen[norm] = struct{}{}
+		}
+	}
+	for _, blk := range status.SkippedFileBlockers {
+		if norm := strings.TrimSpace(blk.Path); norm != "" {
+			seen[norm] = struct{}{}
+		}
+	}
+	return len(seen)
 }
 
 func effectiveUnsupportedExtensions(status localsqlite.IndexStatus) []string {
