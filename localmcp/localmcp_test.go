@@ -263,8 +263,17 @@ func TestServeStdioPipesAndInProcessRefreshIndex(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal init result: %v", err)
 	}
-	if !strings.Contains(string(initJSON), `"eshu-local"`) || !strings.Contains(string(initJSON), `"0.9.0"`) {
-		t.Fatalf("initialize result missing custom serverInfo: %s", string(initJSON))
+	var initResult struct {
+		ServerInfo struct {
+			Name    string `json:"name"`
+			Version string `json:"version"`
+		} `json:"serverInfo"`
+	}
+	if err := json.Unmarshal(initJSON, &initResult); err != nil {
+		t.Fatalf("unmarshal init result: %v", err)
+	}
+	if initResult.ServerInfo.Name != "eshu-local" || initResult.ServerInfo.Version != "0.9.0" {
+		t.Fatalf("serverInfo = %+v, want {Name:eshu-local Version:0.9.0}", initResult.ServerInfo)
 	}
 
 	if _, err := io.WriteString(inW, `{"jsonrpc":"2.0","method":"notifications/initialized"}`+"\n"); err != nil {
@@ -394,16 +403,33 @@ func TestServeStdioAutoIndexErrorsAndDisabled(t *testing.T) {
 	}
 
 	// Custom RemediationHint overrides the default SQLite open error guidance.
+	const wantCustomHint = "run custom-indexer --worktree here"
 	var customHintOut bytes.Buffer
 	if err := ServeStdio(context.Background(), Config{
 		WorktreeRoot:    wtRoot,
 		AutoIndex:       false,
 		Logger:          quietLogger(),
-		RemediationHint: "run custom-indexer --worktree here",
+		RemediationHint: wantCustomHint,
 	}, strings.NewReader(frame), &customHintOut); err != nil {
 		t.Fatalf("ServeStdio(custom RemediationHint) = %v", err)
 	}
-	if !strings.Contains(customHintOut.String(), "run custom-indexer --worktree here") {
-		t.Fatalf("expected custom RemediationHint in error output, got %s", customHintOut.String())
+	var customResp struct {
+		Result struct {
+			StructuredContent struct {
+				Error struct {
+					Code    string `json:"code"`
+					Message string `json:"message"`
+				} `json:"error"`
+			} `json:"structuredContent"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(bytes.TrimSpace(customHintOut.Bytes()), &customResp); err != nil {
+		t.Fatalf("unmarshal custom hint response: %v (%s)", err, customHintOut.String())
+	}
+	if customResp.Result.StructuredContent.Error.Code != "backend_unavailable" {
+		t.Fatalf("error code = %q, want backend_unavailable", customResp.Result.StructuredContent.Error.Code)
+	}
+	if !strings.HasSuffix(customResp.Result.StructuredContent.Error.Message, " ("+wantCustomHint+")") {
+		t.Fatalf("error message = %q, want exact suffix %q", customResp.Result.StructuredContent.Error.Message, " ("+wantCustomHint+")")
 	}
 }
