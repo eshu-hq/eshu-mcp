@@ -14,6 +14,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"net/http"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/eshu-hq/eshu-mcp/internal/fields"
 	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
@@ -171,6 +174,79 @@ func parseCanonicalEnvelope(body []byte) (*ResponseEnvelope, bool) {
 		return nil, false
 	}
 	return &envelope, true
+}
+
+// maxBadRequestMessageBytes bounds the message extracted from a non-canonical
+// HTTP 400 validation body so an oversized upstream error never blows the MCP
+// response budget.
+const maxBadRequestMessageBytes = 1024
+
+// synthesizeBadRequestEnvelope wraps a non-canonical HTTP 400 validation body
+// from core (such as {"error":"..."}, {"error":"Bad Request","detail":"..."},
+// or plain text) in the canonical {data, truth, error} envelope so every MCP
+// validation error carries structuredContent and a machine-readable error code.
+func synthesizeBadRequestEnvelope(toolName string, raw []byte) *ResponseEnvelope {
+	code, message := extractBadRequestError(raw)
+	return &ResponseEnvelope{
+		Data:  nil,
+		Truth: nil,
+		Error: &ErrorEnvelope{
+			Code:       code,
+			Message:    clampBadRequestMessage(message),
+			Capability: "mcp.dispatch",
+			Details: map[string]any{
+				"tool":        toolName,
+				"http_status": http.StatusBadRequest,
+			},
+		},
+	}
+}
+
+func extractBadRequestError(raw []byte) (ErrorCode, string) {
+	const defaultCode ErrorCode = "invalid_argument"
+	trimmed := strings.TrimSpace(string(raw))
+	if trimmed == "" {
+		return defaultCode, "HTTP 400 Bad Request"
+	}
+
+	var obj map[string]any
+	if err := json.Unmarshal([]byte(trimmed), &obj); err == nil && obj != nil {
+		if errObj, ok := obj["error"].(map[string]any); ok {
+			code := defaultCode
+			if rawCode, ok := errObj["code"].(string); ok && strings.TrimSpace(rawCode) != "" {
+				code = ErrorCode(strings.TrimSpace(rawCode))
+			}
+			if msg, ok := errObj["message"].(string); ok && strings.TrimSpace(msg) != "" {
+				return code, strings.TrimSpace(msg)
+			}
+		}
+		errStr := strings.TrimSpace(stringVal(obj, "error"))
+		detailStr := strings.TrimSpace(stringVal(obj, "detail"))
+		msgStr := strings.TrimSpace(stringVal(obj, "message"))
+
+		switch {
+		case detailStr != "" && (errStr == "" || strings.EqualFold(errStr, "Bad Request")):
+			return defaultCode, detailStr
+		case detailStr != "" && errStr != "":
+			return defaultCode, errStr + ": " + detailStr
+		case msgStr != "":
+			return defaultCode, msgStr
+		case errStr != "":
+			return defaultCode, errStr
+		}
+	}
+	return defaultCode, trimmed
+}
+
+func clampBadRequestMessage(message string) string {
+	if len(message) <= maxBadRequestMessageBytes {
+		return message
+	}
+	cut := maxBadRequestMessageBytes
+	for cut > 0 && !utf8.RuneStart(message[cut]) {
+		cut--
+	}
+	return message[:cut] + "..."
 }
 
 // overBudgetResult builds the bounded canonical envelope returned in place

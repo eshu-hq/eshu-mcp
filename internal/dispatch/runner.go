@@ -18,6 +18,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"time"
 
@@ -233,6 +234,18 @@ func runDispatch(
 	}
 
 	if !dispatchStatusSucceeded(status) {
+		if status == http.StatusBadRequest {
+			if logger != nil {
+				logger.Debug("mcp tool dispatch wrapped non-canonical HTTP 400 body",
+					"tool", boundedToolLabel(toolName), "path", route.Path)
+			}
+			envelope := synthesizeBadRequestEnvelope(toolName, raw)
+			return bound(&Result{
+				Value:    envelope,
+				Envelope: envelope,
+				IsError:  true,
+			}), nil
+		}
 		return nil, fmt.Errorf("HTTP %d: %s", status, string(raw))
 	}
 
