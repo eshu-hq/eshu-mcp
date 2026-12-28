@@ -185,3 +185,88 @@ func TestDispatchHTTP400OversizedBodyClampedCleanly(t *testing.T) {
 		t.Errorf("error message length = %d, want bounded <= 1027 bytes", len(res.Envelope.Error.Message))
 	}
 }
+
+func TestDispatchHTTP400NestedErrorObjectAndUTF8Handling(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name     string
+		body     string
+		wantCode ErrorCode
+		wantMsg  string
+	}{
+		{
+			name:     "nested error object with code and detail",
+			body:     `{"error":{"code":"invalid_filter","detail":"at least one selector is required"}}`,
+			wantCode: "invalid_filter",
+			wantMsg:  "at least one selector is required",
+		},
+		{
+			name:     "nested error object with code and top-level detail",
+			body:     `{"error":{"code":"invalid_filter"},"detail":"missing repo_id"}`,
+			wantCode: "invalid_filter",
+			wantMsg:  "missing repo_id",
+		},
+		{
+			name:     "nested error object with code only avoids map formatting",
+			body:     `{"error":{"code":"invalid_filter"}}`,
+			wantCode: "invalid_filter",
+			wantMsg:  `{"error":{"code":"invalid_filter"}}`,
+		},
+		{
+			name:     "non-string detail avoids go slice formatting",
+			body:     `{"detail":["a","b"]}`,
+			wantCode: "invalid_argument",
+			wantMsg:  `{"detail":["a","b"]}`,
+		},
+		{
+			name:     "invalid UTF-8 bytes normalized",
+			body:     "bad input \xff\xfe bytes",
+			wantCode: "invalid_argument",
+			wantMsg:  "bad input \uFFFD bytes",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			stub := &stubCore{t: t, status: http.StatusBadRequest, body: tc.body}
+			res, err := dispatchAgainstStub(t, stub, "find_infra_resources", map[string]any{}, "", DefaultOptions())
+			if err != nil {
+				t.Fatalf("Dispatch() error = %v, want nil", err)
+			}
+			if res == nil || !res.IsError || res.Envelope == nil || res.Envelope.Error == nil {
+				t.Fatalf("Dispatch() = %+v, want wrapped 400 envelope", res)
+			}
+			if got := res.Envelope.Error.Code; got != tc.wantCode {
+				t.Errorf("error.code = %q, want %q", got, tc.wantCode)
+			}
+			if got := res.Envelope.Error.Message; got != tc.wantMsg {
+				t.Errorf("error.message = %q, want %q", got, tc.wantMsg)
+			}
+			if strings.Contains(res.Envelope.Error.Message, "map[") {
+				t.Errorf("error.message leaked Go map formatting: %q", res.Envelope.Error.Message)
+			}
+		})
+	}
+
+	t.Run("multibyte UTF-8 clamped on valid rune boundary", func(t *testing.T) {
+		t.Parallel()
+		// 400 x 3-byte runes = 1200 bytes (> 1024); must truncate cleanly on a rune boundary.
+		stub := &stubCore{t: t, status: http.StatusBadRequest, body: strings.Repeat("日", 400)}
+		res, err := dispatchAgainstStub(t, stub, "find_infra_resources", map[string]any{}, "", DefaultOptions())
+		if err != nil {
+			t.Fatalf("Dispatch() error = %v, want nil", err)
+		}
+		msg := res.Envelope.Error.Message
+		if !strings.HasSuffix(msg, "...") {
+			t.Fatalf("expected truncated suffix ..., got len=%d", len(msg))
+		}
+		if len(msg) > 1027 {
+			t.Errorf("len(message) = %d, want <= 1027", len(msg))
+		}
+		if strings.Contains(msg, "\uFFFD") {
+			t.Errorf("clamping split a valid UTF-8 rune: %q", msg[len(msg)-12:])
+		}
+	})
+}

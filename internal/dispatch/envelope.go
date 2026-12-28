@@ -209,36 +209,40 @@ func extractBadRequestError(raw []byte) (ErrorCode, string) {
 		return defaultCode, "HTTP 400 Bad Request"
 	}
 
+	code := defaultCode
 	var obj map[string]any
 	if err := json.Unmarshal([]byte(trimmed), &obj); err == nil && obj != nil {
 		if errObj, ok := obj["error"].(map[string]any); ok {
-			code := defaultCode
-			if rawCode, ok := errObj["code"].(string); ok && strings.TrimSpace(rawCode) != "" {
-				code = ErrorCode(strings.TrimSpace(rawCode))
+			if rawCode := strings.TrimSpace(str(errObj, "code")); rawCode != "" {
+				code = ErrorCode(rawCode)
 			}
-			if msg, ok := errObj["message"].(string); ok && strings.TrimSpace(msg) != "" {
-				return code, strings.TrimSpace(msg)
+			if msg := strings.TrimSpace(str(errObj, "message")); msg != "" {
+				return code, msg
+			}
+			if detail := strings.TrimSpace(str(errObj, "detail")); detail != "" {
+				return code, detail
 			}
 		}
-		errStr := strings.TrimSpace(stringVal(obj, "error"))
-		detailStr := strings.TrimSpace(stringVal(obj, "detail"))
-		msgStr := strings.TrimSpace(stringVal(obj, "message"))
+		errStr := strings.TrimSpace(str(obj, "error"))
+		detailStr := strings.TrimSpace(str(obj, "detail"))
+		msgStr := strings.TrimSpace(str(obj, "message"))
 
 		switch {
 		case detailStr != "" && (errStr == "" || strings.EqualFold(errStr, "Bad Request")):
-			return defaultCode, detailStr
+			return code, detailStr
 		case detailStr != "" && errStr != "":
-			return defaultCode, errStr + ": " + detailStr
+			return code, errStr + ": " + detailStr
 		case msgStr != "":
-			return defaultCode, msgStr
+			return code, msgStr
 		case errStr != "":
-			return defaultCode, errStr
+			return code, errStr
 		}
 	}
-	return defaultCode, trimmed
+	return code, trimmed
 }
 
 func clampBadRequestMessage(message string) string {
+	message = strings.ToValidUTF8(message, "\uFFFD")
 	if len(message) <= maxBadRequestMessageBytes {
 		return message
 	}
