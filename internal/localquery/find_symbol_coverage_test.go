@@ -231,8 +231,10 @@ func TestFindSymbolCoverageGapsDowngradeExactTruth(t *testing.T) {
 		if env.Truth.Omissions[0].Section != "skipped_files" || env.Truth.Omissions[0].Total != 1 {
 			t.Errorf("omission[0] = %+v, want skipped_files total=1", env.Truth.Omissions[0])
 		}
-		if env.Truth.Omissions[1].Section != "unsupported_files" || env.Truth.Omissions[1].Total != 2 {
-			t.Errorf("omission[1] = %+v, want unsupported_files total=2 (max of 0 and len(exts)=2)", env.Truth.Omissions[1])
+		if env.Truth.Omissions[1].Section != "unsupported_files" ||
+			env.Truth.Omissions[1].Detail != "unsupported_source_extensions" ||
+			env.Truth.Omissions[1].Total != 2 {
+			t.Errorf("omission[1] = %+v, want unsupported_files/unsupported_source_extensions total=2", env.Truth.Omissions[1])
 		}
 	})
 

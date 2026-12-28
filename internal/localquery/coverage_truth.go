@@ -24,13 +24,17 @@ func findSymbolCoverageOmissions(status localsqlite.IndexStatus) []wirecontract.
 			Total:   len(status.SkippedFiles),
 		})
 	}
-	if status.UnsupportedFileCount > 0 || len(status.UnsupportedExtensions) > 0 {
-		// Total reports the unsupported file count when persisted, falling back to
-		// the distinct unsupported extension count when only extensions were recorded.
+	if status.UnsupportedFileCount > 0 {
 		omissions = append(omissions, wirecontract.TruthOmission{
 			Section: "unsupported_files",
 			Detail:  "unsupported_source_files",
-			Total:   max(status.UnsupportedFileCount, len(status.UnsupportedExtensions)),
+			Total:   status.UnsupportedFileCount,
+		})
+	} else if len(status.UnsupportedExtensions) > 0 {
+		omissions = append(omissions, wirecontract.TruthOmission{
+			Section: "unsupported_files",
+			Detail:  "unsupported_source_extensions",
+			Total:   len(status.UnsupportedExtensions),
 		})
 	}
 	return omissions
