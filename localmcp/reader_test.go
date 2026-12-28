@@ -14,6 +14,12 @@ import (
 	"github.com/eshu-hq/eshu-mcp/internal/localsqlite"
 )
 
+func (m *managedLocalReader) isOpen() bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.store != nil
+}
+
 func TestManagedLocalReaderStaleRefreshClosesHandleBeforeCallback(t *testing.T) {
 	homeDir := t.TempDir()
 	t.Setenv("ESHU_HOME", homeDir)
@@ -43,7 +49,7 @@ func TestManagedLocalReaderStaleRefreshClosesHandleBeforeCallback(t *testing.T) 
 		}
 		seedTestSQLiteDB(t, internalID.DBPath, internalID.WorktreeID, internalID.WorktreeRoot, "UpdatedSymbol", srcV2)
 		return nil
-	}, quietLogger())
+	}, "", quietLogger())
 	defer func() {
 		if closeErr := r.Close(); closeErr != nil {
 			t.Errorf("r.Close(): %v", closeErr)
@@ -102,7 +108,7 @@ func TestManagedLocalReaderAllMethods(t *testing.T) {
 	seedTestSQLiteDB(t, id.DBPath, id.WorktreeID, id.WorktreeRoot, "Hello", src)
 
 	ctx := context.Background()
-	r := newManagedLocalReader(id, nil, quietLogger())
+	r := newManagedLocalReader(id, nil, "", quietLogger())
 	defer func() {
 		if closeErr := r.Close(); closeErr != nil {
 			t.Errorf("r.Close(): %v", closeErr)
@@ -152,7 +158,7 @@ func TestManagedLocalReaderAllMethods(t *testing.T) {
 	// Missing DB propagates ErrNotIndexed on every Reader method.
 	missingID := id
 	missingID.DBPath = filepath.Join(t.TempDir(), "missing.sqlite")
-	missing := newManagedLocalReader(missingID, nil, quietLogger())
+	missing := newManagedLocalReader(missingID, nil, "", quietLogger())
 	defer func() {
 		if closeErr := missing.Close(); closeErr != nil {
 			t.Errorf("missing.Close(): %v", closeErr)

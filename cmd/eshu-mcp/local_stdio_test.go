@@ -348,16 +348,31 @@ func TestLocalStdioAutoIndexSubprocessHookAndFallback(t *testing.T) {
 }
 
 func TestIndexerBinaryDefaultAndOverrides(t *testing.T) {
-	t.Parallel()
-
 	baseArgs := []string{"--transport", "stdio", "--local-sqlite"}
 
+	// Empty PATH (no eshu-local installed) falls back to legacy 'eshu'.
+	t.Setenv("PATH", t.TempDir())
 	opts, err := parseCLIOptions(baseArgs, e2eEnvGetter(nil))
 	if err != nil {
-		t.Fatalf("parseCLIOptions(default) = %v", err)
+		t.Fatalf("parseCLIOptions(default fallback) = %v", err)
+	}
+	if opts.indexerBinary != "eshu" {
+		t.Fatalf("default indexerBinary without eshu-local on PATH = %q, want %q", opts.indexerBinary, "eshu")
+	}
+
+	// When eshu-local IS on PATH, default prefers 'eshu-local'.
+	binDir := t.TempDir()
+	fakeLocal := filepath.Join(binDir, "eshu-local")
+	if err := os.WriteFile(fakeLocal, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatalf("WriteFile(eshu-local): %v", err)
+	}
+	t.Setenv("PATH", binDir)
+	opts, err = parseCLIOptions(baseArgs, e2eEnvGetter(nil))
+	if err != nil {
+		t.Fatalf("parseCLIOptions(default eshu-local) = %v", err)
 	}
 	if opts.indexerBinary != "eshu-local" {
-		t.Fatalf("default indexerBinary = %q, want %q", opts.indexerBinary, "eshu-local")
+		t.Fatalf("default indexerBinary with eshu-local on PATH = %q, want %q", opts.indexerBinary, "eshu-local")
 	}
 
 	opts, err = parseCLIOptions(baseArgs, e2eEnvGetter(map[string]string{

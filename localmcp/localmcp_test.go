@@ -165,7 +165,11 @@ func TestServeStdioValidation(t *testing.T) {
 	t.Parallel()
 
 	ctx := context.Background()
+	var nilCtx context.Context
 	var out bytes.Buffer
+	if err := ServeStdio(nilCtx, Config{}, strings.NewReader(""), &out); err == nil || !strings.Contains(err.Error(), "context is required") {
+		t.Fatalf("ServeStdio(nil ctx) = %v, want context is required error", err)
+	}
 	if err := ServeStdio(ctx, Config{}, nil, &out); err == nil {
 		t.Fatal("ServeStdio(nil in) succeeded, want error")
 	}
@@ -383,7 +387,23 @@ func TestServeStdioAutoIndexErrorsAndDisabled(t *testing.T) {
 	if called {
 		t.Fatal("RefreshIndex must not be called when AutoIndex=false")
 	}
-	if !strings.Contains(disabledOut.String(), `"backend_unavailable"`) {
-		t.Fatalf("expected backend_unavailable when DB missing and AutoIndex=false, got %s", disabledOut.String())
+	if !strings.Contains(disabledOut.String(), `"backend_unavailable"`) ||
+		!strings.Contains(disabledOut.String(), "eshu-local index --worktree") ||
+		!strings.Contains(disabledOut.String(), "eshu local index --worktree") {
+		t.Fatalf("expected backend_unavailable with default remediation when DB missing and AutoIndex=false, got %s", disabledOut.String())
+	}
+
+	// Custom RemediationHint overrides the default SQLite open error guidance.
+	var customHintOut bytes.Buffer
+	if err := ServeStdio(context.Background(), Config{
+		WorktreeRoot:    wtRoot,
+		AutoIndex:       false,
+		Logger:          quietLogger(),
+		RemediationHint: "run custom-indexer --worktree here",
+	}, strings.NewReader(frame), &customHintOut); err != nil {
+		t.Fatalf("ServeStdio(custom RemediationHint) = %v", err)
+	}
+	if !strings.Contains(customHintOut.String(), "run custom-indexer --worktree here") {
+		t.Fatalf("expected custom RemediationHint in error output, got %s", customHintOut.String())
 	}
 }

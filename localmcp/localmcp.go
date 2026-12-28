@@ -12,12 +12,10 @@ import (
 	"os"
 	"runtime"
 	"strings"
-	"sync"
 
 	"github.com/eshu-hq/eshu-mcp/internal/localquery"
 	"github.com/eshu-hq/eshu-mcp/internal/localsqlite"
 	"github.com/eshu-hq/eshu-mcp/internal/localstdio"
-	"github.com/eshu-hq/eshu-sdk/runtimecontract/exactdeadcode"
 	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
@@ -115,6 +113,12 @@ type Config struct {
 	// Logger receives structured operator logs. When nil, logs are written as
 	// JSON to os.Stderr so stdout stays strictly JSON-RPC 2.0.
 	Logger *slog.Logger
+	// RemediationHint optionally overrides the remediation text appended to
+	// SQLite open failures (for example when AutoIndex is false or the index
+	// has not been built yet). When empty, ServeStdio defaults to guidance
+	// naming both `eshu-local index --worktree <root>` and
+	// `eshu local index --worktree <root>`.
+	RemediationHint string
 	// RefreshIndex is invoked by the managed local reader's EnsureFresh when
 	// AutoIndex is true and the SQLite index is missing or stale. The read-only
 	// SQLite handle is closed before RefreshIndex is called and reopened after
@@ -122,9 +126,14 @@ type Config struct {
 	RefreshIndex func(ctx context.Context, worktreeRoot string) error
 }
 
+var errContextRequired = errors.New("localmcp: context is required")
+
 // ServeStdio serves newline-delimited JSON-RPC 2.0 MCP traffic over in/out
 // backed by the local SQLite code-graph index for cfg.WorktreeRoot.
 func ServeStdio(ctx context.Context, cfg Config, in io.Reader, out io.Writer) error {
+	if ctx == nil {
+		return errContextRequired
+	}
 	if in == nil {
 		return errors.New("localmcp: input reader is required")
 	}
@@ -179,7 +188,7 @@ func ServeStdio(ctx context.Context, cfg Config, in io.Reader, out io.Writer) er
 		serverVersion = "dev"
 	}
 
-	reader := newManagedLocalReader(identity, cfg.RefreshIndex, logger)
+	reader := newManagedLocalReader(identity, cfg.RefreshIndex, cfg.RemediationHint, logger)
 	defer func() {
 		if closeErr := reader.Close(); closeErr != nil {
 			logger.Warn("close local sqlite reader failed", "error", closeErr)
@@ -231,202 +240,4 @@ func ServeStdio(ctx context.Context, cfg Config, in io.Reader, out io.Writer) er
 	}()
 
 	return srv.ServeStdio(ctx, in, out)
-}
-
-// managedLocalReader lazily opens and safely reloads the read-only SQLite
-// store across cold-start and auto-index refreshes.
-type managedLocalReader struct {
-	identity     localsqlite.WorktreeIdentity
-	refreshIndex func(ctx context.Context, worktreeRoot string) error
-	logger       *slog.Logger
-
-	refreshMu sync.Mutex
-	mu        sync.RWMutex
-	store     *localsqlite.Store
-}
-
-var (
-	_ localsqlite.Reader     = (*managedLocalReader)(nil)
-	_ localstdio.AutoIndexer = (*managedLocalReader)(nil)
-)
-
-func newManagedLocalReader(
-	identity localsqlite.WorktreeIdentity,
-	refreshIndex func(ctx context.Context, worktreeRoot string) error,
-	logger *slog.Logger,
-) *managedLocalReader {
-	return &managedLocalReader{
-		identity:     identity,
-		refreshIndex: refreshIndex,
-		logger:       logger,
-	}
-}
-
-func (m *managedLocalReader) WorktreeRoot() string {
-	return m.identity.WorktreeRoot
-}
-
-func (m *managedLocalReader) isOpen() bool {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	return m.store != nil
-}
-
-func (m *managedLocalReader) Close() error {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.store == nil {
-		return nil
-	}
-	err := m.store.Close()
-	m.store = nil
-	return err
-}
-
-func (m *managedLocalReader) getOrOpen(ctx context.Context) (*localsqlite.Store, error) {
-	m.mu.RLock()
-	st := m.store
-	m.mu.RUnlock()
-	if st != nil {
-		return st, nil
-	}
-
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.store != nil {
-		return m.store, nil
-	}
-	opened, err := localsqlite.Open(
-		ctx,
-		m.identity.DBPath,
-		localsqlite.WithWorktreeIdentity(m.identity),
-		localsqlite.WithLogger(m.logger),
-	)
-	if err != nil {
-		return nil, fmt.Errorf("%w (run %q to build the local index)",
-			err,
-			fmt.Sprintf("eshu-local index --worktree %s", m.identity.WorktreeRoot),
-		)
-	}
-	m.store = opened
-	return opened, nil
-}
-
-func (m *managedLocalReader) EnsureFresh(ctx context.Context) error {
-	m.refreshMu.Lock()
-	defer m.refreshMu.Unlock()
-
-	st, openErr := m.getOrOpen(ctx)
-	if openErr == nil {
-		report, freshErr := st.CheckFreshness(ctx, m.identity.WorktreeRoot)
-		if freshErr == nil && report.State == "fresh" {
-			return nil
-		}
-	}
-
-	if m.refreshIndex == nil {
-		return fmt.Errorf("auto-index refresh callback is not configured for %q", m.identity.WorktreeRoot)
-	}
-
-	// Close any existing read-only handle before RefreshIndex updates or rebuilds the SQLite file.
-	if closeErr := m.Close(); closeErr != nil && m.logger != nil {
-		m.logger.Warn("close stale sqlite reader before auto-index", "error", closeErr)
-	}
-
-	if err := m.refreshIndex(ctx, m.identity.WorktreeRoot); err != nil {
-		return fmt.Errorf("refresh local index: %w", err)
-	}
-
-	if _, err := m.getOrOpen(ctx); err != nil {
-		return fmt.Errorf("reopen local SQLite store after auto-index: %w", err)
-	}
-	return nil
-}
-
-func (m *managedLocalReader) CheckFreshness(ctx context.Context, worktreeRoot string) (localsqlite.FreshnessReport, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return localsqlite.FreshnessReport{}, err
-	}
-	return st.CheckFreshness(ctx, worktreeRoot)
-}
-
-func (m *managedLocalReader) FindSymbols(ctx context.Context, req localsqlite.SymbolQuery) ([]localsqlite.SymbolRecord, int, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
-	return st.FindSymbols(ctx, req)
-}
-
-func (m *managedLocalReader) SymbolsByFileRanges(ctx context.Context, relPath string, ranges []localsqlite.LineRange) ([]localsqlite.SymbolRecord, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return st.SymbolsByFileRanges(ctx, relPath, ranges)
-}
-
-func (m *managedLocalReader) GetCallers(ctx context.Context, uid string, maxDepth, limit, offset int) ([]localsqlite.TraversalHit, int, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
-	return st.GetCallers(ctx, uid, maxDepth, limit, offset)
-}
-
-func (m *managedLocalReader) GetCallees(ctx context.Context, uid string, maxDepth, limit, offset int) ([]localsqlite.TraversalHit, int, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
-	return st.GetCallees(ctx, uid, maxDepth, limit, offset)
-}
-
-func (m *managedLocalReader) FindCallChains(ctx context.Context, startUID, endUID string, maxDepth, limit, offset int) ([]localsqlite.CallChain, int, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
-	return st.FindCallChains(ctx, startUID, endUID, maxDepth, limit, offset)
-}
-
-func (m *managedLocalReader) FindDeadCode(ctx context.Context, req localsqlite.DeadCodeQuery) (localsqlite.DeadCodeResult, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return localsqlite.DeadCodeResult{}, err
-	}
-	return st.FindDeadCode(ctx, req)
-}
-
-func (m *managedLocalReader) LoadDeadCodeSnapshot(ctx context.Context) (exactdeadcode.Snapshot, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return exactdeadcode.Snapshot{}, err
-	}
-	return st.LoadDeadCodeSnapshot(ctx)
-}
-
-func (m *managedLocalReader) TopHubs(ctx context.Context, limit int) ([]localsqlite.HubRecord, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return st.TopHubs(ctx, limit)
-}
-
-func (m *managedLocalReader) ModuleClusters(ctx context.Context, limit int) ([]localsqlite.ModuleCluster, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return nil, err
-	}
-	return st.ModuleClusters(ctx, limit)
-}
-
-func (m *managedLocalReader) Status(ctx context.Context) (localsqlite.IndexStatus, error) {
-	st, err := m.getOrOpen(ctx)
-	if err != nil {
-		return localsqlite.IndexStatus{}, err
-	}
-	return st.Status(ctx)
 }

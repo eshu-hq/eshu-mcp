@@ -18,6 +18,7 @@ Allows `eshu-local` and `cmd/eshu-mcp` to share one canonical local SQLite code-
   - `SurfaceFull` (`"full"`): all local domain tools plus router tools.
   - `ParseSurface(raw)` validates and normalizes surface names.
 - **Stdio Serving (`ServeStdio`)**:
-  - Configures surface, `resultshape.Mode` (`structured` default or `dual`), compact formatting, optional response byte budget override, server name/version, stderr-only structured `slog` logging, and optional auto-indexing.
-  - When `Config.AutoIndex` is `true`, before each domain tool call the managed local reader checks index freshness. If missing or stale, it closes the read-only SQLite handle, invokes `Config.RefreshIndex(ctx, worktreeRoot)` (in-process or subprocess), and reopens the read-only store before serving the query.
+  - Configures surface, `resultshape.Mode` (`structured` default or `dual`), compact formatting, optional response byte budget override, server name/version, optional `RemediationHint` for SQLite open errors, stderr-only structured `slog` logging, and optional auto-indexing.
+  - Rejects `nil` contexts, inputs, or outputs explicitly before starting.
+  - When `Config.AutoIndex` is `true`, before each domain tool call the managed local reader checks index freshness. If missing or stale (and `ctx` is not canceled), it acquires an exclusive refresh lock so in-flight queries finish cleanly, closes the read-only SQLite handle, invokes `Config.RefreshIndex(ctx, worktreeRoot)` (in-process or subprocess), and reopens the read-only store before serving the query.
   - Pure Go (`CGO_ENABLED=0`) with zero imports from `github.com/eshu-hq/eshu/go`.
