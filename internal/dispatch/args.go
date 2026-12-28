@@ -121,7 +121,7 @@ func adaptChildRoute(request routecontract.Request, handled bool) (*routecontrac
 // The named-missing form carries routecontract.MissingSelectorError (tool
 // plus the empty required fields) so both the direct tools/call path and
 // the routed call_tool path render the structured
-// mcp_router_invalid_arguments error (eshu-hq/eshu-mcp#73); the text stays
+// mcp_router_invalid_arguments error; the text stays
 // byte-identical. The empty-list fallback keeps its plain error: with no
 // missing schema-required argument there is no field list to name.
 func rejectEmptyPathSegment(toolName string, args map[string]any, route *routecontract.Request) error {

@@ -101,7 +101,7 @@ func aggregateInventoryRequest(args routecontract.Arguments) routecontract.Reque
 }
 
 // dependencyChainsRequest maps list_package_dependency_chains to
-// GET /api/v0/package-registry/dependency-chains (eshu-hq/eshu#12259). The
+// GET /api/v0/package-registry/dependency-chains. The
 // handler requires repository_id; after_correlation_id is the keyset cursor.
 func dependencyChainsRequest(args routecontract.Arguments) routecontract.Request {
 	return routecontract.Request{Method: "GET", Path: "/api/v0/package-registry/dependency-chains", Query: map[string]string{
@@ -112,7 +112,7 @@ func dependencyChainsRequest(args routecontract.Arguments) routecontract.Request
 }
 
 // graphDependenciesRequest maps list_dependencies to the graph-backed
-// GET /api/v0/dependencies route (eshu-hq/eshu#12259). The handler owns the
+// GET /api/v0/dependencies route. The handler owns the
 // direction default (forward) and rejects direction=reverse without package;
 // after_name and after_edge are the paired keyset cursor.
 func graphDependenciesRequest(args routecontract.Arguments) routecontract.Request {
@@ -127,7 +127,7 @@ func graphDependenciesRequest(args routecontract.Arguments) routecontract.Reques
 }
 
 // manifestDependenciesRequest maps list_repository_manifest_dependencies to
-// GET /api/v0/repository/manifest-dependencies (eshu-hq/eshu#12259). The
+// GET /api/v0/repository/manifest-dependencies. The
 // handler requires repository_id; after_observed_at and after_fact_id are the
 // paired keyset cursor. include_dev_dependencies is forwarded only when the
 // caller set it to a boolean, so the handler's false default applies

@@ -27,19 +27,14 @@ flowchart LR
 ```
 
 In short: your client connects here, lists tools, and calls one. On
-**`eshu-mcp` `main` (source build / next release)**, the server registers
-**230 read-only MCP tools** (226 are advertised when
-`ESHU_MCP_QUERY_PROFILE=production` is set, which hides four experimental
-code-divergence tools; with the default empty profile, all 230 are
-advertised) and serves Streamable HTTP (`POST /mcp`, `DELETE /mcp`) alongside
-legacy HTTP+SSE. It defaults to the **`full`** tool surface
-(`ESHU_MCP_TOOL_SURFACE=full`), which advertises every tool. To keep an
-assistant's context small, switch to `router` (3 tools on `main`: `find_tool`,
-`call_tool`, and `batch_call_tools`) or `core_router` (a core subset plus
-the router tools). By contrast, the latest tagged release **`v0.2.18`** serves
-HTTP+SSE (`GET /sse`, `POST /mcp/message`) with **180 tools** and a **2-tool
-router** (`find_tool`, `call_tool`). We forward your credential to `eshu-api`
-with each call, and `eshu-api` has the final say on access.
+**`main` (next release)**, the server registers **230 read-only MCP tools**
+(226 advertised when `ESHU_MCP_QUERY_PROFILE=production`), serves Streamable
+HTTP (`POST /mcp`, `DELETE /mcp`) alongside legacy HTTP+SSE (`GET /sse`,
+`POST /mcp/message`), and defaults to `ESHU_MCP_TOOL_SURFACE=full` (or
+`router`: `find_tool`, `call_tool`, `batch_call_tools`; or `core_router`).
+The latest tagged release **`v0.2.18`** serves HTTP+SSE only with **180
+tools** and a 2-tool router (`find_tool`, `call_tool`). Every call forwards
+your credential to `eshu-api`, which has the final say on access.
 
 ## Is this the repo you want?
 
@@ -93,22 +88,12 @@ non-zero tool count, point your client at `POST /mcp` with an
 
 ## Connect your client
 
-On **`eshu-mcp` `main` (source build / next release)**, `eshu-mcp` speaks
-**Streamable HTTP** (`2025-06-18`) as its primary transport: `POST /mcp` to
-send requests and `DELETE /mcp` to end a session. Legacy HTTP+SSE
-(`2024-11-05`) stays available as `GET /sse` plus `POST /mcp/message`.
-`GET /mcp` is not offered: it answers `405 Method Not Allowed` with a
-JSON-RPC `-32600` error. Every request carries
-`Authorization: Bearer <token>`.
-
-> **Tagged release `v0.2.18`:** If you are running the latest tagged release
-> **`v0.2.18`** (including pinned container images) instead of building from
-> `main`, connect over **HTTP+SSE** (`GET /sse` and `POST /mcp/message`) —
-> Streamable HTTP (`POST /mcp`, `DELETE /mcp`), the 230-tool catalog (226
-> under `ESHU_MCP_QUERY_PROFILE=production`), and the 3-tool router
-> (`find_tool`, `call_tool`, `batch_call_tools`) apply to `main` (next
-> release), whereas `v0.2.18` ships 180 tools and the 2-tool router
-> (`find_tool`, `call_tool`).
+On `main`, `eshu-mcp` speaks **Streamable HTTP** (`2025-06-18`) as its primary
+transport (`POST /mcp`, `DELETE /mcp`) and keeps legacy HTTP+SSE (`2024-11-05`,
+`GET /sse` + `POST /mcp/message`). `GET /mcp` returns `405 Method Not Allowed`
+with a JSON-RPC `-32600` error. Every request carries
+`Authorization: Bearer <token>`. (Running tagged `v0.2.18`? Use `/sse` and
+`/mcp/message` as noted above.)
 
 The snippets below assume `eshu-mcp` runs on `localhost:8081`. Export the
 token as `ESHU_MCP_TOKEN` first (if you followed the local Quickstart above,
@@ -182,11 +167,9 @@ Streamable HTTP only, so point `url` at `/mcp`, not `/sse`:
 Config keys and environment-variable expansion differ between clients and
 versions, so check your client's MCP documentation if a snippet is
 rejected, and never paste a raw token into a shared config file.
-`eshu mcp setup` in `eshu-cli` can also generate client config, but
-`eshu mcp setup --hosted` currently has URL/port issues and lacks
-`--platform antigravity`
-([`eshu-hq/eshu#13284`](https://github.com/eshu-hq/eshu/issues/13284)), so
-prefer the inline client snippets above until `#13284` lands.
+`eshu mcp setup` in `eshu-cli` can also generate client config for Claude Code,
+Cursor, VS Code, Codex, and Antigravity. Check the generated URL and port
+when using `--hosted` with a custom listener port.
 
 ## Documentation
 

@@ -116,7 +116,7 @@ func postureSummaryRequest(args routecontract.Arguments) routecontract.Request {
 }
 
 // vaultInventoryRequest maps list_vault_inventory to GET /api/v0/vault/inventory
-// (eshu-hq/eshu#12264). limit defaults to 50 and non-positive values are
+// . limit defaults to 50 and non-positive values are
 // forwarded verbatim so core rejects them with HTTP 400.
 func vaultInventoryRequest(args routecontract.Arguments) routecontract.Request {
 	q := map[string]string{

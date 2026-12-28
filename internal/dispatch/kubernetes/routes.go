@@ -12,7 +12,7 @@ import (
 // Route selects the internal HTTP request for a Kubernetes tool without
 // executing it: the reducer-owned correlation read and the three live-object
 // reads (list_kubernetes_resources, count_kubernetes_resources,
-// get_kubernetes_topology, eshu-hq/eshu#12232). It reports handled only for
+// get_kubernetes_topology). It reports handled only for
 // tools owned by this package.
 func Route(toolName string, args routecontract.Arguments) (routecontract.Request, bool) {
 	switch toolName {

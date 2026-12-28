@@ -11,7 +11,7 @@ import (
 )
 
 // workItemsListRequest maps list_work_items to GET /api/v0/work-items
-// (eshu-hq/eshu#12264). limit defaults to 50 and non-positive values are
+// . limit defaults to 50 and non-positive values are
 // forwarded verbatim so core rejects them with HTTP 400.
 func workItemsListRequest(args map[string]any) *routecontract.Request {
 	q := map[string]string{}
@@ -29,7 +29,7 @@ func workItemsListRequest(args map[string]any) *routecontract.Request {
 }
 
 // workItemDetailRequest maps get_work_item_detail to
-// GET /api/v0/work-items/{work_item_key} (eshu-hq/eshu#12264). Blank keys and
+// GET /api/v0/work-items/{work_item_key}. Blank keys and
 // the reserved sibling path segment "evidence" (case-insensitive) are refused
 // before dispatch with a structured MissingSelectorError so direct tools/call
 // and routed call_tool both return mcp_router_invalid_arguments.

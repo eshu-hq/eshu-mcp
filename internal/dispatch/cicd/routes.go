@@ -29,7 +29,7 @@ func Route(toolName string, args routecontract.Arguments) (routecontract.Request
 }
 
 // runsRequest maps list_ci_cd_runs to GET /api/v0/ci-cd/runs, served from the
-// indexed cicd_runs_current read model (eshu-hq/eshu#12259). cursor is the
+// indexed cicd_runs_current read model. cursor is the
 // opaque filter-bound keyset token; limit defaults to 50 and the handler owns
 // the 1-200 bound.
 func runsRequest(args routecontract.Arguments) routecontract.Request {
@@ -49,7 +49,7 @@ func runsRequest(args routecontract.Arguments) routecontract.Request {
 
 // deploymentsRequest maps list_ci_cd_deployments to
 // GET /api/v0/ci-cd/deployments, served from the indexed
-// cicd_deployments_current read model (eshu-hq/eshu#12259).
+// cicd_deployments_current read model.
 func deploymentsRequest(args routecontract.Arguments) routecontract.Request {
 	return routecontract.Request{Method: "GET", Path: "/api/v0/ci-cd/deployments", Query: map[string]string{
 		"branch":        args.String("branch"),

@@ -5,8 +5,8 @@ package mcpserver
 
 // RFC 9728 OAuth discovery for the satellite edge, adapted from
 // go/internal/query/auth_oauth_discovery.go and
-// go/cmd/mcp-server/oauth_discovery_wiring.go at 9922b49 (issue #5168,
-// F-2; eshu-hq/eshu-mcp#27). The 401 challenge shape, the metadata
+// go/cmd/mcp-server/oauth_discovery_wiring.go at 9922b49 (,
+// F-2;). The 401 challenge shape, the metadata
 // document fields and order, the route set, and the metadata-URL
 // derivation match the monolith exactly so scripted OAuth clients cannot
 // tell the edge from the in-tree server.

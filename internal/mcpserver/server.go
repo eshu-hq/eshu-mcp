@@ -394,7 +394,7 @@ func (s *Server) callTool(ctx context.Context, params mcpToolCallParams, authHea
 		// A direct tools/call is canonicalized and validated exactly as
 		// call_tool prepares its target, so unique case-insensitive enum
 		// variants canonicalize and schema-invalid direct calls are refused
-		// with the same mcp_router_invalid_arguments result (eshu-hq/eshu-mcp#86, #109).
+		// with the same mcp_router_invalid_arguments result.
 		canonicalArgs, invalid := router.PrepareDirectCall(s.tools, params.Name, params.Arguments)
 		if invalid != nil {
 			return boundRouterResult(mode, params.Name, *invalid, fields.Set{}, s.logger, budget)

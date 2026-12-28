@@ -10,7 +10,7 @@ import (
 // Field weights. A curated intent phrase is the strongest signal, the tool
 // name is next, and the free-text description is the weakest because it
 // carries the most incidental vocabulary. The values mirror the in-tree
-// ranker; tuning them is the in-tree eval harness's job (#8756), never this
+// ranker; tuning them is the in-tree eval harness's job, never this
 // port's.
 const (
 	weightIntent = 3.0

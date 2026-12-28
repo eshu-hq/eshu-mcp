@@ -3,7 +3,7 @@
 
 package deployconfigtools
 
-// Ported from go/internal/mcp/deploy/config/tools.go at eshu-hq/eshu#12308
+// Ported from go/internal/mcp/deploy/config/tools.go
 // (961e790315): only the tool-name constant and schema-declared filter key
 // list the route selector and schema parity tests need. The served definition
 // (description and input schema) lives in

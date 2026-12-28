@@ -3,7 +3,7 @@
 
 package mcpserver
 
-// Per-principal bound on concurrent SSE sessions (eshu-hq/eshu-mcp#50).
+// Per-principal bound on concurrent SSE sessions.
 // GET /sse mints a session, a 64-slot channel, and a handler goroutine that
 // live until the client disconnects. Without a bound, one credential can open
 // sessions until the process runs out of memory or file descriptors, and the

@@ -1,8 +1,7 @@
 # Tool registry contract v1
 
-Versioned surface of the MCP tool registry extracted for
-`eshu-hq/eshu#8873`. Source: `go/internal/mcp/tool_registry_census_test.go`
-at the commit pinned in `tools.json`.
+Versioned surface of the MCP tool registry. Source:
+`go/internal/mcp/tool_registry_census_test.go` at the commit pinned in `tools.json`.
 
 ## Rules
 

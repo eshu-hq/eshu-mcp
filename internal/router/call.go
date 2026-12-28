@@ -149,7 +149,7 @@ func PrepareDirectCall(tools []registry.ToolDefinition, name string, arguments m
 // and reports the router's mcp_router_invalid_arguments result when they
 // violate it, or nil when they are valid or the tool is unknown. The direct
 // tools/call path uses PrepareDirectCall so canonicalized enums also reach
-// dispatch (eshu-hq/eshu-mcp#86, #109).
+// dispatch.
 func ValidateDirectCall(tools []registry.ToolDefinition, name string, arguments map[string]any) *ToolResult {
 	_, invalid := PrepareDirectCall(tools, name, arguments)
 	return invalid

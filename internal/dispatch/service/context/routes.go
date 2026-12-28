@@ -119,14 +119,14 @@ func serviceSelectorRoute(args routecontract.Arguments, toolName string, suffix 
 	if env := args.String("environment"); env != "" {
 		q["environment"] = env
 	}
-	// #10477: the explicit downstream bound travels as the HTTP query
+	// : the explicit downstream bound travels as the HTTP query
 	// parameter of the same name; absent stays absent so the handler keeps
 	// its default, and the handler clamps and echoes the effective bound.
 	if _, present := args["downstream_read_limit"]; present {
 		q["downstream_read_limit"] = strconv.Itoa(args.IntOr("downstream_read_limit", 0))
 	}
 	if suffix == "context" {
-		// #7129: the MCP default is handles so a populated service fits the
+		// : the MCP default is handles so a populated service fits the
 		// response budget; the HTTP default stays full. An explicit value wins,
 		// and the handler rejects an unknown one.
 		q["evidence_detail"] = "handles"
@@ -135,8 +135,8 @@ func serviceSelectorRoute(args routecontract.Arguments, toolName string, suffix 
 		}
 	}
 	if suffix == "story" {
-		// #8798: the story defaults to handles over MCP for the same reason
-		// the context route does (#7129): a large service's full dossier
+		// : the story defaults to handles over MCP for the same reason
+		// the context route does: a large service's full dossier
 		// exceeds the response budget. An explicit value wins.
 		q["evidence_detail"] = "handles"
 		if detail := args.String("evidence_detail"); detail != "" {
@@ -303,7 +303,7 @@ func firstSelector(args routecontract.Arguments, keys ...string) string {
 // serviceStoryRepositorySelector returns the repository selector among repo,
 // repository_id, and repo_id. The three are aliases for one filter, so a
 // caller that sends more than one with different values is refused here
-// instead of letting one silently win (eshu-hq/eshu-mcp#75): a conflicting
+// instead of letting one silently win: a conflicting
 // filter hides which repository the caller meant. Identical values are
 // accepted, and a missing filter returns "" with a nil error.
 func serviceStoryRepositorySelector(toolName string, args routecontract.Arguments) (string, error) {
@@ -330,7 +330,7 @@ func serviceStoryRepositorySelector(toolName string, args routecontract.Argument
 // before it is used as an HTTP path segment. A workload: selector — the
 // public handle or the full scoped id per workloadid.ClassifyWorkloadSelector
 // — is forwarded whole so the API handle ladder resolves it server-side
-// (#5385). A value with no colon, or an empty head or tail around the colon,
+// . A value with no colon, or an empty head or tail around the colon,
 // passes through unchanged.
 func normalizeQualifiedIdentifier(value string) string {
 	switch workloadid.ClassifyWorkloadSelector(value) {

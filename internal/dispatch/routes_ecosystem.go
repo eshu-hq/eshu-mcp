@@ -70,8 +70,8 @@ func ecosystemRoute(toolName string, args map[string]any) (*routecontract.Reques
 }
 
 // ecosystemDependencyGraphRoute maps get_ecosystem_dependency_graph to
-// GET /api/v0/ecosystem/dependency-graph (eshu-hq/eshu#12675, #12697,
-// #12711). Optional scope, include_summaries, include_edges, limit, cursor,
+// GET /api/v0/ecosystem/dependency-graph (,,
+// ). Optional scope, include_summaries, include_edges, limit, cursor,
 // org, and include_stubs forward verbatim when present and non-empty; match,
 // verbs, and exclude_tools join a non-empty string array with commas and
 // reject wrong-typed or empty elements fail-closed before issuing a core

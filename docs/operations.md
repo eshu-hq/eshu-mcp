@@ -1,4 +1,4 @@
-# Operating eshu-mcp: SSE session limits (Refs #50)
+# Operating eshu-mcp: SSE session limits
 
 Read this before you deploy or re-pin a release at v0.2.8 or later. Earlier
 releases do not limit SSE sessions, so moving to v0.2.8 changes behavior for

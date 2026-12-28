@@ -249,7 +249,7 @@ func selectRoute(toolName string, args map[string]any) (*routecontract.Request, 
 		if env := str(args, "environment"); env != "" {
 			q["environment"] = env
 		}
-		// #7129: handles keeps a populated service inside the response budget;
+		// : handles keeps a populated service inside the response budget;
 		// an explicit value wins, and the handler rejects an unknown one.
 		if detail := str(args, "evidence_detail"); detail != "" {
 			q["evidence_detail"] = detail

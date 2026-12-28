@@ -170,7 +170,7 @@ func statusRoute(toolName string, args map[string]any) (*routecontract.Request, 
 }
 
 // reducerInputInvalidFactsRoute builds the POST /api/v0/admin/input-invalid-facts/query
-// route for list_reducer_input_invalid_facts (issue #4630), mirroring the
+// route for list_reducer_input_invalid_facts, mirroring the
 // list_dead_letter_work_items case: scope_id, generation_id, limit, and
 // timeout_ms are required; domain and fact_kind are optional passthrough
 // filters. Extracted from statusRoute to keep that switch under the funlen
@@ -224,11 +224,11 @@ func reducerInputInvalidFactsRoute(toolName string, args map[string]any) (*route
 
 // changedSincePoisonedLinksRoute builds the
 // POST /api/v0/admin/changed-since/poisoned-links/query route for
-// list_changed_since_poisoned_links (#7290): the changed-since link writer
+// list_changed_since_poisoned_links: the changed-since link writer
 // (go/internal/storage/postgres/freshness/links) is a runner over its own
 // changed_since_scope_cursor ledger, not a fact_work_items queue domain, so
 // its poisoned and retrying scopes never appear in list_dead_letter_work_items
-// (#7127 ruling 8.10). limit and timeout_ms are required; status, scope_id,
+//  (ruling 8.10). limit and timeout_ms are required; status, scope_id,
 // and cursor are optional passthrough filters. Extracted from statusRoute to
 // keep that switch under the funlen cap.
 func changedSincePoisonedLinksRoute(toolName string, args map[string]any) (*routecontract.Request, bool, error) {

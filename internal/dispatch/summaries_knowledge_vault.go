@@ -6,7 +6,7 @@ package dispatch
 import "fmt"
 
 // summarizeWorkItemDetail summarizes the single Jira work-item detail record
-// returned by get_work_item_detail (eshu-hq/eshu#12264). Only non-identity
+// returned by get_work_item_detail. Only non-identity
 // structural fields (key, issue_type, status, linked repo/subtask counts, and
 // bounded summary text) are rendered; assignee and reporter identity are never
 // surfaced.
@@ -41,7 +41,7 @@ func summarizeWorkItemDetail(data map[string]any) string {
 }
 
 // summarizeDocumentationSearch summarizes bounded documentation search hits
-// returned by search_documentation (eshu-hq/eshu#12264). Document hits label
+// returned by search_documentation. Document hits label
 // on title; section hits without a title fall back to heading_text.
 func summarizeDocumentationSearch(data map[string]any) string {
 	if data == nil {

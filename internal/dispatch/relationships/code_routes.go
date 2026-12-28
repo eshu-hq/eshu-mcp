@@ -79,7 +79,7 @@ func resolveAnalyzeCodeRelationshipsRequest(args routecontract.Arguments) (route
 		return analyzeCodeRelationshipsCallChainRequest(args)
 	case "dead_code":
 		// Same handler, row shape, and dispatch byte budget as the three
-		// dead-code tools, so it shares their budget-sized default (#7168).
+		// dead-code tools, so it shares their budget-sized default.
 		return routecontract.Request{Method: "POST", Path: "/api/v0/code/dead-code", Body: map[string]any{
 			"repo_id":                args.String("repo_id"),
 			"limit":                  args.IntOr("limit", deadcodetools.DefaultLimit),

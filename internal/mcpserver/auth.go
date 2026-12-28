@@ -105,7 +105,7 @@ func EdgeAuthMiddlewareWithVerifier(sharedKey string, discovery DiscoveryConfig,
 }
 
 // EdgeAuthMiddlewareWithAdmission is EdgeAuthMiddlewareWithVerifier plus core
-// admission of forwarded principals (eshu-hq/eshu-mcp#50): a dotless Bearer
+// admission of forwarded principals: a dotless Bearer
 // or non-Bearer credential the edge cannot verify is served only after core
 // admits it. Core's 401 or 403 is relayed with its challenge, and a core that
 // cannot answer fails closed with a retryable 503. The shared key and an

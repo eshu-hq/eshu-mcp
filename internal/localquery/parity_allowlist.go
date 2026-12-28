@@ -11,7 +11,7 @@ import (
 // defaultParityProvenTreeSitterLanguages holds the normalized lowercase names
 // of tree-sitter languages whose local symbol extraction has empirically passed
 // exact kind-for-kind C3.8 differential parity verification against Eshu's
-// canonical parser (eshu-hq/eshu#13404, eshu-hq/eshu-parser#4; typescript
+// canonical parser (,; typescript
 // covers both .ts and .tsx).
 //
 // Languages outside this proven set stay capped at truth.level = "derived".
