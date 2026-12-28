@@ -376,3 +376,48 @@ func TestSCIPTraversalAndCallChainDowngradeWithUnindexedFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestSkippedFileCountDeduplicatesBlockerPathsAndUnion(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name   string
+		status localsqlite.IndexStatus
+		want   int
+	}{
+		{
+			name: "multiple blockers for same file count once",
+			status: localsqlite.IndexStatus{
+				SkippedFileBlockers: []localsqlite.SkippedFileBlocker{
+					{Path: "big.go", BlockerKind: "skipped_source_file", Detail: "exceeds max_file_bytes"},
+					{Path: "big.go", BlockerKind: "read_error", Detail: "permission denied"},
+					{Path: "huge.go", BlockerKind: "skipped_source_file", Detail: "exceeds max_file_bytes"},
+				},
+			},
+			want: 2,
+		},
+		{
+			name: "union of skipped_files and skipped_file_blockers counts distinct paths",
+			status: localsqlite.IndexStatus{
+				SkippedFiles: []string{"big.go"},
+				SkippedFileBlockers: []localsqlite.SkippedFileBlocker{
+					{Path: "big.go", BlockerKind: "skipped_source_file"},
+					{Path: "other.go", BlockerKind: "skipped_source_file"},
+				},
+			},
+			want: 2,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := skippedFileCount(tc.status); got != tc.want {
+				t.Fatalf("skippedFileCount() = %d, want %d", got, tc.want)
+			}
+			omissions := findSymbolCoverageOmissions(tc.status)
+			if len(omissions) != 1 || omissions[0].Section != "skipped_files" || omissions[0].Total != tc.want {
+				t.Fatalf("omissions = %+v, want skipped_files total=%d", omissions, tc.want)
+			}
+		})
+	}
+}

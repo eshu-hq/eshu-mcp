@@ -220,8 +220,10 @@ func (s *Store) Status(ctx context.Context) (IndexStatus, error) {
 		return IndexStatus{}, err
 	}
 	status.SkippedFiles = coverage.skippedFiles
+	status.SkippedFileBlockers = coverage.skippedFileBlockers
 	status.UnsupportedFileCount = coverage.unsupportedFileCount
 	status.UnsupportedExtensions = coverage.unsupportedExtensions
+	status.UnsupportedByExtension = coverage.unsupportedByExtension
 	return status, nil
 }
 

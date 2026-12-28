@@ -11,6 +11,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -451,5 +452,30 @@ func TestManagedLocalReaderAllMethods(t *testing.T) {
 	}
 	if _, err := missing.CheckFreshness(ctx, missingID.WorktreeRoot); err == nil {
 		t.Fatal("CheckFreshness(missing) expected error")
+	}
+}
+
+func TestHelpExitsCleanly(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{
+		{"--help"}, {"-h"}, {"--transport", "stdio", "--help"}, {"--transport", "stdio", "-h"},
+	} {
+		var out, errOut, logBuf bytes.Buffer
+		logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
+		err := runWithIO(context.Background(), args, e2eEnvGetter(nil), strings.NewReader(""), &out, &errOut, logger)
+		if err != nil {
+			t.Fatalf("runWithIO(%v) = %v, want nil", args, err)
+		}
+		if out.Len() != 0 {
+			t.Errorf("runWithIO(%v) stdout = %q, want empty", args, out.String())
+		}
+		if strings.Contains(logBuf.String(), `"level":"ERROR"`) || strings.Contains(logBuf.String(), "ERROR") {
+			t.Errorf("runWithIO(%v) logged ERROR: %s", args, logBuf.String())
+		}
+		for _, want := range []string{"--local-sqlite", "--transport", "--shape", "--surface", "--compact", "--worktree", "--auto-index"} {
+			if !strings.Contains(errOut.String(), want) {
+				t.Errorf("runWithIO(%v) usage missing %q: %q", args, want, errOut.String())
+			}
+		}
 	}
 }

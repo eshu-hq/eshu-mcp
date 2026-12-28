@@ -5,10 +5,16 @@ package localsqlite
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go/parser"
+	"go/token"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/eshu-hq/eshu-sdk/runtimecontract/exactdeadcode"
@@ -36,9 +42,22 @@ func (s *Store) LoadDeadCodeSnapshot(ctx context.Context) (exactdeadcode.Snapsho
 		)
 	}
 
+	snap, worktreeRoot, err := s.loadDeadCodeSnapshotTx(ctx)
+	if err != nil {
+		return exactdeadcode.Snapshot{}, err
+	}
+	// Populate Go PackageName after the read-only SQLite transaction closes so
+	// WAL read locks are never held across filesystem I/O, and hash-verify each
+	// file against its snapshotted ContentHash so stale on-disk edits cannot
+	// tear the snapshot.
+	populateSnapshotGoPackageNames(worktreeRoot, snap.Files)
+	return snap, nil
+}
+
+func (s *Store) loadDeadCodeSnapshotTx(ctx context.Context) (exactdeadcode.Snapshot, string, error) {
 	tx, err := s.reader.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
-		return exactdeadcode.Snapshot{}, s.wrapDBErr("begin dead-code snapshot tx", err)
+		return exactdeadcode.Snapshot{}, "", s.wrapDBErr("begin dead-code snapshot tx", err)
 	}
 	defer func() {
 		if rbErr := tx.Rollback(); rbErr != nil && !errors.Is(rbErr, sql.ErrTxDone) && s.logger != nil {
@@ -46,19 +65,19 @@ func (s *Store) LoadDeadCodeSnapshot(ctx context.Context) (exactdeadcode.Snapsho
 		}
 	}()
 
-	worktreeID, err := s.requireWorktreeIDTx(ctx, tx)
+	worktreeID, worktreeRoot, err := s.requireWorktreeTx(ctx, tx)
 	if err != nil {
-		return exactdeadcode.Snapshot{}, err
+		return exactdeadcode.Snapshot{}, "", err
 	}
 
 	snap := exactdeadcode.Snapshot{WorktreeID: worktreeID}
 	if snap.Roots, err = s.loadSymbolRootsTx(ctx, tx, worktreeID); err != nil {
-		return exactdeadcode.Snapshot{}, err
+		return exactdeadcode.Snapshot{}, "", err
 	}
 
 	generated, err := s.loadMetaStringListTx(ctx, tx, generatedFilesMetaKey(worktreeID))
 	if err != nil {
-		return exactdeadcode.Snapshot{}, err
+		return exactdeadcode.Snapshot{}, "", err
 	}
 	generatedSet := make(map[string]struct{}, len(generated))
 	for _, p := range generated {
@@ -71,46 +90,49 @@ func (s *Store) LoadDeadCodeSnapshot(ctx context.Context) (exactdeadcode.Snapsho
 	}
 
 	if snap.Files, err = s.loadSnapshotFilesTx(ctx, tx, worktreeID, generatedSet); err != nil {
-		return exactdeadcode.Snapshot{}, err
+		return exactdeadcode.Snapshot{}, "", err
 	}
 	if s.deadCodeSnapshotReadHook != nil {
 		s.deadCodeSnapshotReadHook()
 	}
 	if snap.SkippedFiles, err = s.loadMetaStringListTx(ctx, tx, skippedFilesMetaKey(worktreeID)); err != nil {
-		return exactdeadcode.Snapshot{}, err
+		return exactdeadcode.Snapshot{}, "", err
 	}
 	if snap.Coverage, err = s.loadSnapshotCoverageTx(ctx, tx, worktreeID); err != nil {
-		return exactdeadcode.Snapshot{}, err
+		return exactdeadcode.Snapshot{}, "", err
 	}
 	if snap.Nodes, err = s.loadSnapshotNodesTx(ctx, tx, worktreeID); err != nil {
-		return exactdeadcode.Snapshot{}, err
+		return exactdeadcode.Snapshot{}, "", err
 	}
 	if snap.Edges, err = s.loadSnapshotEdgesTx(ctx, tx, worktreeID); err != nil {
-		return exactdeadcode.Snapshot{}, err
+		return exactdeadcode.Snapshot{}, "", err
 	}
 	if snap.Blockers, err = s.loadSnapshotBlockersTx(ctx, tx, worktreeID); err != nil {
-		return exactdeadcode.Snapshot{}, err
+		return exactdeadcode.Snapshot{}, "", err
 	}
-	return snap, nil
+	if strings.TrimSpace(worktreeRoot) == "" {
+		worktreeRoot = s.WorktreeRoot()
+	}
+	return snap, worktreeRoot, nil
 }
 
-func (s *Store) requireWorktreeIDTx(ctx context.Context, tx *sql.Tx) (string, error) {
+func (s *Store) requireWorktreeTx(ctx context.Context, tx *sql.Tx) (string, string, error) {
 	currentID := s.WorktreeID()
 	var row *sql.Row
 	if currentID != "" {
-		row = tx.QueryRowContext(ctx, `SELECT worktree_id FROM worktrees WHERE worktree_id = ?`, currentID)
+		row = tx.QueryRowContext(ctx, `SELECT worktree_id, worktree_root FROM worktrees WHERE worktree_id = ?`, currentID)
 	} else {
-		row = tx.QueryRowContext(ctx, `SELECT worktree_id FROM worktrees ORDER BY indexed_at DESC LIMIT 1`)
+		row = tx.QueryRowContext(ctx, `SELECT worktree_id, worktree_root FROM worktrees ORDER BY indexed_at DESC LIMIT 1`)
 	}
-	var id string
-	err := row.Scan(&id)
+	var id, root string
+	err := row.Scan(&id, &root)
 	if errors.Is(err, sql.ErrNoRows) {
-		return "", fmt.Errorf("%w: no indexed worktree in %q", ErrNotIndexed, s.dbPath)
+		return "", "", fmt.Errorf("%w: no indexed worktree in %q", ErrNotIndexed, s.dbPath)
 	}
 	if err != nil {
-		return "", s.wrapDBErr("read active worktree in snapshot tx", err)
+		return "", "", s.wrapDBErr("read active worktree in snapshot tx", err)
 	}
-	return id, nil
+	return id, root, nil
 }
 
 func (s *Store) loadMetaStringListTx(ctx context.Context, tx *sql.Tx, key string) ([]string, error) {
@@ -195,6 +217,48 @@ func (s *Store) loadSnapshotFilesTx(
 		return nil, s.wrapDBErr("iterate snapshot files", err)
 	}
 	return out, nil
+}
+
+func populateSnapshotGoPackageNames(worktreeRoot string, files []exactdeadcode.FileRecord) {
+	if strings.TrimSpace(worktreeRoot) == "" {
+		return
+	}
+	for i := range files {
+		if strings.EqualFold(strings.TrimSpace(files[i].Language), "go") {
+			files[i].PackageName = readGoPackageName(worktreeRoot, files[i].Path, files[i].ContentHash)
+		}
+	}
+}
+
+// readGoPackageName parses only the Go package clause for relPath under
+// worktreeRoot after verifying that the on-disk file's SHA-256 matches
+// expectedContentHash. Missing, stale, escaped, or unparseable files return ""
+// so offline or concurrently modified worktrees never tear the snapshot.
+func readGoPackageName(worktreeRoot, relPath, expectedContentHash string) string {
+	expected := strings.TrimSpace(expectedContentHash)
+	if expected == "" {
+		return ""
+	}
+	cleanRoot := filepath.Clean(worktreeRoot)
+	fullPath := filepath.Clean(filepath.Join(cleanRoot, filepath.FromSlash(relPath)))
+	rel, err := filepath.Rel(cleanRoot, fullPath)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return ""
+	}
+	src, err := os.ReadFile(fullPath) // #nosec G304 -- path containment verified above via filepath.Rel
+	if err != nil {
+		return ""
+	}
+	sum := sha256.Sum256(src)
+	if hex.EncodeToString(sum[:]) != expected {
+		return ""
+	}
+	fset := token.NewFileSet()
+	parsed, err := parser.ParseFile(fset, fullPath, src, parser.PackageClauseOnly)
+	if err != nil || parsed == nil || parsed.Name == nil {
+		return ""
+	}
+	return parsed.Name.Name
 }
 
 func (s *Store) loadSnapshotCoverageTx(ctx context.Context, tx *sql.Tx, worktreeID string) ([]exactdeadcode.FileCoverage, error) {

@@ -41,7 +41,21 @@ type cliOptions struct {
 	compact       bool
 	autoIndex     bool
 	indexerBinary string
+	helpRequested bool
 }
+
+const cliUsage = `Usage of eshu-mcp:
+  --addr string            listen address for the MCP surface (default ":8080")
+  --core-base-url string   core read-API origin, for example https://core:8443
+  --transport string       MCP transport: http (default) or stdio
+  --local-sqlite           serve local SQLite code-graph queries over stdio
+  --worktree string        worktree directory for --local-sqlite (defaults to workspace root from cwd)
+  --surface string         local stdio tool surface: core_router (default), router, or full
+  --shape string           local stdio result shape: structured (default) or dual
+  --compact                use compact text summaries and JSON in local stdio mode (default true)
+  --auto-index             refresh missing or stale local SQLite index via --indexer-binary before tool calls (default true)
+  --indexer-binary string  indexer binary for --auto-index (default ESHU_LOCAL_INDEXER_BIN or 'eshu')
+`
 
 // isStdioTransport inspects CLI args and env BEFORE logger construction so
 // main() routes all slog output to os.Stderr in stdio mode and never leaks a
@@ -86,8 +100,20 @@ func extractTransportFlag(args []string) (string, bool) {
 }
 
 func parseCLIOptions(args []string, getenv func(string) string) (cliOptions, error) {
+	return parseCLIOptionsTo(args, getenv, io.Discard)
+}
+
+func parseCLIOptionsTo(args []string, getenv func(string) string, usageOut io.Writer) (cliOptions, error) {
+	if usageOut == nil {
+		usageOut = io.Discard
+	}
 	flags := flag.NewFlagSet("eshu-mcp", flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
+	flags.SetOutput(usageOut)
+	flags.Usage = func() {
+		if _, err := fmt.Fprint(usageOut, cliUsage); err != nil {
+			return
+		}
+	}
 
 	var opts cliOptions
 	flags.StringVar(&opts.addr, "addr", ":8080", "listen address for the MCP surface")
@@ -102,6 +128,9 @@ func parseCLIOptions(args []string, getenv func(string) string) (cliOptions, err
 	flags.StringVar(&opts.indexerBinary, "indexer-binary", "", "indexer binary for --auto-index (default ESHU_LOCAL_INDEXER_BIN or 'eshu')")
 
 	if err := flags.Parse(args); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return cliOptions{helpRequested: true}, nil
+		}
 		return cliOptions{}, err
 	}
 

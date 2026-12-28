@@ -146,25 +146,34 @@ type StoreMetrics struct {
 	BusyRetries  int64 `json:"busy_retries"`
 }
 
+// SkippedFileBlocker describes one source file the indexer skipped and why.
+type SkippedFileBlocker struct {
+	Path        string `json:"path"`
+	BlockerKind string `json:"blocker_kind"`
+	Detail      string `json:"detail"`
+}
+
 // IndexStatus summarizes the current persisted state of a local SQLite index.
 type IndexStatus struct {
-	Store                 string       `json:"store"` // always "sqlite"
-	SchemaVersion         int          `json:"schema_version"`
-	WorktreeID            string       `json:"worktree_id"`
-	WorktreeRoot          string       `json:"worktree_root"`
-	HeadSHA               string       `json:"head_sha,omitempty"`
-	IndexedAt             string       `json:"indexed_at,omitempty"`
-	FileCount             int          `json:"file_count"`
-	NodeCount             int          `json:"node_count"`
-	EdgeCount             int          `json:"edge_count"`
-	Languages             []string     `json:"languages,omitempty"`
-	Extractors            []string     `json:"extractors,omitempty"`
-	SCIPCoveredFiles      []string     `json:"scip_covered_files,omitempty"`
-	AllFilesSCIPCovered   bool         `json:"all_files_scip_covered,omitempty"`
-	SkippedFiles          []string     `json:"skipped_files,omitempty"`
-	UnsupportedFileCount  int          `json:"unsupported_file_count,omitempty"`
-	UnsupportedExtensions []string     `json:"unsupported_extensions,omitempty"`
-	Metrics               StoreMetrics `json:"metrics"`
+	Store                  string               `json:"store"` // always "sqlite"
+	SchemaVersion          int                  `json:"schema_version"`
+	WorktreeID             string               `json:"worktree_id"`
+	WorktreeRoot           string               `json:"worktree_root"`
+	HeadSHA                string               `json:"head_sha,omitempty"`
+	IndexedAt              string               `json:"indexed_at,omitempty"`
+	FileCount              int                  `json:"file_count"`
+	NodeCount              int                  `json:"node_count"`
+	EdgeCount              int                  `json:"edge_count"`
+	Languages              []string             `json:"languages,omitempty"`
+	Extractors             []string             `json:"extractors,omitempty"`
+	SCIPCoveredFiles       []string             `json:"scip_covered_files,omitempty"`
+	AllFilesSCIPCovered    bool                 `json:"all_files_scip_covered,omitempty"`
+	SkippedFiles           []string             `json:"skipped_files,omitempty"`
+	SkippedFileBlockers    []SkippedFileBlocker `json:"skipped_file_blockers,omitempty"`
+	UnsupportedFileCount   int                  `json:"unsupported_file_count,omitempty"`
+	UnsupportedExtensions  []string             `json:"unsupported_extensions,omitempty"`
+	UnsupportedByExtension map[string]int       `json:"unsupported_by_extension,omitempty"`
+	Metrics                StoreMetrics         `json:"metrics"`
 }
 
 // Reader defines the read-only query seam consumed by internal/localquery.

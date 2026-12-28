@@ -6,6 +6,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"io"
 	"log/slog"
@@ -51,9 +52,12 @@ func runWithIO(
 	errOut io.Writer,
 	logOut *slog.Logger,
 ) error {
-	opts, err := parseCLIOptions(args, getenv)
+	opts, err := parseCLIOptionsTo(args, getenv, errOut)
 	if err != nil {
 		return err
+	}
+	if opts.helpRequested {
+		return nil
 	}
 	if opts.transport == "stdio" {
 		return runLocalStdio(ctx, opts, in, out, errOut, logOut)
@@ -73,6 +77,9 @@ func wireServer(args []string, getenv func(string) string, logOut *slog.Logger) 
 	opts, err := parseCLIOptions(args, getenv)
 	if err != nil {
 		return "", nil, nil, err
+	}
+	if opts.helpRequested {
+		return "", nil, nil, flag.ErrHelp
 	}
 	if opts.transport != "http" {
 		return "", nil, nil, fmt.Errorf("eshu-mcp: wireServer only wires http transport, got %q", opts.transport)

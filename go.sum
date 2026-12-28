@@ -1,5 +1,5 @@
-github.com/eshu-hq/eshu-sdk/runtimecontract v0.3.0 h1:Hzoz4/DOA8XoLOxA58HbNK1AqZTUbTggtB3ouIzwkM4=
-github.com/eshu-hq/eshu-sdk/runtimecontract v0.3.0/go.mod h1:Yxfq6VhFpXQS4LV/65cBQUknud/3QZDcGKgMRkwSoVE=
+github.com/eshu-hq/eshu-sdk/runtimecontract v0.3.1 h1:BoTiqd21DAHijbabSVp1RgX6mzbPJpehIKX5unutuFQ=
+github.com/eshu-hq/eshu-sdk/runtimecontract v0.3.1/go.mod h1:Yxfq6VhFpXQS4LV/65cBQUknud/3QZDcGKgMRkwSoVE=
 github.com/eshu-hq/eshu-sdk/wirecontract v0.3.0 h1:hgkVGRw3F0xsgAhP5Gdz2nYapKU2cKZs+1h6ar52wSg=
 github.com/eshu-hq/eshu-sdk/wirecontract v0.3.0/go.mod h1:/sMu0A7JwWLvxsFqKTQz28N/pZ0rgAN638eyUfprvfM=
 github.com/golang-jwt/jwt/v5 v5.4.0 h1:jJN4zDEjOuLrf58D7fEGYMrWDiGczMt+IavHmCc8lvM=
