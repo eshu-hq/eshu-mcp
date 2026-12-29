@@ -167,7 +167,7 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 	// (sse_limit.go): a principal at its cap is refused before any stream
 	// header is written, so the client gets a plain 429, not a dead stream.
 	if why := s.registerSession(sessionID, sess); why != sseAdmitted {
-		s.refuseSessionOverLimit(w, why)
+		s.refuseSessionOverLimit(r.Context(), w, why)
 		return
 	}
 
@@ -190,7 +190,7 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 	}
 	flusher.Flush()
 
-	s.logger.Info("sse session started", "session_id", sessionID)
+	s.logger.InfoContext(r.Context(), "sse session started", "session_id", sessionID)
 
 	// Keepalive ticker.
 	ticker := time.NewTicker(30 * time.Second)
@@ -200,7 +200,7 @@ func (s *Server) handleSSE(w http.ResponseWriter, r *http.Request) {
 	for {
 		select {
 		case <-ctx.Done():
-			s.logger.Info("sse session closed", "session_id", sessionID)
+			s.logger.InfoContext(ctx, "sse session closed", "session_id", sessionID)
 			return
 		case msg, ok := <-sess.ch:
 			if !ok {
@@ -379,9 +379,12 @@ func (s *Server) authenticatedTransportHandler(staticMethod string, next http.Ha
 		}
 		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
 		wrapped.ServeHTTP(rec, r)
-		if rec.status == http.StatusUnauthorized || rec.status == http.StatusForbidden {
-			s.logger.Warn("mcp transport request denied",
-				"method", method, "status", rec.status, "path", r.URL.Path)
+		if rec.status == http.StatusUnauthorized || rec.status == http.StatusForbidden || rec.status == http.StatusServiceUnavailable {
+			s.metrics.RecordTransportAuthDenied(r.Context(), method, authDenyReason(rec.status))
+			if rec.status == http.StatusUnauthorized || rec.status == http.StatusForbidden {
+				s.logger.WarnContext(r.Context(), "mcp transport request denied",
+					"method", method, "status", rec.status, "path", r.URL.Path)
+			}
 		}
 	}
 }
@@ -416,6 +419,8 @@ func (w *statusRecorder) Flush() {
 		flusher.Flush()
 	}
 }
+
+func (w *statusRecorder) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 // knownMCPMethods bounds the "method" label in the denial log. An unknown or
 // unparsable method is labeled "other"/"unknown" rather than passed through

@@ -84,10 +84,11 @@ func TestWireServerE2EEnvBootsAndServesDiscovery(t *testing.T) {
 		"ESHU_AUTH_RESOURCE_URI":          "http://127.0.0.1:8080",
 		"ESHU_AUTH_AUTHORIZATION_SERVERS": "http://mock-oidc-idp:8080",
 	})
-	_, server, extra, err := wireServer([]string{"--core-base-url", "https://core:8443"}, getenv, quietLogger())
+	_, server, extra, cleanup, err := wireServer([]string{"--core-base-url", "https://core:8443"}, getenv, quietLogger())
 	if err != nil {
 		t.Fatalf("wireServer() error = %v, want the E2E-env boot to wire", err)
 	}
+	t.Cleanup(cleanup)
 	mux := server.Handler(extra)
 
 	// The scripted OAuth flow starts here: credential-less initialize must
@@ -128,10 +129,11 @@ func TestWireServerScopedFileOnlyDeniesHeaderless(t *testing.T) {
 	getenv := e2eEnvGetter(map[string]string{
 		"ESHU_SCOPED_TOKENS_FILE": "/run/secrets/tokens.json",
 	})
-	_, server, extra, err := wireServer([]string{"--core-base-url", "https://core:8443"}, getenv, quietLogger())
+	_, server, extra, cleanup, err := wireServer([]string{"--core-base-url", "https://core:8443"}, getenv, quietLogger())
 	if err != nil {
 		t.Fatalf("wireServer() error = %v, want the scoped-file boot to wire", err)
 	}
+	t.Cleanup(cleanup)
 	mux := server.Handler(extra)
 	anon := httptest.NewRequest(http.MethodPost, "/mcp/message", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"ping"}`))
 	anonRec := httptest.NewRecorder()
@@ -153,7 +155,7 @@ func TestWireServerScopedFileOnlyDeniesHeaderless(t *testing.T) {
 // level too, so a gate regression fails here even if run() changes shape.
 func TestWireServerRefusesBootWithoutPosture(t *testing.T) {
 	getenv := e2eEnvGetter(map[string]string{})
-	_, _, _, err := wireServer([]string{"--core-base-url", "https://core:8443"}, getenv, quietLogger())
+	_, _, _, _, err := wireServer([]string{"--core-base-url", "https://core:8443"}, getenv, quietLogger())
 	if err == nil || !strings.Contains(err.Error(), "credential posture") {
 		t.Fatalf("wireServer() error = %v, want the no-credential-posture refusal", err)
 	}

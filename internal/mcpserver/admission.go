@@ -32,6 +32,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/eshu-hq/eshu-mcp/internal/telemetry"
 	"github.com/eshu-hq/eshu-sdk/wirecontract/httpwire"
 )
 
@@ -111,8 +112,9 @@ type admissionEntry struct {
 // concurrent use. Concurrent first requests for one credential may each probe
 // core; the answers agree and the cost is bounded by the cache TTL.
 type Admission struct {
-	prober AdmissionProber
-	logger *slog.Logger
+	prober  AdmissionProber
+	logger  *slog.Logger
+	metrics *telemetry.Metrics
 
 	now          func() time.Time
 	positiveTTL  time.Duration
@@ -144,6 +146,15 @@ func NewAdmission(prober AdmissionProber, logger *slog.Logger) *Admission {
 	}
 }
 
+// WithMetrics attaches OpenTelemetry admission outcome counters to a and
+// returns a for chaining.
+func (a *Admission) WithMetrics(m *telemetry.Metrics) *Admission {
+	if a != nil {
+		a.metrics = m
+	}
+	return a
+}
+
 // Stats returns the outcome counters.
 func (a *Admission) Stats() AdmissionStats {
 	return AdmissionStats{
@@ -173,6 +184,7 @@ func needsAdmission(principal string) bool {
 func (a *Admission) admit(ctx context.Context, principal, authHeader string) admissionDecision {
 	if cached, ok := a.lookup(principal); ok {
 		a.cacheHit.Add(1)
+		a.metrics.RecordAdmissionDecision(ctx, "cache_hit")
 		return cached
 	}
 	probeCtx, cancel := context.WithTimeout(ctx, a.probeTimeout)
@@ -194,14 +206,17 @@ func (a *Admission) admit(ctx context.Context, principal, authHeader string) adm
 	switch decision.kind {
 	case admissionAdmitted:
 		a.admitted.Add(1)
+		a.metrics.RecordAdmissionDecision(ctx, "admitted")
 		a.store(principal, decision, a.positiveTTL)
 	case admissionDenied:
 		a.denied.Add(1)
+		a.metrics.RecordAdmissionDecision(ctx, "denied")
 		a.store(principal, decision, a.negativeTTL)
-		a.log(slog.LevelWarn, "mcp forwarded credential denied by core", "outcome", "denied", "core_status", status)
+		a.logContext(ctx, slog.LevelWarn, "mcp forwarded credential denied by core", "outcome", "denied", "core_status", status)
 	default:
 		a.unavailable.Add(1)
-		a.log(slog.LevelWarn, "mcp forwarded credential not admitted: core admission unavailable",
+		a.metrics.RecordAdmissionDecision(ctx, "unavailable")
+		a.logContext(ctx, slog.LevelWarn, "mcp forwarded credential not admitted: core admission unavailable",
 			"outcome", "unavailable", "core_status", status, "probe_failed", err != nil)
 	}
 	return decision
@@ -255,9 +270,12 @@ func (a *Admission) makeRoomLocked(now time.Time) {
 	}
 }
 
-func (a *Admission) log(level slog.Level, msg string, args ...any) {
+func (a *Admission) logContext(ctx context.Context, level slog.Level, msg string, args ...any) {
 	if a.logger != nil {
-		a.logger.Log(context.Background(), level, msg, args...)
+		if ctx == nil {
+			ctx = context.Background()
+		}
+		a.logger.Log(ctx, level, msg, args...)
 	}
 }
 

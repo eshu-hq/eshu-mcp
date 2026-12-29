@@ -5,6 +5,7 @@ package readcontract
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -29,6 +30,8 @@ import (
 const (
 	admissionProbePath  = "/api/v0/capabilities"
 	admissionProbeQuery = "limit=1"
+	readinessProbePath  = "/readyz"
+	healthProbePath     = "/health"
 )
 
 // ProbeAdmission asks core whether it admits one credential. It sends a single
@@ -62,6 +65,50 @@ func (c *Client) ProbeAdmission(ctx context.Context, authHeader string) (status 
 		}
 	}()
 	return resp.StatusCode, resp.Header.Get("WWW-Authenticate"), nil
+}
+
+// ProbeReadiness checks whether core is reachable and ready without sending
+// any caller credential or leaking response bodies. It probes GET /readyz and
+// falls back to GET /health only when core returns 404 Not Found.
+func (c *Client) ProbeReadiness(ctx context.Context) error {
+	status, err := c.probePublicPath(ctx, readinessProbePath)
+	if err != nil {
+		return errors.New("readcontract: core readiness probe unreachable")
+	}
+	if status >= 200 && status <= 299 {
+		return nil
+	}
+	if status == http.StatusNotFound {
+		fallbackStatus, fallbackErr := c.probePublicPath(ctx, healthProbePath)
+		if fallbackErr != nil {
+			return errors.New("readcontract: core readiness probe unreachable")
+		}
+		if fallbackStatus >= 200 && fallbackStatus <= 299 {
+			return nil
+		}
+		return fmt.Errorf("readcontract: core readiness probe answered HTTP %d", fallbackStatus)
+	}
+	return fmt.Errorf("readcontract: core readiness probe answered HTTP %d", status)
+}
+
+func (c *Client) probePublicPath(ctx context.Context, path string) (int, error) {
+	target := strings.TrimRight(c.cfg.BaseURL, "/") + path
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target, nil)
+	if err != nil {
+		return 0, err
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	defer func() {
+		_, derr := io.Copy(io.Discard, io.LimitReader(resp.Body, probeDrainBytes))
+		cerr := resp.Body.Close()
+		if derr != nil || cerr != nil {
+			return
+		}
+	}()
+	return resp.StatusCode, nil
 }
 
 // probeDrainBytes bounds how much of a probe response is read before the body

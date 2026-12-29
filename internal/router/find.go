@@ -21,6 +21,9 @@ import (
 	"strings"
 
 	registry "github.com/eshu-hq/eshu-mcp"
+	"github.com/eshu-hq/eshu-mcp/internal/telemetry"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 )
 
 // Request bounds for find_tool. The MCP transport has no body cap and a
@@ -142,19 +145,27 @@ type findResponse struct {
 // answers mcp_router_ranker_unavailable, exactly as core answers on a
 // ranker-less server.
 func (e *Engine) Find(ctx context.Context, req Request, args map[string]any) ToolResult {
+	ctx, span := telemetry.Tracer(e.tracerProvider).Start(ctx, telemetry.SpanMCPRouterFind)
+	defer span.End()
+
 	if errs, truncated := ValidateArgumentsDetail(toolSchema(FindToolName), args); len(errs) != 0 {
+		span.SetAttributes(attribute.String("mcp.router.outcome", "invalid_arguments"))
 		return invalidArgumentsResult(FindToolName, errs, truncated)
 	}
 	if errs, truncated := boundFindRequest(args); len(errs) != 0 {
+		span.SetAttributes(attribute.String("mcp.router.outcome", "invalid_arguments"))
 		return invalidArgumentsResult(FindToolName, errs, truncated)
 	}
 	q := parseQuery(args)
 	if q.Name == "" && q.Intent == "" {
+		span.SetAttributes(attribute.String("mcp.router.outcome", "invalid_arguments"))
 		return invalidArgumentsResult(FindToolName, []FieldError{{Path: "intent", Keyword: "minLength", Message: "must not be blank (provide intent or exact tool name)"}}, false)
 	}
 	allowed := e.allowedFunc(e.rankable(req.Visible))
 	if q.Name != "" {
+		span.SetAttributes(attribute.String("mcp.router.lookup_mode", "exact_name"))
 		if !allowed(q.Name) {
+			span.SetAttributes(attribute.String("mcp.router.outcome", "unknown_tool"))
 			return errorResult("mcp_router_unknown_tool", "no registered tool is named "+q.Name,
 				map[string]any{"tool": q.Name, "suggestions": e.closestAllowedNames(q.Name, allowed)})
 		}
@@ -167,6 +178,10 @@ func (e *Engine) Find(ctx context.Context, req Request, args map[string]any) Too
 		if cost == "" {
 			cost = "high"
 		}
+		span.SetAttributes(
+			attribute.String("mcp.router.outcome", "ok"),
+			attribute.Int("mcp.router.candidates", 1),
+		)
 		return jsonResult(findResponse{
 			Candidates: []candidateView{e.view(Candidate{
 				Name:        tool.Name,
@@ -177,7 +192,10 @@ func (e *Engine) Find(ctx context.Context, req Request, args map[string]any) Too
 			}, ResolveToolReadiness(tool.Name, snap))},
 		}, false)
 	}
+	span.SetAttributes(attribute.String("mcp.router.lookup_mode", "rank"))
 	if e.ranker == nil {
+		span.SetAttributes(attribute.String("mcp.router.outcome", "ranker_unavailable"))
+		span.SetStatus(codes.Error, "ranker_unavailable")
 		return errorResult("mcp_router_ranker_unavailable", "find_tool has no ranker configured on this server", nil)
 	}
 
@@ -195,7 +213,9 @@ func (e *Engine) Find(ctx context.Context, req Request, args map[string]any) Too
 	// the ranker can key its index on it; allowed carries the per-call filter.
 	ranked, err := e.ranker.Rank(ctx, rankQuery, req.Visible, allowed)
 	if err != nil {
-		e.logger.Warn("mcp router: ranker failed", "error", err)
+		span.SetAttributes(attribute.String("mcp.router.outcome", "rank_failed"))
+		span.SetStatus(codes.Error, "rank_failed")
+		e.logger.WarnContext(ctx, "mcp router: ranker failed", "error", err)
 		return errorResult("mcp_router_rank_failed", "find_tool could not rank tools: "+err.Error(), nil)
 	}
 
@@ -226,6 +246,10 @@ func (e *Engine) Find(ctx context.Context, req Request, args map[string]any) Too
 	if len(views) > q.Limit {
 		views = views[:q.Limit]
 	}
+	span.SetAttributes(
+		attribute.String("mcp.router.outcome", "ok"),
+		attribute.Int("mcp.router.candidates", len(views)),
+	)
 	return jsonResult(findResponse{Candidates: views}, false)
 }
 

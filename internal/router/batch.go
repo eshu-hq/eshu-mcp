@@ -10,6 +10,10 @@ import (
 	"sync"
 
 	"github.com/eshu-hq/eshu-mcp/internal/readcontract"
+	"github.com/eshu-hq/eshu-mcp/internal/telemetry"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 const (
@@ -43,11 +47,16 @@ type batchResponse struct {
 // preserves original input order with partial failure isolation, and enforces
 // per-call and aggregate response byte budgets (64 KiB by default).
 func (e *Engine) BatchCall(ctx context.Context, req Request, args map[string]any) ToolResult {
+	ctx, span := telemetry.Tracer(e.tracerProvider).Start(ctx, telemetry.SpanMCPRouterBatch)
+	defer span.End()
+
 	if errs, truncated := ValidateArgumentsDetail(toolSchema(BatchCallToolName), args); len(errs) != 0 {
+		span.SetAttributes(attribute.String("mcp.router.outcome", "invalid_arguments"))
 		return invalidArgumentsResult(BatchCallToolName, errs, truncated)
 	}
 	rawCalls, ok := asSlice(args["calls"])
 	if !ok || len(rawCalls) < 1 {
+		span.SetAttributes(attribute.String("mcp.router.outcome", "invalid_arguments"))
 		return invalidArgumentsResult(BatchCallToolName, []FieldError{{
 			Path:    "calls",
 			Keyword: "minItems",
@@ -55,6 +64,7 @@ func (e *Engine) BatchCall(ctx context.Context, req Request, args map[string]any
 		}}, false)
 	}
 	if len(rawCalls) > MaxBatchCalls {
+		span.SetAttributes(attribute.String("mcp.router.outcome", "invalid_arguments"))
 		return invalidArgumentsResult(BatchCallToolName, []FieldError{{
 			Path:    "calls",
 			Keyword: "maxItems",
@@ -66,6 +76,7 @@ func (e *Engine) BatchCall(ctx context.Context, req Request, args map[string]any
 	for i, raw := range rawCalls {
 		obj, isObj := asObject(raw)
 		if !isObj {
+			span.SetAttributes(attribute.String("mcp.router.outcome", "invalid_arguments"))
 			return invalidArgumentsResult(BatchCallToolName, []FieldError{{
 				Path:    fmt.Sprintf("calls[%d]", i),
 				Keyword: "type",
@@ -74,6 +85,7 @@ func (e *Engine) BatchCall(ctx context.Context, req Request, args map[string]any
 		}
 		name, isStr := obj["name"].(string)
 		if !isStr {
+			span.SetAttributes(attribute.String("mcp.router.outcome", "invalid_arguments"))
 			return invalidArgumentsResult(BatchCallToolName, []FieldError{{
 				Path:    fmt.Sprintf("calls[%d].name", i),
 				Keyword: "type",
@@ -91,6 +103,7 @@ func (e *Engine) BatchCall(ctx context.Context, req Request, args map[string]any
 		items[i] = batchCallItem{name: name, arguments: callArgs}
 	}
 
+	span.SetAttributes(attribute.Int("mcp.router.batch_size", len(items)))
 	results := make([]batchItemResult, len(items))
 	sem := make(chan struct{}, MaxBatchCalls)
 	var wg sync.WaitGroup
@@ -105,7 +118,7 @@ func (e *Engine) BatchCall(ctx context.Context, req Request, args map[string]any
 	}
 	wg.Wait()
 
-	return e.finalizeBatchResponse(batchResponse{Results: results})
+	return e.finalizeBatchResponse(ctx, span, batchResponse{Results: results})
 }
 
 func (e *Engine) executeBatchItem(ctx context.Context, req Request, idx int, item batchCallItem) batchItemResult {
@@ -154,14 +167,16 @@ func (e *Engine) executeBatchItem(ctx context.Context, req Request, idx int, ite
 	}
 }
 
-func (e *Engine) finalizeBatchResponse(resp batchResponse) ToolResult {
+func (e *Engine) finalizeBatchResponse(ctx context.Context, span trace.Span, resp batchResponse) ToolResult {
 	budget := e.batchResponseByteBudget
 	res := jsonResult(resp, false)
 	if budget <= 0 {
+		span.SetAttributes(attribute.String("mcp.router.outcome", "ok"))
 		return res
 	}
 	totalBytes := marshaledJSONSize(res)
 	if totalBytes <= budget {
+		span.SetAttributes(attribute.String("mcp.router.outcome", "ok"))
 		return res
 	}
 
@@ -201,7 +216,8 @@ func (e *Engine) finalizeBatchResponse(resp batchResponse) ToolResult {
 	}
 
 	if totalBytes <= budget && evictedCount < len(resp.Results) {
-		e.logger.Info("mcp router: batch_call_tools response truncated to fit budget",
+		span.SetAttributes(attribute.String("mcp.router.outcome", "truncated"))
+		e.logger.InfoContext(ctx, "mcp router: batch_call_tools response truncated to fit budget",
 			"calls", len(resp.Results),
 			"evicted_calls", evictedCount,
 			"emitted_bytes", totalBytes,
@@ -210,7 +226,9 @@ func (e *Engine) finalizeBatchResponse(resp batchResponse) ToolResult {
 		return res
 	}
 
-	e.logger.Warn("mcp router: batch_call_tools response over aggregate budget",
+	span.SetAttributes(attribute.String("mcp.router.outcome", "over_budget"))
+	span.SetStatus(codes.Error, "over_budget")
+	e.logger.WarnContext(ctx, "mcp router: batch_call_tools response over aggregate budget",
 		"calls", len(resp.Results),
 		"budget_bytes", budget,
 	)

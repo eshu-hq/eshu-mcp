@@ -33,7 +33,7 @@ func TestWireServerResponseByteBudgetWiring(t *testing.T) {
 			"ESHU_MCP_TOOL_SURFACE":        "full",
 			dispatch.ResponseByteBudgetEnv: budgetEnv,
 		}
-		_, server, extra, err := wireServer(
+		_, server, extra, cleanup, err := wireServer(
 			[]string{"--core-base-url", core.URL},
 			func(k string) string { return env[k] },
 			quietLogger(),
@@ -41,6 +41,7 @@ func TestWireServerResponseByteBudgetWiring(t *testing.T) {
 		if err != nil {
 			t.Fatalf("wireServer(budget=%q) error = %v", budgetEnv, err)
 		}
+		t.Cleanup(cleanup)
 		mux := server.Handler(extra)
 		body := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"get_capability_catalog","arguments":{}}}`
 		req := httptest.NewRequest(http.MethodPost, "/mcp/message", strings.NewReader(body))

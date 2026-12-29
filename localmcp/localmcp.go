@@ -16,6 +16,7 @@ import (
 	"github.com/eshu-hq/eshu-mcp/internal/localquery"
 	"github.com/eshu-hq/eshu-mcp/internal/localsqlite"
 	"github.com/eshu-hq/eshu-mcp/internal/localstdio"
+	"github.com/eshu-hq/eshu-mcp/internal/telemetry"
 	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
@@ -176,7 +177,7 @@ func ServeStdio(ctx context.Context, cfg Config, in io.Reader, out io.Writer) er
 
 	logger := cfg.Logger
 	if logger == nil {
-		logger = slog.New(slog.NewJSONHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelInfo}))
+		logger = telemetry.NewLogger(os.Stderr)
 	}
 
 	serverName := strings.TrimSpace(cfg.ServerName)
@@ -191,7 +192,7 @@ func ServeStdio(ctx context.Context, cfg Config, in io.Reader, out io.Writer) er
 	reader := newManagedLocalReader(identity, cfg.RefreshIndex, cfg.RemediationHint, logger)
 	defer func() {
 		if closeErr := reader.Close(); closeErr != nil {
-			logger.Warn("close local sqlite reader failed", "error", closeErr)
+			logger.WarnContext(ctx, "close local sqlite reader failed", "error", closeErr)
 		}
 	}()
 
@@ -217,7 +218,7 @@ func ServeStdio(ctx context.Context, cfg Config, in io.Reader, out io.Writer) er
 	}
 
 	srv := localstdio.NewServer(querySvc, serverOpts...)
-	logger.Info("localmcp stdio serving",
+	logger.InfoContext(ctx, "localmcp stdio serving",
 		"server_name", serverName,
 		"worktree_root", identity.WorktreeRoot,
 		"worktree_id", identity.WorktreeID,
@@ -229,7 +230,7 @@ func ServeStdio(ctx context.Context, cfg Config, in io.Reader, out io.Writer) er
 	)
 	defer func() {
 		snap := srv.MetricsSnapshot()
-		logger.Info("localmcp stdio stopped",
+		logger.InfoContext(ctx, "localmcp stdio stopped",
 			"server_name", serverName,
 			"calls_total", snap.CallsTotal,
 			"errors_total", snap.ErrorsTotal,

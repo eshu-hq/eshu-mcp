@@ -24,7 +24,11 @@ import (
 
 	"github.com/eshu-hq/eshu-mcp/internal/fields"
 	"github.com/eshu-hq/eshu-mcp/internal/readcontract"
+	"github.com/eshu-hq/eshu-mcp/internal/telemetry"
 	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // Options tunes one dispatch.
@@ -34,6 +38,12 @@ type Options struct {
 	// ResponseByteBudget caps the rendered result; zero or negative disables
 	// the guard. Tests override it to exercise the boundary.
 	ResponseByteBudget int
+	// Metrics records closed-vocabulary OTEL/Prometheus tool call, response
+	// byte, over-budget, and duration metrics when non-nil.
+	Metrics *telemetry.Metrics
+	// TracerProvider supplies the tracer for mcp.tool.dispatch spans. Nil uses
+	// the global OpenTelemetry TracerProvider.
+	TracerProvider trace.TracerProvider
 }
 
 // DefaultOptions seeds a dispatch with the pinned census bounds: the 30s
@@ -65,10 +75,29 @@ const (
 // verbatim, and returns the parsed result, or the typed error the transport
 // renders.
 func Dispatch(ctx context.Context, client *readcontract.Client, toolName string, args map[string]any, authHeader string, logger *slog.Logger, options Options) (*Result, error) {
+	started := time.Now()
+	boundedTool := boundedToolLabel(toolName)
+	ctx, span := telemetry.Tracer(options.TracerProvider).Start(ctx, telemetry.SpanMCPToolDispatch,
+		trace.WithAttributes(attribute.String("mcp.tool.name", boundedTool)),
+	)
+	defer span.End()
+
 	result, err := runDispatch(ctx, client, toolName, args, authHeader, logger, options)
 	outcome := classifyOutcome(toolName, result, err)
+	span.SetAttributes(attribute.String("mcp.tool.outcome", outcome))
+	if outcome != outcomeOK && outcome != outcomePartialTimeout {
+		span.SetStatus(codes.Error, outcome)
+	}
+	options.Metrics.RecordToolCall(ctx, boundedTool, outcome, time.Since(started))
+	if errors.Is(err, readcontract.ErrOverBudget) {
+		options.Metrics.RecordResponseOverBudget(ctx, boundedTool)
+		var over *readcontract.OverBudgetError
+		if errors.As(err, &over) && over.Budget > 0 {
+			options.Metrics.RecordResponseBytes(ctx, boundedTool, over.Budget+1)
+		}
+	}
 	if logger != nil {
-		logger.Debug("mcp tool dispatch ended", "tool", toolName, "outcome", outcome)
+		logger.DebugContext(ctx, "mcp tool dispatch ended", "tool", boundedTool, "outcome", outcome)
 	}
 	return result, err
 }
@@ -100,10 +129,25 @@ func classifyOutcome(toolName string, result *Result, err error) string {
 	if result != nil && result.IsError && isOverBudget(result) {
 		return outcomeOverBudget
 	}
+	if result != nil && isPartialTimeout(toolName, result) {
+		return outcomePartialTimeout
+	}
 	if result != nil && result.IsError {
 		return outcomeError
 	}
 	return outcomeOK
+}
+
+func isPartialTimeout(toolName string, result *Result) bool {
+	if toolName != partialCapableToolName || result == nil || result.Envelope == nil {
+		return false
+	}
+	data, ok := result.Envelope.Data.(map[string]any)
+	if !ok {
+		return false
+	}
+	marked, ok := data["deadline_truncated"].(bool)
+	return ok && marked
 }
 
 // routeRefusedError marks a route-builder refusal (anything ResolveRoute
@@ -141,7 +185,7 @@ func runDispatch(
 	bound := func(result *Result) *Result {
 		result.Shape = mode
 		result.callShaping = shaping
-		return applyResponseBudget(result, toolName, options.ResponseByteBudget, logger)
+		return applyResponseBudgetWithMetrics(ctx, result, toolName, options.ResponseByteBudget, logger, options.Metrics)
 	}
 
 	route, err := ResolveRoute(toolName, routeArgs)
@@ -160,7 +204,7 @@ func runDispatch(
 	defer cancel()
 
 	if logger != nil {
-		logger.Debug("dispatch tool", "tool", toolName, "method", route.Method, "path", route.Path)
+		logger.DebugContext(dispatchCtx, "dispatch tool", "tool", boundedToolLabel(toolName), "method", route.Method, "path", route.Path)
 	}
 
 	if err := dispatchCtx.Err(); err != nil {
@@ -204,8 +248,8 @@ func runDispatch(
 		// so an envelope-shaped redirect body logs too, and an operator
 		// can find the route builder that produced it.
 		if logger != nil {
-			logger.Warn("mcp tool dispatch got a redirect, not a handler answer",
-				"tool", toolName, "status", status, "path", route.Path)
+			logger.WarnContext(dispatchCtx, "mcp tool dispatch got a redirect, not a handler answer",
+				"tool", boundedToolLabel(toolName), "status", status, "path", route.Path)
 		}
 	}
 
@@ -215,7 +259,7 @@ func runDispatch(
 			if envelope.Error == nil && retryInfo.attempts > 0 {
 				envelope = annotateRawBudgetRetryEnvelope(toolName, envelope, retryInfo)
 				if logger != nil {
-					logger.Info("mcp tool response raw-budget limit retry",
+					logger.InfoContext(dispatchCtx, "mcp tool response raw-budget limit retry",
 						"tool", boundedToolLabel(toolName),
 						"requested_limit", retryInfo.requestedLimit,
 						"effective_limit", retryInfo.effectiveLimit,
@@ -236,7 +280,7 @@ func runDispatch(
 	if !dispatchStatusSucceeded(status) {
 		if status == http.StatusBadRequest {
 			if logger != nil {
-				logger.Debug("mcp tool dispatch wrapped non-canonical HTTP 400 body",
+				logger.DebugContext(dispatchCtx, "mcp tool dispatch wrapped non-canonical HTTP 400 body",
 					"tool", boundedToolLabel(toolName), "path", route.Path)
 			}
 			envelope := synthesizeBadRequestEnvelope(toolName, raw)

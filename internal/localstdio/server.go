@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/eshu-hq/eshu-mcp/internal/telemetry"
 	"github.com/eshu-hq/eshu-sdk/wirecontract"
 	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
@@ -124,7 +125,7 @@ func NewServer(exec QueryExecutor, opts ...Option) *Server {
 		shape:         resultshape.Structured,
 		compact:       true,
 		byteBudget:    DefaultResponseByteBudget,
-		logger:        slog.New(slog.NewJSONHandler(os.Stderr, nil)),
+		logger:        telemetry.NewLogger(os.Stderr),
 		serverName:    "eshu-mcp",
 		serverVersion: "dev",
 		instructions:  DefaultServerInstructions,
