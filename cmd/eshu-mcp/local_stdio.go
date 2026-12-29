@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/eshu-hq/eshu-mcp/internal/telemetry"
 	"github.com/eshu-hq/eshu-mcp/localmcp"
 	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
@@ -225,7 +226,7 @@ func runLocalStdio(
 		if errOut == nil {
 			errOut = os.Stderr
 		}
-		logger = slog.New(slog.NewJSONHandler(errOut, &slog.HandlerOptions{Level: slog.LevelInfo}))
+		logger = telemetry.NewLogger(errOut)
 	}
 
 	indexerBin := resolveIndexerBinary(opts.indexerBinary, "", exec.LookPath)

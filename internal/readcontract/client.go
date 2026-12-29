@@ -13,6 +13,11 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	sdkotel "github.com/eshu-hq/eshu-sdk/otel"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
 )
 
 const (
@@ -89,6 +94,14 @@ type Config struct {
 	Timeout time.Duration
 	// ResponseByteBudget caps a single response body.
 	ResponseByteBudget int
+	// TracerProvider optionally overrides the OpenTelemetry tracer provider
+	// used by the instrumented outbound HTTP transport. Nil uses the global
+	// provider; W3C traceparent and tracestate headers are always propagated.
+	TracerProvider trace.TracerProvider
+	// MeterProvider optionally overrides the OpenTelemetry meter provider
+	// used by the instrumented outbound HTTP transport. Nil uses the global
+	// provider.
+	MeterProvider metric.MeterProvider
 }
 
 // DefaultConfig returns the pinned census bounds for one core origin.
@@ -124,15 +137,37 @@ func NewClient(cfg Config) (*Client, error) {
 	if strings.TrimSpace(cfg.BaseURL) == "" {
 		return nil, errors.New("readcontract: BaseURL must not be empty")
 	}
-	return &Client{
-		cfg: cfg,
-		http: &http.Client{
-			Timeout: cfg.Timeout,
-			CheckRedirect: func(*http.Request, []*http.Request) error {
-				return http.ErrUseLastResponse
-			},
+	transportOpts := []otelhttp.Option{
+		otelhttp.WithFilter(shouldTraceCoreRequest),
+	}
+	if cfg.TracerProvider != nil {
+		transportOpts = append(transportOpts, otelhttp.WithTracerProvider(cfg.TracerProvider))
+	}
+	if cfg.MeterProvider != nil {
+		transportOpts = append(transportOpts, otelhttp.WithMeterProvider(cfg.MeterProvider))
+	}
+	baseClient := &http.Client{
+		Timeout: cfg.Timeout,
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
 		},
+	}
+	return &Client{
+		cfg:  cfg,
+		http: sdkotel.NewHTTPClient(baseClient, transportOpts...),
 	}, nil
+}
+
+func shouldTraceCoreRequest(r *http.Request) bool {
+	if r == nil || r.URL == nil {
+		return false
+	}
+	switch r.URL.Path {
+	case readinessProbePath, healthProbePath:
+		return false
+	default:
+		return true
+	}
 }
 
 // RawRequest is one dispatch request: the resolved method, path, query, and

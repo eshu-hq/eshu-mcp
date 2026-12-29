@@ -122,7 +122,7 @@ func edgeAuthMiddleware(sharedKey, unrecognizedChallenge, postMatchChallenge str
 			if strings.TrimSpace(header) == "" {
 				writeUnauthorizedWithChallenge(w, r, unrecognizedChallenge)
 				if logger != nil {
-					logger.Warn("mcp transport request without credential refused",
+					logger.WarnContext(r.Context(), "mcp transport request without credential refused",
 						"method", r.Method, "path", r.URL.Path)
 				}
 				return
@@ -153,7 +153,7 @@ func edgeAuthMiddleware(sharedKey, unrecognizedChallenge, postMatchChallenge str
 					// Outcome on every denial return. Method/path stay on
 					// the line: the E2E scraper reads named keys, and the
 					// operator keeps the request context.
-					logger.Warn("oidc bearer token denied", "iss", iss, "outcome", outcome,
+					logger.WarnContext(r.Context(), "oidc bearer token denied", "iss", iss, "outcome", outcome,
 						"method", r.Method, "path", r.URL.Path)
 				}
 				return

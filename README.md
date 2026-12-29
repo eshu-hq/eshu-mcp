@@ -180,6 +180,7 @@ when using `--hosted` with a custom listener port.
 | [Guides](docs/guides/README.md) | Operate, auth setup, and troubleshooting, step by step |
 | [Concepts](docs/concepts/README.md) | Where this sits, how a tool call travels, surfaces and result shapes |
 | [Configuration reference](docs/reference/configuration.md) | Every flag and env var, and the three ways to give it a credential |
+| [Telemetry reference](docs/reference/telemetry.md) | `/metrics`, `/readyz`, `eshu_dp_mcp_*` metrics, traces, canonical JSON logs, and stdio purity |
 | [Architecture](docs/architecture/README.md) | Place in Eshu, components, and stack |
 | [Diagrams](docs/diagrams/README.md) | Every diagram, with captions and text versions |
 | [Operating: SSE session limits](docs/operations.md) | Session caps, refusal shape, and what to watch — read before a shared-key deploy |

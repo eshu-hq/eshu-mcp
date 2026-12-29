@@ -18,6 +18,7 @@ import (
 	"sync"
 
 	registry "github.com/eshu-hq/eshu-mcp"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // Host is the router state one MCP server embeds. It builds the Engine on
@@ -33,6 +34,8 @@ type Host struct {
 	NewRanker RankerBuilder
 	// Readiness supplies per-principal collector-readiness badges for find_tool.
 	Readiness ReadinessProvider
+	// TracerProvider supplies the tracer for mcp.router.* spans.
+	TracerProvider trace.TracerProvider
 
 	// logger is the Prepare-supplied logger the ranker increment will use.
 	// It stays nil until the first Prepare call.
@@ -72,6 +75,9 @@ func (h *Host) Serve(ctx context.Context, newConfig func() Config, req Request, 
 		}
 		if cfg.Readiness == nil {
 			cfg.Readiness = h.Readiness
+		}
+		if cfg.TracerProvider == nil {
+			cfg.TracerProvider = h.TracerProvider
 		}
 		h.engine = NewEngine(cfg)
 	})

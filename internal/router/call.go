@@ -21,6 +21,9 @@ import (
 	"sort"
 
 	registry "github.com/eshu-hq/eshu-mcp"
+	"github.com/eshu-hq/eshu-mcp/internal/telemetry"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 )
 
 // maxSuggestions caps the closest registered names an unknown target gets.
@@ -43,7 +46,11 @@ const MaxToolNameBytes = 128
 // Dispatcher's value and error untouched so the root renders it exactly like
 // a direct tools/call.
 func (e *Engine) Call(ctx context.Context, req Request, args map[string]any) CallOutcome {
+	ctx, span := telemetry.Tracer(e.tracerProvider).Start(ctx, telemetry.SpanMCPRouterCall)
+	defer span.End()
+
 	if errs, truncated := ValidateArgumentsDetail(toolSchema(CallToolName), args); len(errs) != 0 {
+		span.SetAttributes(attribute.String("mcp.router.outcome", "invalid_arguments"))
 		return CallOutcome{Result: invalidArgumentsResult(CallToolName, errs, truncated)}
 	}
 	name, ok := args["name"].(string)
@@ -51,20 +58,25 @@ func (e *Engine) Call(ctx context.Context, req Request, args map[string]any) Cal
 		name = ""
 	}
 	if len(name) > MaxToolNameBytes {
+		span.SetAttributes(attribute.String("mcp.router.outcome", "invalid_arguments"))
 		return CallOutcome{Result: invalidArgumentsResult(CallToolName, []FieldError{{
 			Path: "name", Keyword: "maxLength", Message: fmt.Sprintf("must be at most %d bytes", MaxToolNameBytes),
 		}}, false)}
 	}
+	boundedTool := telemetry.BoundedToolLabel(name)
+	span.SetAttributes(attribute.String("mcp.tool.name", boundedTool))
 	arguments, _ := asObject(args["arguments"])
 	out := CallOutcome{Target: name}
 
 	if refusedTargets[name] {
+		span.SetAttributes(attribute.String("mcp.router.outcome", "refused"))
 		out.Result = errorResult("mcp_router_refused", "call_tool cannot run "+name,
 			map[string]any{"tool": name, "reason": "recursive_target"})
 		return out
 	}
 	tool, registered := e.registry[name]
 	if !registered {
+		span.SetAttributes(attribute.String("mcp.router.outcome", "unknown_tool"))
 		out.Result = errorResult("mcp_router_unknown_tool", "no registered tool is named "+name,
 			map[string]any{"tool": name, "suggestions": e.closestNames(name)})
 		return out
@@ -77,12 +89,19 @@ func (e *Engine) Call(ctx context.Context, req Request, args map[string]any) Cal
 	}
 	arguments = CanonicalizeEnumArguments(tool.InputSchema, arguments)
 	if errs, truncated := ValidateArgumentsDetail(tool.InputSchema, arguments); len(errs) != 0 {
+		span.SetAttributes(attribute.String("mcp.router.outcome", "invalid_arguments"))
 		out.Result = targetInvalidArgumentsResult(name, errs, truncated, tool.InputSchema)
 		return out
 	}
 
 	out.Dispatched = true
 	out.Value, out.Err = req.Dispatch(ctx, name, arguments)
+	if out.Err != nil {
+		span.SetAttributes(attribute.String("mcp.router.outcome", "dispatch_error"))
+		span.SetStatus(codes.Error, "dispatch_error")
+	} else {
+		span.SetAttributes(attribute.String("mcp.router.outcome", "dispatched"))
+	}
 	return out
 }
 

@@ -24,32 +24,46 @@ For the full stack, core included, use
 [eshu-deploy](https://github.com/eshu-hq/eshu-deploy). This repo alone
 doesn't deploy the core.
 
-## Step 2: check health
+## Step 2: check health, readiness, and metrics
 
-Both health endpoints are public, so probes need no token:
+All four operational endpoints are public and uninstrumented, so probes
+and scrapers need no token:
 
 - `GET /health` returns `200` with `{"status":"ok"}`. Use it as your
   liveness probe.
+- `GET /readyz` checks that the embedded tool registry loaded and that
+  `eshu-api` answers its readiness check (`200` ready, `503` not ready).
+  Use it as your readiness probe.
 - `GET /healthz` returns `200` with the contract version, the
   advertised tool count, your core URL, `sse.active` and
-  `sse.rejected`, and admission counters when transport auth is wired.
-  This is the one to watch after a deploy. A tool count of zero means
-  something is badly wrong, and a growing `sse.rejected` means callers
-  are hitting the session limit (see Step 4).
+  `sse.rejected`, `streamable_sessions.active`, and admission counters
+  when transport auth is wired. A tool count of zero means something is
+  badly wrong, and a growing `sse.rejected` means callers are hitting
+  the session limit (see Step 4).
+- `GET /metrics` exposes Prometheus metrics from a private registry
+  (`eshu_dp_mcp_*`, `http_server_*`, and Go/process collectors). See
+  [Telemetry reference](../reference/telemetry.md) for the full metric,
+  span, and log reference.
 
 ## Step 3: read logs, plan shutdown
 
-Logs are JSON lines on stdout. At startup, look for `eshu-mcp serving`
-with the contract version, advertised tool count, surface, core URL,
-and listen address, then `mcp server started`. If OAuth discovery is
-on, you'll also see `oauth discovery enabled`. A boot failure exits
-with code `1` and logs `eshu-mcp exited` with the error.
+HTTP mode writes canonical Eshu JSON lines (`timestamp`,
+`severity_text`, `message`, `service_name="mcp-server"`,
+`service_namespace="eshu"`, `component="mcp"`, `runtime_role="mcp"`,
+plus `trace_id`/`span_id` during traced requests) to `stdout`. Stdio
+mode (`--transport stdio --local-sqlite`) writes canonical JSON logs
+strictly to `stderr` so `stdout` carries only JSON-RPC 2.0 frames. At
+startup, look for `eshu-mcp serving` with the contract version,
+advertised tool count, surface, core URL, and listen address, then
+`mcp server started`. If OAuth discovery is on, you'll also see
+`oauth discovery enabled`. A boot failure exits with code `1` and logs
+`eshu-mcp exited` with the error.
 
-On shutdown the HTTP server drains with a five-second bound once its
-context is cancelled. The binary itself doesn't trap SIGTERM or SIGINT
-today, so in practice an orchestrator's signal ends the process. Keep
-that in mind for rolling deploys: SSE clients will drop and rely on
-their own reconnect behaviour.
+On `SIGINT` or `SIGTERM`, the process drains the HTTP server with a
+five-second bound and flushes OpenTelemetry trace and metric providers
+cleanly before exiting. Keep in mind for rolling deploys that
+long-lived SSE clients will disconnect and rely on their own reconnect
+behaviour.
 
 ## Step 4: plan for SSE session limits
 

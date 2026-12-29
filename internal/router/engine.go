@@ -21,6 +21,7 @@ import (
 
 	registry "github.com/eshu-hq/eshu-mcp"
 	"github.com/eshu-hq/eshu-mcp/internal/routecontract"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // refusedTargets are the names call_tool and batch_call_tools never dispatch
@@ -63,6 +64,9 @@ type Config struct {
 	BatchPerCallByteBudget int
 	// Logger receives router decisions. Nil uses slog.Default.
 	Logger *slog.Logger
+	// TracerProvider supplies the tracer for mcp.router.* spans. Nil uses the
+	// global OpenTelemetry TracerProvider.
+	TracerProvider trace.TracerProvider
 }
 
 // Engine serves find_tool, call_tool, and batch_call_tools for one MCP server.
@@ -79,6 +83,7 @@ type Engine struct {
 	batchResponseByteBudget int
 	batchPerCallByteBudget  int
 	logger                  *slog.Logger
+	tracerProvider          trace.TracerProvider
 }
 
 // Request carries the per-call inputs the MCP root owns.
@@ -135,6 +140,7 @@ func NewEngine(cfg Config) *Engine {
 		batchResponseByteBudget: batchBudget,
 		batchPerCallByteBudget:  perCallBudget,
 		logger:                  logger,
+		tracerProvider:          cfg.TracerProvider,
 	}
 	for _, tool := range cfg.Registry {
 		e.registry[tool.Name] = tool

@@ -12,8 +12,10 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
+	"syscall"
 
 	eshuregistry "github.com/eshu-hq/eshu-mcp"
 	"github.com/eshu-hq/eshu-mcp/internal/dispatch"
@@ -21,7 +23,11 @@ import (
 	"github.com/eshu-hq/eshu-mcp/internal/readcontract"
 	"github.com/eshu-hq/eshu-mcp/internal/router"
 	"github.com/eshu-hq/eshu-mcp/internal/router/rank"
+	"github.com/eshu-hq/eshu-mcp/internal/telemetry"
+	sdkotel "github.com/eshu-hq/eshu-sdk/otel"
 	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // version identifies this build in initialize serverInfo. Release wiring
@@ -62,30 +68,47 @@ func runWithIO(
 	if opts.transport == "stdio" {
 		return runLocalStdio(ctx, opts, in, out, errOut, logOut)
 	}
-	addr, server, extra, err := wireServer(args, getenv, logOut)
+	cfg, err := parseHTTPConfig(opts, getenv, logOut)
+	if err != nil {
+		return err
+	}
+	rt, err := telemetry.BootstrapHTTP(ctx, version, out)
+	if err != nil {
+		return fmt.Errorf("eshu-mcp: bootstrap telemetry: %w", err)
+	}
+	logger := logOut
+	if logger == nil {
+		logger = rt.Logger
+	}
+	defer shutdownTelemetry(ctx, rt, logger)
+
+	addr, server, extra, err := wireHTTPConfig(cfg, logger, rt)
 	if err != nil {
 		return err
 	}
 	return server.RunHTTP(ctx, addr, extra)
 }
 
-// wireServer parses flags and operator env and wires the full serving
-// stack without binding a listener, so tests can drive the exact boot
-// path run serves: any wiring break here fails the wire-level tests
-// rather than hiding behind a unit-tested predicate.
-func wireServer(args []string, getenv func(string) string, logOut *slog.Logger) (string, *mcpserver.Server, *http.ServeMux, error) {
-	opts, err := parseCLIOptions(args, getenv)
-	if err != nil {
-		return "", nil, nil, err
-	}
-	if opts.helpRequested {
-		return "", nil, nil, flag.ErrHelp
-	}
+type httpConfig struct {
+	addr                 string
+	coreBaseURL          string
+	apiKey               string
+	allowUnauthenticated bool
+	credentialConfigured bool
+	surface              router.Surface
+	shape                resultshape.Mode
+	profile              string
+	responseByteBudget   int
+	serverOpts           []mcpserver.ServerOption
+	discovery            mcpserver.DiscoveryConfig
+}
+
+func parseHTTPConfig(opts cliOptions, getenv func(string) string, logOut *slog.Logger) (httpConfig, error) {
 	if opts.transport != "http" {
-		return "", nil, nil, fmt.Errorf("eshu-mcp: wireServer only wires http transport, got %q", opts.transport)
+		return httpConfig{}, fmt.Errorf("eshu-mcp: wireServer only wires http transport, got %q", opts.transport)
 	}
 	if opts.coreBaseURL == "" {
-		return "", nil, nil, fmt.Errorf("eshu-mcp: --core-base-url is required")
+		return httpConfig{}, fmt.Errorf("eshu-mcp: --core-base-url is required")
 	}
 
 	apiKey := getenv("ESHU_API_KEY")
@@ -96,20 +119,20 @@ func wireServer(args []string, getenv func(string) string, logOut *slog.Logger) 
 
 	surface, err := router.ParseSurface(strings.TrimSpace(getenv("ESHU_MCP_TOOL_SURFACE")))
 	if err != nil {
-		return "", nil, nil, fmt.Errorf("eshu-mcp: invalid ESHU_MCP_TOOL_SURFACE: %w", err)
+		return httpConfig{}, fmt.Errorf("eshu-mcp: invalid ESHU_MCP_TOOL_SURFACE: %w", err)
 	}
 	rawShape := strings.TrimSpace(getenv("ESHU_MCP_RESULT_SHAPE"))
 	var shape resultshape.Mode
 	if rawShape != "" {
 		shape, err = resultshape.Parse(rawShape)
 		if err != nil {
-			return "", nil, nil, fmt.Errorf("eshu-mcp: invalid ESHU_MCP_RESULT_SHAPE: %w", err)
+			return httpConfig{}, fmt.Errorf("eshu-mcp: invalid ESHU_MCP_RESULT_SHAPE: %w", err)
 		}
 	}
 	profile := strings.TrimSpace(getenv("ESHU_MCP_QUERY_PROFILE"))
 	sseOpts, err := sseSessionOptions(getenv)
 	if err != nil {
-		return "", nil, nil, err
+		return httpConfig{}, err
 	}
 	responseByteBudget := dispatch.ResponseByteBudgetFromEnv(getenv(dispatch.ResponseByteBudgetEnv), logOut)
 	serverOpts := append([]mcpserver.ServerOption{mcpserver.WithResponseByteBudget(responseByteBudget)}, sseOpts...)
@@ -121,44 +144,99 @@ func wireServer(args []string, getenv func(string) string, logOut *slog.Logger) 
 	// forwards the caller credential to core on every dispatch, and core
 	// remains the admission authority.
 	if err := mcpserver.RequireCredentialSource(credentialConfigured, allowUnauthenticated); err != nil {
-		return "", nil, nil, err
+		return httpConfig{}, err
 	}
 	// Fail fast when the embedded registry did not load: serving health
 	// with an empty contract and zero tools would be a false-green signal.
 	if err := eshuregistry.LoadError(); err != nil {
-		return "", nil, nil, fmt.Errorf("eshu-mcp: registry load failed: %w", err)
+		return httpConfig{}, fmt.Errorf("eshu-mcp: registry load failed: %w", err)
 	}
 
-	if allowUnauthenticated {
+	return httpConfig{
+		addr:                 opts.addr,
+		coreBaseURL:          opts.coreBaseURL,
+		apiKey:               apiKey,
+		allowUnauthenticated: allowUnauthenticated,
+		credentialConfigured: credentialConfigured,
+		surface:              surface,
+		shape:                shape,
+		profile:              profile,
+		responseByteBudget:   responseByteBudget,
+		serverOpts:           serverOpts,
+		discovery:            mcpserver.DiscoveryConfigFromEnv(getenv),
+	}, nil
+}
+
+// wireServer parses flags and operator env and wires the full serving
+// stack without binding a listener, so tests can drive the exact boot
+// path run serves: any wiring break here fails the wire-level tests
+// rather than hiding behind a unit-tested predicate.
+func wireServer(args []string, getenv func(string) string, logOut *slog.Logger) (string, *mcpserver.Server, *http.ServeMux, error) {
+	return wireServerWithRuntime(args, getenv, logOut, nil)
+}
+
+func wireServerWithRuntime(args []string, getenv func(string) string, logOut *slog.Logger, rt *sdkotel.ServiceRuntime) (string, *mcpserver.Server, *http.ServeMux, error) {
+	opts, err := parseCLIOptions(args, getenv)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	if opts.helpRequested {
+		return "", nil, nil, flag.ErrHelp
+	}
+	cfg, err := parseHTTPConfig(opts, getenv, logOut)
+	if err != nil {
+		return "", nil, nil, err
+	}
+	if rt == nil {
+		rt, err = newIsolatedTelemetryRuntime(io.Discard)
+		if err != nil {
+			return "", nil, nil, fmt.Errorf("eshu-mcp: init isolated telemetry: %w", err)
+		}
+	}
+	if logOut == nil {
+		logOut = rt.Logger
+	}
+	return wireHTTPConfig(cfg, logOut, rt)
+}
+
+func wireHTTPConfig(cfg httpConfig, logOut *slog.Logger, rt *sdkotel.ServiceRuntime) (string, *mcpserver.Server, *http.ServeMux, error) {
+	if cfg.allowUnauthenticated {
 		logOut.Warn("ESHU_MCP_ALLOW_UNAUTHENTICATED=true: MCP HTTP transport starting without edge credential check. " +
 			"Every dispatch still forwards the caller credential to core for admission. Dev/loopback use only; " +
 			"never expose this port publicly with the escape hatch set.")
 	}
-	clientCfg := readcontract.DefaultConfig(opts.coreBaseURL, "")
-	if responseByteBudget > clientCfg.ResponseByteBudget {
-		clientCfg.ResponseByteBudget = responseByteBudget
+	clientCfg := readcontract.DefaultConfig(cfg.coreBaseURL, "")
+	if cfg.responseByteBudget > clientCfg.ResponseByteBudget {
+		clientCfg.ResponseByteBudget = cfg.responseByteBudget
+	}
+	if rt != nil {
+		clientCfg.TracerProvider = rt.TracerProvider
+		clientCfg.MeterProvider = rt.MeterProvider
 	}
 	client, err := readcontract.NewClient(clientCfg)
 	if err != nil {
 		return "", nil, nil, fmt.Errorf("eshu-mcp: invalid core client config: %w", err)
 	}
-	discovery := mcpserver.DiscoveryConfigFromEnv(getenv)
-	if discovery.Enabled() {
+	if cfg.discovery.Enabled() {
 		logOut.Info("oauth discovery enabled",
-			"resource", discovery.Resource,
-			"metadata_url", discovery.MetadataURL)
+			"resource", cfg.discovery.Resource,
+			"metadata_url", cfg.discovery.MetadataURL)
 	}
-	server, extra, summary := buildServerWithBudget(logOut, client, opts.coreBaseURL, apiKey, discovery, credentialConfigured, surface, shape, profile, responseByteBudget, serverOpts...)
+	server, extra, summary := buildServerWithRuntime(
+		logOut, client, cfg.coreBaseURL, cfg.apiKey, cfg.discovery,
+		cfg.credentialConfigured, cfg.surface, cfg.shape, cfg.profile,
+		cfg.responseByteBudget, rt, cfg.serverOpts...,
+	)
 	logOut.Info("eshu-mcp serving",
 		"contract", eshuregistry.ContractVersion(),
 		"tools", summary.advertised,
 		"tool_surface", string(summary.surface),
 		"tools_list_bytes", summary.listBytes,
 		"router_catalog", summary.catalog,
-		"core", opts.coreBaseURL,
-		"addr", opts.addr,
+		"core", cfg.coreBaseURL,
+		"addr", cfg.addr,
 	)
-	return opts.addr, server, extra, nil
+	return cfg.addr, server, extra, nil
 }
 
 const (
@@ -221,6 +299,10 @@ func buildServer(logOut *slog.Logger, client *readcontract.Client, coreBaseURL, 
 }
 
 func buildServerWithBudget(logOut *slog.Logger, client *readcontract.Client, coreBaseURL, apiKey string, discovery mcpserver.DiscoveryConfig, authEnforced bool, surface router.Surface, shape resultshape.Mode, profile string, responseByteBudget int, extraOpts ...mcpserver.ServerOption) (*mcpserver.Server, *http.ServeMux, serverSummary) {
+	return buildServerWithRuntime(logOut, client, coreBaseURL, apiKey, discovery, authEnforced, surface, shape, profile, responseByteBudget, nil, extraOpts...)
+}
+
+func buildServerWithRuntime(logOut *slog.Logger, client *readcontract.Client, coreBaseURL, apiKey string, discovery mcpserver.DiscoveryConfig, authEnforced bool, surface router.Surface, shape resultshape.Mode, profile string, responseByteBudget int, rt *sdkotel.ServiceRuntime, extraOpts ...mcpserver.ServerOption) (*mcpserver.Server, *http.ServeMux, serverSummary) {
 	tools := eshuregistry.Definitions()
 	catalog := eshuregistry.RouterCatalog()
 	if mcpserver.IsProductionProfile(profile) {
@@ -234,10 +316,27 @@ func buildServerWithBudget(logOut *slog.Logger, client *readcontract.Client, cor
 		tools = kept
 	}
 
+	var (
+		metrics *telemetry.Metrics
+		tp      trace.TracerProvider
+		mp      metric.MeterProvider
+	)
+	if rt != nil {
+		tp = rt.TracerProvider
+		mp = rt.MeterProvider
+		var err error
+		metrics, err = telemetry.NewMetrics(mp)
+		if err != nil && logOut != nil {
+			logOut.Warn("eshu-mcp: failed to initialize OTEL metrics", "error", err)
+		}
+	}
+
 	dispatchOpts := dispatch.DefaultOptions()
 	if responseByteBudget > 0 {
 		dispatchOpts.ResponseByteBudget = responseByteBudget
 	}
+	dispatchOpts.Metrics = metrics
+	dispatchOpts.TracerProvider = tp
 	dispatchFunc := func(ctx context.Context, name string, args map[string]any, authHeader string) (any, error) {
 		result, err := dispatch.Dispatch(ctx, client, name, args, authHeader, logOut, dispatchOpts)
 		if err != nil {
@@ -254,6 +353,7 @@ func buildServerWithBudget(logOut *slog.Logger, client *readcontract.Client, cor
 		mcpserver.WithRouterRanker(func(tools []eshuregistry.ToolDefinition) router.Ranker {
 			return rank.New(tools, catalog)
 		}),
+		mcpserver.WithTelemetry(metrics, tp, mp),
 	}
 	var admission *mcpserver.Admission
 	if authEnforced {
@@ -264,7 +364,7 @@ func buildServerWithBudget(logOut *slog.Logger, client *readcontract.Client, cor
 		// or a non-Bearer scheme) is served only after core admits it,
 		// so initialize, tools/list, ping, and the
 		// SSE session mint turn bad callers away at the door.
-		admission = mcpserver.NewAdmission(client, logOut)
+		admission = mcpserver.NewAdmission(client, logOut).WithMetrics(metrics)
 		var verifier *mcpserver.TokenVerifier
 		if discovery.Enabled() {
 			if logOut != nil {
@@ -289,6 +389,7 @@ func buildServerWithBudget(logOut *slog.Logger, client *readcontract.Client, cor
 
 	extra := http.NewServeMux()
 	discovery.Mount(extra)
+	mountTelemetryRoutes(extra, rt, client, advertised)
 	extra.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		health := map[string]any{
@@ -321,13 +422,21 @@ func buildServerWithBudget(logOut *slog.Logger, client *readcontract.Client, cor
 }
 
 func main() {
-	logWriter := os.Stdout
-	if isStdioTransport(os.Args[1:], os.Getenv) {
-		logWriter = os.Stderr
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	stdio := isStdioTransport(os.Args[1:], os.Getenv)
+	var fallbackWriter io.Writer = os.Stdout
+	if stdio {
+		fallbackWriter = os.Stderr
 	}
-	logger := slog.New(slog.NewJSONHandler(logWriter, nil))
-	if err := run(os.Args[1:], logger); err != nil {
-		logger.Error("eshu-mcp exited", "error", err)
+	fallbackLogger := telemetry.NewLogger(fallbackWriter)
+	var injectedLogger *slog.Logger
+	if stdio {
+		injectedLogger = fallbackLogger
+	}
+	if err := runWithIO(ctx, os.Args[1:], os.Getenv, os.Stdin, os.Stdout, os.Stderr, injectedLogger); err != nil {
+		fallbackLogger.Error("eshu-mcp exited", "error", err)
 		os.Exit(1)
 	}
 }

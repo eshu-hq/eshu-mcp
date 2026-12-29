@@ -33,6 +33,7 @@ package mcpserver
 // is no check-then-insert window and no path that inserts without counting.
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 	"sync/atomic"
@@ -185,13 +186,15 @@ func (s *Server) unregisterSession(id string) {
 // a Retry-After hint and a JSON-RPC error in the same shape as the other
 // handleSSE refusals. The log line carries only bounded fields: the principal
 // is a credential hash and is never logged.
-func (s *Server) refuseSessionOverLimit(w http.ResponseWriter, why sseAdmission) {
+func (s *Server) refuseSessionOverLimit(ctx context.Context, w http.ResponseWriter, why sseAdmission) {
 	s.sseLimit.rejected.Add(1)
 	if why == sseAdmitCeiling {
-		s.logger.Warn("sse session refused: process session ceiling reached",
+		s.metrics.RecordSSESessionRejected(ctx, "process_ceiling")
+		s.logger.WarnContext(ctx, "sse session refused: process session ceiling reached",
 			"outcome", "sse_session_ceiling_reached", "limit", s.maxSSETotal())
 	} else {
-		s.logger.Warn("sse session refused: principal at session cap",
+		s.metrics.RecordSSESessionRejected(ctx, "principal_cap")
+		s.logger.WarnContext(ctx, "sse session refused: principal at session cap",
 			"outcome", "sse_session_cap_reached", "limit", s.maxSSEPerPrincipal())
 	}
 	w.Header().Set("Retry-After", strconv.Itoa(sseSessionLimitRetryAfterSeconds))

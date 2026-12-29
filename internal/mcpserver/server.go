@@ -21,13 +21,17 @@ import (
 	"net/http"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	registry "github.com/eshu-hq/eshu-mcp"
 	"github.com/eshu-hq/eshu-mcp/internal/dispatch"
 	"github.com/eshu-hq/eshu-mcp/internal/fields"
 	"github.com/eshu-hq/eshu-mcp/internal/router"
+	"github.com/eshu-hq/eshu-mcp/internal/telemetry"
 	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
+	"go.opentelemetry.io/otel/metric"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // Dispatcher runs one registered tool through the HTTP dispatch boundary and
@@ -71,6 +75,11 @@ type Server struct {
 
 	// responseByteBudget caps every tools/call result (see byteBudget).
 	responseByteBudget int
+
+	metrics        *telemetry.Metrics
+	tracerProvider trace.TracerProvider
+	meterProvider  metric.MeterProvider
+	gaugeReg       metric.Registration
 }
 
 // NewServer creates an MCP server over the given Dispatcher. tools is the
@@ -252,11 +261,12 @@ func (s *Server) RunHTTP(ctx context.Context, addr string, extra *http.ServeMux)
 	return nil
 }
 
-// Handler returns the full HTTP mux RunHTTP would serve — GET /sse,
-// POST /mcp/message, and GET /health — without binding a real listener, so
-// tests can drive the transport surface directly. Routes from extra mount
-// alongside them; a nil extra mounts nothing.
-func (s *Server) Handler(extra *http.ServeMux) *http.ServeMux {
+// Handler returns the full HTTP handler RunHTTP would serve — GET /sse,
+// POST /mcp/message, Streamable HTTP /mcp, and GET /health — wrapped with
+// otelhttp (excluding /health, /healthz, /readyz, and /metrics) without
+// binding a real listener, so tests can drive the transport surface directly.
+// Routes from extra mount alongside them; a nil extra mounts nothing.
+func (s *Server) Handler(extra *http.ServeMux) http.Handler {
 	mux := http.NewServeMux()
 	if extra != nil {
 		mux.Handle("/", extra)
@@ -278,7 +288,7 @@ func (s *Server) Handler(extra *http.ServeMux) *http.ServeMux {
 	mux.HandleFunc("DELETE /mcp", s.authenticatedTransportHandler("session_delete", s.handleStreamableDelete))
 	mux.HandleFunc("GET /mcp", s.authenticatedTransportHandler("mcp_get", s.handleStreamableGet))
 
-	return mux
+	return s.wrapHTTPMux(mux)
 }
 
 func (s *Server) handleMessage(ctx context.Context, req *jsonrpcRequest, authHeader string) *jsonrpcResponse {
@@ -288,7 +298,7 @@ func (s *Server) handleMessage(ctx context.Context, req *jsonrpcRequest, authHea
 		requested := initReq.ProtocolVersion
 		negotiated := negotiateProtocolVersion(requested, supportedProtocolVersions)
 		if requested != negotiated {
-			s.logger.Info("mcp initialize requested an unsupported protocol version, answering with the server version",
+			s.logger.InfoContext(ctx, "mcp initialize requested an unsupported protocol version, answering with the server version",
 				"requested_protocol_version", truncateForLog(requested), "negotiated_protocol_version", negotiated)
 		}
 		negotiatedShape := negotiateResultShape(initReq)
@@ -310,7 +320,7 @@ func (s *Server) handleMessage(ctx context.Context, req *jsonrpcRequest, authHea
 		} else {
 			effectiveShape = negotiatedShape
 		}
-		s.logger.Info("mcp initialize",
+		s.logger.InfoContext(ctx, "mcp initialize",
 			"client_name", sanitizeClientInfoValue(initReq.ClientInfo.Name),
 			"client_version", sanitizeClientInfoValue(initReq.ClientInfo.Version),
 			"protocol_version", negotiated,
@@ -374,13 +384,16 @@ func (s *Server) handleMessage(ctx context.Context, req *jsonrpcRequest, authHea
 // which runs a call_tool target through the same run as a direct call, so a
 // routed result is byte-identical to a direct one.
 func (s *Server) callTool(ctx context.Context, params mcpToolCallParams, authHeader string) any {
+	started := time.Now()
 	mode := s.processShape()
 	if override, ok := resultshape.FromContext(ctx); ok {
 		mode = resultshape.OrDual(override)
 	}
 	ctx = resultshape.WithOverride(ctx, mode)
 	budget := s.byteBudget()
+	var dispatched atomic.Bool
 	run := func(ctx context.Context, name string, args map[string]any) (any, error) {
+		dispatched.Store(true)
 		result, err := s.dispatch(ctx, name, args, authHeader)
 		if err != nil {
 			return dispatch.ToolErrorResultForCall(mode, name, err, s.logger, budget), nil
@@ -397,7 +410,9 @@ func (s *Server) callTool(ctx context.Context, params mcpToolCallParams, authHea
 		// with the same mcp_router_invalid_arguments result.
 		canonicalArgs, invalid := router.PrepareDirectCall(s.tools, params.Name, params.Arguments)
 		if invalid != nil {
-			return boundRouterResult(mode, params.Name, *invalid, fields.Set{}, s.logger, budget)
+			res := boundRouterResult(mode, params.Name, *invalid, fields.Set{}, s.logger, budget)
+			s.recordNonDispatchedToolCall(ctx, params.Name, res, started)
+			return res
 		}
 		result, runErr := run(ctx, params.Name, canonicalArgs)
 		if runErr != nil {
@@ -407,7 +422,9 @@ func (s *Server) callTool(ctx context.Context, params mcpToolCallParams, authHea
 	}
 	args, fieldSet, err := routerArguments(params.Name, params.Arguments)
 	if err != nil {
-		return dispatch.RenderToolResult(params.Name, dispatch.InvalidFieldsResult(mode, params.Name, err, s.logger, budget))
+		res := dispatch.RenderToolResult(params.Name, dispatch.InvalidFieldsResult(mode, params.Name, err, s.logger, budget))
+		s.recordNonDispatchedToolCall(ctx, params.Name, res, started)
+		return res
 	}
 	newConfig := func() router.Config {
 		return router.Config{
@@ -415,6 +432,7 @@ func (s *Server) callTool(ctx context.Context, params mcpToolCallParams, authHea
 			Resolve:                 dispatch.ResolveRoute,
 			BatchResponseByteBudget: budget,
 			Logger:                  s.logger,
+			TracerProvider:          s.tracerProvider,
 		}
 	}
 	req := router.Request{
@@ -424,7 +442,11 @@ func (s *Server) callTool(ctx context.Context, params mcpToolCallParams, authHea
 		Dispatch:   run,
 	}
 	out := s.router.Serve(ctx, newConfig, req, params.Name, args)
-	return boundRouterResult(mode, params.Name, out, fieldSet, s.logger, budget)
+	res := boundRouterResult(mode, params.Name, out, fieldSet, s.logger, budget)
+	if params.Name == router.FindToolName || params.Name == router.BatchCallToolName || !dispatched.Load() {
+		s.recordNonDispatchedToolCall(ctx, params.Name, res, started)
+	}
+	return res
 }
 
 func (s *Server) errorResponse(id any, code int, msg string) *jsonrpcResponse {

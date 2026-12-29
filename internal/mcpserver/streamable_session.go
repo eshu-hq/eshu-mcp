@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/eshu-hq/eshu-mcp/internal/router"
+	"github.com/eshu-hq/eshu-mcp/internal/telemetry"
 	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
@@ -100,6 +101,7 @@ type streamableSessionStore struct {
 	maxPerPrincipal int
 	nextSeq         uint64
 	logger          *slog.Logger
+	metrics         *telemetry.Metrics
 	now             func() time.Time
 }
 
@@ -229,8 +231,15 @@ func (st *streamableSessionStore) create(sess streamableSession) {
 	st.sessions[sess.id] = &cp
 	active := len(st.sessions)
 	logger := st.logger
+	metrics := st.metrics
 	st.mu.Unlock()
 
+	if principalEvicted > 0 {
+		metrics.RecordStreamableSessionsEvicted(context.Background(), "principal_cap", principalEvicted)
+	}
+	if globalEvicted > 0 {
+		metrics.RecordStreamableSessionsEvicted(context.Background(), "global_cap", globalEvicted)
+	}
 	if logger != nil {
 		if principalEvicted > 0 {
 			logger.Debug("streamable mcp session evicted at per-principal cap",

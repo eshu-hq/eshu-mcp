@@ -16,15 +16,15 @@ package dispatch
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"log/slog"
 	"strconv"
 	"strings"
-	"sync"
 
-	registry "github.com/eshu-hq/eshu-mcp"
 	"github.com/eshu-hq/eshu-mcp/internal/fields"
 	"github.com/eshu-hq/eshu-mcp/internal/resultpage"
+	"github.com/eshu-hq/eshu-mcp/internal/telemetry"
 	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
@@ -86,26 +86,11 @@ type budgetPage struct {
 	bytes           int
 }
 
-var boundedToolLabels = sync.OnceValue(func() map[string]bool {
-	labels := map[string]bool{
-		"unknown":          true,
-		"find_tool":        true,
-		"call_tool":        true,
-		"batch_call_tools": true,
-	}
-	for _, name := range registry.ToolNames() {
-		labels[name] = true
-	}
-	return labels
-})
-
 // boundedToolLabel returns a registered or router tool name or the one unknown
-// bucket, so an unregistered name cannot grow an operator log label without bound.
+// bucket, so an unregistered name cannot grow an operator log or metric label
+// without bound.
 func boundedToolLabel(requested string) string {
-	if boundedToolLabels()[requested] {
-		return requested
-	}
-	return "unknown"
+	return telemetry.BoundedToolLabel(requested)
 }
 
 // applyResponseBudget applies the call's fields projection and truncation
@@ -118,6 +103,10 @@ func boundedToolLabel(requested string) string {
 // that fits. Otherwise a bounded mcp_response_over_budget error envelope
 // replaces the result.
 func applyResponseBudget(result *Result, toolName string, budget int, logger *slog.Logger) *Result {
+	return applyResponseBudgetWithMetrics(context.Background(), result, toolName, budget, logger, nil)
+}
+
+func applyResponseBudgetWithMetrics(ctx context.Context, result *Result, toolName string, budget int, logger *slog.Logger, metrics *telemetry.Metrics) *Result {
 	if result == nil {
 		return result
 	}
@@ -131,12 +120,16 @@ func applyResponseBudget(result *Result, toolName string, budget int, logger *sl
 		cloudCursors = resultpage.SnapshotCloudResourceCursors(result.Envelope.Data)
 	}
 	shapeResultData(result)
+	label := boundedToolLabel(toolName)
 	if budget <= 0 {
+		if metrics != nil {
+			metrics.RecordResponseBytes(ctx, label, estimateResponseBytes(result))
+		}
 		return result
 	}
-	label := boundedToolLabel(toolName)
 	size := estimateResponseBytes(result)
 	if size <= budget {
+		metrics.RecordResponseBytes(ctx, label, size)
 		return result
 	}
 	// The resource fallback exists because the dual shape sends the payload
@@ -151,8 +144,9 @@ func applyResponseBudget(result *Result, toolName string, budget int, logger *sl
 		emittedSize = estimateResponseBytes(result)
 	}
 	if !singleCopy && emittedSize > 0 && emittedSize <= budget {
+		metrics.RecordResponseBytes(ctx, label, emittedSize)
 		if logger != nil {
-			logger.Info("mcp tool response resource fallback",
+			logger.InfoContext(ctx, "mcp tool response resource fallback",
 				"tool", label,
 				"shape", string(mode),
 				"response_bytes", size,
@@ -163,8 +157,9 @@ func applyResponseBudget(result *Result, toolName string, budget int, logger *sl
 		return result
 	}
 	if page, ok := trimToBudgetPageWithCursors(result, toolName, budget, cloudCursors); ok {
+		metrics.RecordResponseBytes(ctx, label, page.bytes)
 		if logger != nil {
-			logger.Info("mcp tool response budget page",
+			logger.InfoContext(ctx, "mcp tool response budget page",
 				"tool", label,
 				"shape", string(mode),
 				"response_bytes", size,
@@ -177,8 +172,9 @@ func applyResponseBudget(result *Result, toolName string, budget int, logger *sl
 		return page.result
 	}
 	if page, ok := trimDossierToBudget(result, toolName, budget); ok {
+		metrics.RecordResponseBytes(ctx, label, page.bytes)
 		if logger != nil {
-			logger.Info("mcp tool response dossier budget trim",
+			logger.InfoContext(ctx, "mcp tool response dossier budget trim",
 				"tool", label,
 				"shape", string(mode),
 				"response_bytes", size,
@@ -191,6 +187,8 @@ func applyResponseBudget(result *Result, toolName string, budget int, logger *sl
 		}
 		return page.result
 	}
+	metrics.RecordResponseBytes(ctx, label, size)
+	metrics.RecordResponseOverBudget(ctx, label)
 	if logger != nil {
 		attrs := []any{
 			"tool", label,
@@ -201,7 +199,7 @@ func applyResponseBudget(result *Result, toolName string, budget int, logger *sl
 			attrs = append(attrs, "resource_bytes", emittedSize)
 		}
 		attrs = append(attrs, "budget_bytes", budget)
-		logger.Warn("mcp tool response over budget", attrs...)
+		logger.WarnContext(ctx, "mcp tool response over budget", attrs...)
 	}
 	overBudget := overBudgetResult(label, size, budget)
 	overBudget.Shape = mode
