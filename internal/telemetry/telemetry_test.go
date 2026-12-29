@@ -210,6 +210,69 @@ func TestWrapHTTPHandlerFilterAndFlusherPreservation(t *testing.T) {
 	}
 }
 
+func TestWrapHTTPHandlerBoundsCustomHTTPMethodInSpanName(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		method string
+		want   string
+	}{
+		{http.MethodGet, http.MethodGet},
+		{http.MethodHead, http.MethodHead},
+		{http.MethodPost, http.MethodPost},
+		{http.MethodDelete, http.MethodDelete},
+		{"CUSTOMMETHOD", "OTHER"},
+		{"", "OTHER"},
+	} {
+		if got := BoundedHTTPMethod(tc.method); got != tc.want {
+			t.Errorf("BoundedHTTPMethod(%q) = %q, want %q", tc.method, got, tc.want)
+		}
+	}
+
+	rec := tracetest.NewSpanRecorder()
+	tp := sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(rec))
+	defer func() {
+		if err := tp.Shutdown(context.Background()); err != nil {
+			t.Errorf("tp.Shutdown: %v", err)
+		}
+	}()
+
+	wrapped := WrapHTTPHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+	}), tp, nil)
+
+	for _, tc := range []struct {
+		path     string
+		wantSpan string
+	}{
+		{"/mcp", "OTHER /mcp"},
+		{"/attacker/unbounded/path", "OTHER other"},
+	} {
+		rr := httptest.NewRecorder()
+		wrapped.ServeHTTP(rr, httptest.NewRequest("CUSTOMMETHOD", tc.path, nil))
+		if rr.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("CUSTOMMETHOD %s = %d, want 405", tc.path, rr.Code)
+		}
+	}
+
+	ended := rec.Ended()
+	if len(ended) != 2 {
+		t.Fatalf("CUSTOMMETHOD requests produced %d spans, want 2", len(ended))
+	}
+	wantNames := []string{"OTHER /mcp", "OTHER other"}
+	for i, want := range wantNames {
+		got := ended[i].Name()
+		if got != want {
+			t.Errorf("span[%d].Name() = %q, want %q", i, got, want)
+		}
+		if strings.Contains(got, "CUSTOMMETHOD") {
+			t.Errorf("span[%d].Name() leaked raw method token: %q", i, got)
+		}
+	}
+}
+
+func nilContext() context.Context { return nil }
+
 func TestNilMetricsSafeNoOp(t *testing.T) {
 	t.Parallel()
 
@@ -251,20 +314,13 @@ func TestNilMetricsSafeNoOp(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewMetrics(nil): %v", err)
 	}
-	//nolint:staticcheck // intentionally testing nil context safety.
-	noopMetrics.RecordToolCall(nil, "find_code", "ok", time.Millisecond)
-	//nolint:staticcheck // intentionally testing nil context safety.
-	noopMetrics.RecordResponseBytes(nil, "find_code", 128)
-	//nolint:staticcheck // intentionally testing nil context safety.
-	noopMetrics.RecordResponseOverBudget(nil, "find_code")
-	//nolint:staticcheck // intentionally testing nil context safety.
-	noopMetrics.RecordSSESessionRejected(nil, "principal_cap")
-	//nolint:staticcheck // intentionally testing nil context safety.
-	noopMetrics.RecordStreamableSessionsEvicted(nil, "global_cap", 1)
-	//nolint:staticcheck // intentionally testing nil context safety.
-	noopMetrics.RecordAdmissionDecision(nil, "admitted")
-	//nolint:staticcheck // intentionally testing nil context safety.
-	noopMetrics.RecordTransportAuthDenied(nil, "ping", "unauthenticated")
+	noopMetrics.RecordToolCall(nilContext(), "find_code", "ok", time.Millisecond)
+	noopMetrics.RecordResponseBytes(nilContext(), "find_code", 128)
+	noopMetrics.RecordResponseOverBudget(nilContext(), "find_code")
+	noopMetrics.RecordSSESessionRejected(nilContext(), "principal_cap")
+	noopMetrics.RecordStreamableSessionsEvicted(nilContext(), "global_cap", 1)
+	noopMetrics.RecordAdmissionDecision(nilContext(), "admitted")
+	noopMetrics.RecordTransportAuthDenied(nilContext(), "ping", "unauthenticated")
 
 	rt, err := BootstrapHTTP(context.Background(), "dev", nil, func(cfg *sdkotel.ServiceConfig) {
 		cfg.DisableGlobalProviders = true

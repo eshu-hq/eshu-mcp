@@ -26,6 +26,7 @@ func TestHTTPTelemetryMetricsReadyzTracingAndLogs(t *testing.T) {
 	var (
 		mu              sync.Mutex
 		coreReadyStatus = http.StatusOK
+		coreReadyHits   int
 		bigIndexStatus  bool
 		seenTraceparent string
 		seenTracestate  string
@@ -37,6 +38,9 @@ func TestHTTPTelemetryMetricsReadyzTracingAndLogs(t *testing.T) {
 		mu.Unlock()
 		switch r.URL.Path {
 		case "/readyz":
+			mu.Lock()
+			coreReadyHits++
+			mu.Unlock()
 			w.WriteHeader(readyStatus)
 			if readyStatus != http.StatusOK {
 				if _, err := w.Write([]byte("secret-db-dsn=postgres://user:pass@db")); err != nil {
@@ -91,19 +95,26 @@ func TestHTTPTelemetryMetricsReadyzTracingAndLogs(t *testing.T) {
 		"ESHU_MCP_RESPONSE_BYTE_BUDGET":           "512",
 		"ESHU_MCP_TOOL_SURFACE":                   "router",
 	})
-	_, server, extra, err := wireServerWithRuntime([]string{"--core-base-url", coreSrv.URL}, getenv, rt.Logger, rt)
+	_, server, extra, cleanup, err := wireServerWithRuntime([]string{"--core-base-url", coreSrv.URL}, getenv, rt.Logger, rt)
 	if err != nil {
 		t.Fatalf("wireServerWithRuntime: %v", err)
 	}
+	defer cleanup()
 	handler := server.Handler(extra)
 
 	// 1. Excluded operational endpoints produce zero spans and answer cleanly.
-	for _, p := range []string{"/health", "/healthz", "/readyz", "/metrics"} {
+	for _, p := range []string{"/health", "/healthz", "/readyz", "/readyz", "/metrics"} {
 		rec := httptest.NewRecorder()
 		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
 		if rec.Code != http.StatusOK {
 			t.Fatalf("GET %s = %d, want 200 (body=%s)", p, rec.Code, rec.Body.String())
 		}
+	}
+	mu.Lock()
+	gotReadyHits := coreReadyHits
+	mu.Unlock()
+	if gotReadyHits != 1 {
+		t.Fatalf("core /readyz probe hits = %d, want 1 (cached within TTL)", gotReadyHits)
 	}
 	if got := len(spanRec.Ended()); got != 0 {
 		t.Fatalf("health/readyz/metrics produced %d spans, want 0", got)
@@ -113,8 +124,13 @@ func TestHTTPTelemetryMetricsReadyzTracingAndLogs(t *testing.T) {
 	mu.Lock()
 	coreReadyStatus = http.StatusServiceUnavailable
 	mu.Unlock()
+	_, unreadySrv, unreadyExtra, unreadyCleanup, err := wireServer([]string{"--core-base-url", coreSrv.URL}, getenv, rt.Logger)
+	if err != nil {
+		t.Fatalf("wireServer(unready): %v", err)
+	}
+	defer unreadyCleanup()
 	unreadyRec := httptest.NewRecorder()
-	handler.ServeHTTP(unreadyRec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
+	unreadySrv.Handler(unreadyExtra).ServeHTTP(unreadyRec, httptest.NewRequest(http.MethodGet, "/readyz", nil))
 	if unreadyRec.Code != http.StatusServiceUnavailable {
 		t.Fatalf("GET /readyz with core 503 = %d, want 503", unreadyRec.Code)
 	}
@@ -413,7 +429,7 @@ func TestRunWithIOHTTPGracefulShutdownAndCanonicalStdoutLogs(t *testing.T) {
 		t.Fatalf("newIsolatedTelemetryRuntime(nil): %v", err)
 	}
 	shutdownTelemetry(context.Background(), isoRT, isoRT.Logger)
-	if _, _, _, err := wireServerWithRuntime([]string{"--help"}, e2eEnvGetter(nil), nil, nil); err == nil {
+	if _, _, _, _, err := wireServerWithRuntime([]string{"--help"}, e2eEnvGetter(nil), nil, nil); err == nil {
 		t.Error("wireServerWithRuntime(--help) = nil, want flag.ErrHelp")
 	}
 }

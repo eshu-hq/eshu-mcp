@@ -56,10 +56,11 @@ func TestWireServerBoundsSSESessionsFromEnv(t *testing.T) {
 		"ESHU_API_KEY": "deploy-key",
 		"ESHU_MCP_MAX_SSE_SESSIONS_PER_PRINCIPAL": "1",
 	})
-	_, server, extra, err := wireServer([]string{"--core-base-url", "https://core:8443"}, getenv, quietLogger())
+	_, server, extra, cleanup, err := wireServer([]string{"--core-base-url", "https://core:8443"}, getenv, quietLogger())
 	if err != nil {
 		t.Fatalf("wireServer() error = %v", err)
 	}
+	t.Cleanup(cleanup)
 	mux := server.Handler(extra)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -118,7 +119,7 @@ func TestWireServerRejectsInvalidSSESessionCap(t *testing.T) {
 			"ESHU_API_KEY": "deploy-key",
 			"ESHU_MCP_MAX_SSE_SESSIONS_PER_PRINCIPAL": value,
 		})
-		_, _, _, err := wireServer([]string{"--core-base-url", "https://core:8443"}, getenv, quietLogger())
+		_, _, _, _, err := wireServer([]string{"--core-base-url", "https://core:8443"}, getenv, quietLogger())
 		if err == nil || !strings.Contains(err.Error(), "ESHU_MCP_MAX_SSE_SESSIONS_PER_PRINCIPAL") {
 			t.Errorf("value %q: wireServer() error = %v, want a refusal naming the variable", value, err)
 		}
@@ -134,11 +135,12 @@ func TestWireServerBoundsSSESessionsProcessWideFromEnv(t *testing.T) {
 		"ESHU_MCP_MAX_SSE_SESSIONS_TOTAL": "1",
 	})
 	logs := &logSink{}
-	_, server, extra, err := wireServer([]string{"--core-base-url", "https://core:8443"}, getenv,
+	_, server, extra, cleanup, err := wireServer([]string{"--core-base-url", "https://core:8443"}, getenv,
 		slog.New(slog.NewJSONHandler(logs, nil)))
 	if err != nil {
 		t.Fatalf("wireServer() error = %v", err)
 	}
+	t.Cleanup(cleanup)
 	mux := server.Handler(extra)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -194,7 +196,7 @@ func TestWireServerBoundsSSESessionsProcessWideFromEnv(t *testing.T) {
 			"ESHU_API_KEY":                    "deploy-key",
 			"ESHU_MCP_MAX_SSE_SESSIONS_TOTAL": value,
 		})
-		_, _, _, err := wireServer([]string{"--core-base-url", "https://core:8443"}, bad, quietLogger())
+		_, _, _, _, err := wireServer([]string{"--core-base-url", "https://core:8443"}, bad, quietLogger())
 		if err == nil || !strings.Contains(err.Error(), "ESHU_MCP_MAX_SSE_SESSIONS_TOTAL") {
 			t.Errorf("value %q: wireServer() error = %v, want a refusal naming the variable", value, err)
 		}

@@ -14,7 +14,7 @@ from `otelhttp` HTTP server tracing via `otelhttp.WithFilter`:
 | --- | --- | --- |
 | `GET /health` | Liveness probe | `200 OK` `{"status":"ok"}` |
 | `GET /healthz` | Runtime summary | `200 OK` with contract version, tool count, core URL, SSE/streamable session counters, and admission counters |
-| `GET /readyz` | Readiness probe | `200 OK` `{"status":"ready","checks":{"registry":"ok","core":"ok"}}` when the embedded tool registry loaded and `eshu-api` is reachable (`GET /readyz`, falling back to `GET /health` on `404`), else `503 Service Unavailable` with sanitized check statuses (never leaks credentials or upstream bodies) |
+| `GET /readyz` | Readiness probe | `200 OK` `{"status":"ready","checks":{"registry":"ok","core":"ok"}}` when the embedded tool registry loaded and `eshu-api` is reachable (`GET /readyz`, falling back to `GET /health` on `404`, cached for 2 s with in-flight coalescing to prevent probe bursts from amplifying core traffic), else `503 Service Unavailable` with sanitized check statuses (never leaks credentials or upstream bodies) |
 | `GET /metrics` | Prometheus scrape | Private-registry Prometheus exposition format with constant resource labels `service_name="mcp-server"`, `service_namespace="eshu"` plus Go and process runtime collectors |
 
 ## Prometheus metrics (`eshu_dp_mcp_*`)
@@ -31,9 +31,9 @@ never enter metric labels (unregistered tool names collapse to
 | `eshu_dp_mcp_response_bytes` | Histogram | `By` | `tool` | Serialized MCP `ToolResult` wire size in bytes (`256`..`524288` B explicit buckets). |
 | `eshu_dp_mcp_response_over_budget_total` | Counter | — | `tool` | Tool responses rejected for exceeding the configured byte budget (wire budget or raw read cap). |
 | `eshu_dp_mcp_sse_sessions_active` | Gauge | — | — | Live legacy HTTP+SSE sessions (`GET /sse`), backed directly by `Server.SSEStats().Active`. |
-| `eshu_dp_mcp_sse_sessions_rejected_total` | Counter | — | `reason` | Rejected legacy SSE session mints (`principal_cap`, `process_ceiling`). |
+| `eshu_dp_mcp_sse_sessions_rejected_total` | Counter | — | `reason` | Rejected legacy SSE session mints (`principal_cap`, `process_ceiling`; unknown reasons fold to `other`). |
 | `eshu_dp_mcp_streamable_sessions_active` | Gauge | — | — | Live Streamable HTTP sessions (`POST /mcp`), backed directly by `Server.StreamableSessionsActive()`. |
-| `eshu_dp_mcp_streamable_sessions_evicted_total` | Counter | — | `reason` | Evicted Streamable HTTP sessions (`principal_cap`, `global_cap`). |
+| `eshu_dp_mcp_streamable_sessions_evicted_total` | Counter | — | `reason` | Evicted Streamable HTTP sessions (`principal_cap`, `global_cap`; unknown reasons fold to `other`). |
 | `eshu_dp_mcp_admission_decisions_total` | Counter | — | `outcome` | Edge admission probe decisions for forwarded credentials (`admitted`, `denied`, `unavailable`, `cache_hit`). |
 | `eshu_dp_mcp_transport_auth_denied_total` | Counter | — | `mcp_method`, `reason` | Denied HTTP transport requests (`reason`: `unauthenticated`, `forbidden`, `unavailable`, `other`). |
 
@@ -52,8 +52,9 @@ using W3C TraceContext + Baggage propagation:
 - `http.Flusher` is preserved end-to-end through `otelhttp` and the
   transport auth recorder for both legacy `GET /sse` streams and
   Streamable `POST /mcp` progress streams.
-- Span names use closed-set paths (`POST /mcp`, `POST /mcp/message`,
-  `GET /sse`, OAuth discovery routes, or `other`).
+- Span names use closed-set HTTP methods (`GET`, `HEAD`, `POST`, `DELETE`, or
+  `OTHER`) and closed-set paths (`POST /mcp`, `POST /mcp/message`, `GET /sse`,
+  OAuth discovery routes, or `other`).
 
 ### Router and dispatch spans
 

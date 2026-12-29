@@ -333,6 +333,16 @@ func TestTelemetryHelpersClassifyOutcomesAndEvictions(t *testing.T) {
 		&router.ToolResult{IsError: true, StructuredContent: map[string]any{"error": map[string]any{"code": "mcp_response_over_budget"}}},
 		time.Now(),
 	)
+	if err := srv.CloseTelemetry(); err != nil {
+		t.Errorf("CloseTelemetry() = %v, want nil", err)
+	}
+	if err := srv.CloseTelemetry(); err != nil {
+		t.Errorf("second CloseTelemetry() = %v, want nil", err)
+	}
+	var nilSrv *Server
+	if err := nilSrv.CloseTelemetry(); err != nil {
+		t.Errorf("nil CloseTelemetry() = %v, want nil", err)
+	}
 
 	// Verify streamable session eviction metrics are recorded cleanly.
 	st := newStreamableSessionStore(logger)

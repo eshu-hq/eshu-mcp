@@ -108,10 +108,11 @@ func TestWireServerResultShapeNegotiationFromEnv(t *testing.T) {
 				"ESHU_API_KEY":          "deploy-key",
 				"ESHU_MCP_RESULT_SHAPE": tc.envShape,
 			})
-			_, server, extra, err := wireServer([]string{"--core-base-url", coreSrv.URL}, getenv, quietLogger())
+			_, server, extra, cleanup, err := wireServer([]string{"--core-base-url", coreSrv.URL}, getenv, quietLogger())
 			if err != nil {
 				t.Fatalf("wireServer() error = %v", err)
 			}
+			t.Cleanup(cleanup)
 			mux := server.Handler(extra)
 
 			endpoint, rec, cleanup := openWiredSSESession(t, mux, "/sse", "Bearer deploy-key")

@@ -15,6 +15,7 @@ import (
 	"os/signal"
 	"strconv"
 	"strings"
+	"sync"
 	"syscall"
 
 	eshuregistry "github.com/eshu-hq/eshu-mcp"
@@ -86,6 +87,11 @@ func runWithIO(
 	if err != nil {
 		return err
 	}
+	defer func() {
+		if err := server.CloseTelemetry(); err != nil {
+			logger.Error("eshu-mcp telemetry gauge unregister failed", "error", err)
+		}
+	}()
 	return server.RunHTTP(ctx, addr, extra)
 }
 
@@ -170,33 +176,51 @@ func parseHTTPConfig(opts cliOptions, getenv func(string) string, logOut *slog.L
 // wireServer parses flags and operator env and wires the full serving
 // stack without binding a listener, so tests can drive the exact boot
 // path run serves: any wiring break here fails the wire-level tests
-// rather than hiding behind a unit-tested predicate.
-func wireServer(args []string, getenv func(string) string, logOut *slog.Logger) (string, *mcpserver.Server, *http.ServeMux, error) {
+// rather than hiding behind a unit-tested predicate. Callers must invoke
+// the returned cleanup function to unregister gauge callbacks and shut
+// down the isolated telemetry runtime.
+func wireServer(args []string, getenv func(string) string, logOut *slog.Logger) (string, *mcpserver.Server, *http.ServeMux, func(), error) {
 	return wireServerWithRuntime(args, getenv, logOut, nil)
 }
 
-func wireServerWithRuntime(args []string, getenv func(string) string, logOut *slog.Logger, rt *sdkotel.ServiceRuntime) (string, *mcpserver.Server, *http.ServeMux, error) {
+func wireServerWithRuntime(args []string, getenv func(string) string, logOut *slog.Logger, rt *sdkotel.ServiceRuntime) (string, *mcpserver.Server, *http.ServeMux, func(), error) {
 	opts, err := parseCLIOptions(args, getenv)
 	if err != nil {
-		return "", nil, nil, err
+		return "", nil, nil, nil, err
 	}
 	if opts.helpRequested {
-		return "", nil, nil, flag.ErrHelp
+		return "", nil, nil, nil, flag.ErrHelp
 	}
 	cfg, err := parseHTTPConfig(opts, getenv, logOut)
 	if err != nil {
-		return "", nil, nil, err
+		return "", nil, nil, nil, err
 	}
+	var ownedRT *sdkotel.ServiceRuntime
 	if rt == nil {
-		rt, err = newIsolatedTelemetryRuntime(io.Discard)
+		ownedRT, err = newIsolatedTelemetryRuntime(io.Discard)
 		if err != nil {
-			return "", nil, nil, fmt.Errorf("eshu-mcp: init isolated telemetry: %w", err)
+			return "", nil, nil, nil, fmt.Errorf("eshu-mcp: init isolated telemetry: %w", err)
 		}
+		rt = ownedRT
 	}
 	if logOut == nil {
 		logOut = rt.Logger
 	}
-	return wireHTTPConfig(cfg, logOut, rt)
+	addr, server, extra, err := wireHTTPConfig(cfg, logOut, rt)
+	if err != nil {
+		shutdownTelemetry(context.Background(), ownedRT, logOut)
+		return "", nil, nil, nil, err
+	}
+	var closeOnce sync.Once
+	cleanup := func() {
+		closeOnce.Do(func() {
+			if err := server.CloseTelemetry(); err != nil && logOut != nil {
+				logOut.Error("eshu-mcp telemetry gauge unregister failed", "error", err)
+			}
+			shutdownTelemetry(context.Background(), ownedRT, logOut)
+		})
+	}
+	return addr, server, extra, cleanup, nil
 }
 
 func wireHTTPConfig(cfg httpConfig, logOut *slog.Logger, rt *sdkotel.ServiceRuntime) (string, *mcpserver.Server, *http.ServeMux, error) {

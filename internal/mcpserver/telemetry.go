@@ -39,6 +39,23 @@ func WithTelemetry(m *telemetry.Metrics, tp trace.TracerProvider, mp metric.Mete
 	}
 }
 
+// CloseTelemetry unregisters any OpenTelemetry observable gauge callbacks
+// registered by WithTelemetry. Safe to call multiple times or on a server
+// without telemetry.
+func (s *Server) CloseTelemetry() error {
+	if s == nil {
+		return nil
+	}
+	s.sessMu.Lock()
+	reg := s.gaugeReg
+	s.gaugeReg = nil
+	s.sessMu.Unlock()
+	if reg == nil {
+		return nil
+	}
+	return reg.Unregister()
+}
+
 // wrapHTTPMux instruments mux with eshu-sdk/otel HTTP tracing and metrics,
 // excluding /health, /healthz, /readyz, and /metrics and preserving
 // http.Flusher for SSE and Streamable HTTP progress responses.

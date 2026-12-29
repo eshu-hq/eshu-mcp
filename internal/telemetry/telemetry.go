@@ -127,11 +127,22 @@ func BoundedHTTPPath(path string) string {
 	}
 }
 
+// BoundedHTTPMethod maps an HTTP request method to a closed-set span label so
+// arbitrary client methods cannot cause unbounded span name cardinality.
+func BoundedHTTPMethod(method string) string {
+	switch method {
+	case http.MethodGet, http.MethodHead, http.MethodPost, http.MethodDelete:
+		return method
+	default:
+		return "OTHER"
+	}
+}
+
 func formatHTTPSpanName(_ string, r *http.Request) string {
 	if r == nil || r.URL == nil {
 		return "eshu-mcp"
 	}
-	return r.Method + " " + BoundedHTTPPath(r.URL.Path)
+	return BoundedHTTPMethod(r.Method) + " " + BoundedHTTPPath(r.URL.Path)
 }
 
 // WrapHTTPHandler wraps handler with eshu-sdk/otel HTTP instrumentation,

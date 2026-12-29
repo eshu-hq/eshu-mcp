@@ -28,10 +28,11 @@ func TestWireServerMountsStreamableHTTPEndpoint(t *testing.T) {
 	getenv := e2eEnvGetter(map[string]string{
 		"ESHU_API_KEY": "deploy-key",
 	})
-	_, server, extra, err := wireServer([]string{"--core-base-url", coreSrv.URL}, getenv, quietLogger())
+	_, server, extra, cleanup, err := wireServer([]string{"--core-base-url", coreSrv.URL}, getenv, quietLogger())
 	if err != nil {
 		t.Fatalf("wireServer() error = %v", err)
 	}
+	t.Cleanup(cleanup)
 	mux := server.Handler(extra)
 
 	// Headerless POST /mcp is refused by edge auth.
