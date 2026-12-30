@@ -13,7 +13,7 @@
   and `list_terraform_modules`) plus the pre-merge appendix branch
   `2dd82cf213ee8e698f1e97802df207d290f442da` (adding
   `trace_repo_to_infrastructure`), plus the deployment-config appendix
-  (`961e7905157d8d84823bf6ba94981e576566af8f`, checked at `fe7412f880ed`,
+  (`961e7903157d8d84823bf6ba94981e576566af8f`, checked at `fe7412f880ed`,
   adding `list_deployment_config_inventory`), plus the toxic-combination
   appendix (`b6c9244e4a0b24addf8c15f62a288ac1d8c10c3b`, adding
   `list_toxic_exposure_combinations` and `investigate_host_blast_radius`),
@@ -114,10 +114,10 @@ appended two tools after the reseed — `search_php_configuration`
 (`go/internal/mcp/cloud/ssm_host_inventory_tools.go`, route
 `GET /api/v0/cloud/ssm-host-inventory`). Both are ported here verbatim
 (descriptions, input schemas, and routes verified against in-tree
-`origin/main` at `b1748fc0b1b65d8f2ee29fbd58b585f5b2251d6a84`), in census
+`origin/main` at `b1748fc0b1b65d8f2ee29fbd58bbf5b2251d6a84`), in census
 order, bringing the contract to the full 171-tool pre-extraction set.
 
-Appendix (service API endpoints): the `drive/10477-service-paging` branch
+Appendix (service API endpoints): the the service-paging branch branch
 adds `list_service_api_endpoints`
 (`go/internal/mcp/service/context_tools.go`, route
 `GET /api/v0/services/{service_name}/api-surface/endpoints`) plus the
@@ -129,7 +129,7 @@ ahead of its source census landing. It is ported here verbatim
 while the served registry is 172.
 
 Appendix (service downstream consumers): the
-`drive/10535-consumer-list-tool` branch adds
+the consumer-list-tool branch branch adds
 `list_service_downstream_consumers`
 (`go/internal/mcp/service/context_tools.go`, route
 `GET /api/v0/services/{service_name}/downstream-consumers`) with the
@@ -350,11 +350,11 @@ pre-coverage-wording seed facts is pinned in
 
 Appendix (query parity overlay): the query parity overlay upgrades three
 existing query tools without adding routes. The relationship-edges change
-(pre-merge branch `t3/aa67b40c`, `3e525aa899` + `1fd96e88f5`) adds keyset
+(pre-merge branch the schema-and-routing sync branch, `3e525aa899` + `1fd96e88f5`) adds keyset
 cursor pagination to `POST /api/v0/relationships/edges` and extends the
 served verbs (repository-level `DEPENDS_ON` alongside workloads, plus
 `SATISFIED_BY` and `READS_REMOTE_STATE`); the repositories change
-(pre-merge branch `t3/58a88fbb`, `1ed1adab13` + `951c4561dc`) adds `org`
+(pre-merge branch the workflow-read sync branch, `1ed1adab13` + `951c4561dc`) adds `org`
 and `include_stubs` to `GET /api/v0/repositories`; the dependency-graph
 change adds `org`, `include_stubs`, `verbs`, and `exclude_tools` to
 `GET /api/v0/ecosystem/dependency-graph` with the `edges_truncated`
@@ -463,22 +463,22 @@ vault/work-item overlay before re-rendering.
   at toxic-combination,
   `d514bade14c52cf235c495f2c60b1545e5f2f4483ff98bcf6ff2a23abcdf96a1`
   at deployment-config,
-  `fe3c66c9182ab34351b3e1a0ecd8b457015f54ad7b90d73102e9072649f92f881`
+  `fe3c66c9182ab34351b3e1a0ecd8a5b015f54ad7b90d73102e9072649f92f881`
   at deployed-infrastructure trace,
-  `0eecc859e466d4d362c7f2ec9e63f167d21c142165ab0a582ab61359c9dbce99`
+  `0eecc859d466d4d362c7f2ec9e63f167d21c142165ab0a582ab61359c9dbce99`
   at DNS/Terraform catalog, `665648e782190674e29ad4c7112fec99f6c56b9c6cdd4951fe5b880a37a3f968`
   at `21101490ed`, `db5add882ff86aeb2e23c913eabe71982e33848025bc2d845bf9022b8720b3e1`
-  at `f4b9d8b903`, `ed6909ca4169804a120a14674842c11c11176a32d4ae832a9d88a874cf72`
+  at `f4b9d8b903`, `ed6909ca4169804a120a14674842c11c111176a32d4ae92a832d9b88a874cf72`
   at `dd63fcfe4d`/`93f481e3d2`, `1daf8a6d7637981a8db8d08485fad77561c4749bbd794d3c9671d79bfe7a85df`
   at `9922b49`)
 - `result/shape/shape.go`:
   `e2ca3bf593694d87aaa3207b5236f199f4ba42b2537ab3a199658d83140fd82b`
 - `contract/tool/contract.go`:
-  `f77e1f42a63662b033248487f8f51e5bcd4c0c24bbf130041be5497e3be64a3e`
+  `f77e1f42a63662b033248487f8f58b1e5f4bcd0c24bbf130041be5497e3be64a`
 - `contract/route/contract.go`:
-  `a146745325224ce0409606bf09d09b370169780608c47fa17cd4d6e416`
+  `a146745325224caebce0409606bf49d09b370169780608c47fa917cf14d6e416`
 - `query/envelope_aliases.go`:
-  `f955532fbe87540d6e66520268672281ce2da8ff908458046990ec48`
+  `f955532fbe87540d0e6650266728781ce2bb7587ad2da8ff908458046990ec84`
 
 SHA-256 was chosen because it is the preimage-resistant checksum the
 destination plan already implies for artifact provenance. Recompute with
