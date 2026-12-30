@@ -5,6 +5,8 @@ package localsqlite
 
 import (
 	"context"
+	"database/sql"
+	"path"
 	"strings"
 )
 
@@ -19,8 +21,9 @@ const (
 	maxCTEWalkRows        = 4000
 )
 
-// GetCallers walks upstream CALLS edges to uid using a bounded recursive CTE
-// with explicit depth cap (1..10), cycle protection, and LIMIT/OFFSET paging.
+// GetCallers walks upstream CALLS edges (plus depth-1 REFERENCES anchors and
+// synthesized file:* callers) to uid using a bounded recursive CTE with
+// explicit depth cap (1..10), cycle protection, and LIMIT/OFFSET paging.
 func (s *Store) GetCallers(ctx context.Context, uid string, maxDepth, limit, offset int) ([]TraversalHit, int, error) {
 	return s.walkCallsCTE(ctx, uid, true, maxDepth, limit, offset)
 }
@@ -53,17 +56,19 @@ func (s *Store) walkCallsCTE(
 	var cte string
 	if upstream {
 		cte = `
-		WITH RECURSIVE walk(uid, depth, visited, via_method, call_line, all_scip) AS (
+		WITH RECURSIVE walk(uid, depth, visited, via_method, call_line, all_scip, is_ref) AS (
 			SELECT e.source_uid, 1, '|' || e.target_uid || '|' || e.source_uid || '|',
 			       e.resolution_method, e.line,
-			       CASE WHEN e.resolution_method = 'scip' THEN 1 ELSE 0 END
+			       CASE WHEN e.edge_kind = 'CALLS' AND e.resolution_method = 'scip' THEN 1 ELSE 0 END,
+			       CASE WHEN e.edge_kind = 'REFERENCES' THEN 1 ELSE 0 END
 			FROM edges e
-			WHERE e.worktree_id = ? AND e.edge_kind = 'CALLS' AND e.target_uid = ?
+			WHERE e.worktree_id = ? AND e.edge_kind IN ('CALLS', 'REFERENCES') AND e.target_uid = ?
 			  AND e.source_uid != e.target_uid
 			UNION ALL
 			SELECT e.source_uid, w.depth + 1, w.visited || e.source_uid || '|',
 			       e.resolution_method, e.line,
-			       CASE WHEN w.all_scip = 1 AND e.resolution_method = 'scip' THEN 1 ELSE 0 END
+			       CASE WHEN w.all_scip = 1 AND e.resolution_method = 'scip' THEN 1 ELSE 0 END,
+			       w.is_ref
 			FROM walk w
 			CROSS JOIN edges e ON e.worktree_id = ? AND e.edge_kind = 'CALLS' AND e.target_uid = w.uid
 			WHERE w.depth < ?
@@ -73,17 +78,19 @@ func (s *Store) walkCallsCTE(
 		)`
 	} else {
 		cte = `
-		WITH RECURSIVE walk(uid, depth, visited, via_method, call_line, all_scip) AS (
+		WITH RECURSIVE walk(uid, depth, visited, via_method, call_line, all_scip, is_ref) AS (
 			SELECT e.target_uid, 1, '|' || e.source_uid || '|' || e.target_uid || '|',
 			       e.resolution_method, e.line,
-			       CASE WHEN e.resolution_method = 'scip' THEN 1 ELSE 0 END
+			       CASE WHEN e.resolution_method = 'scip' THEN 1 ELSE 0 END,
+			       0
 			FROM edges e
 			WHERE e.worktree_id = ? AND e.edge_kind = 'CALLS' AND e.source_uid = ?
 			  AND e.target_uid != e.source_uid
 			UNION ALL
 			SELECT e.target_uid, w.depth + 1, w.visited || e.target_uid || '|',
 			       e.resolution_method, e.line,
-			       CASE WHEN w.all_scip = 1 AND e.resolution_method = 'scip' THEN 1 ELSE 0 END
+			       CASE WHEN w.all_scip = 1 AND e.resolution_method = 'scip' THEN 1 ELSE 0 END,
+			       w.is_ref
 			FROM walk w
 			CROSS JOIN edges e ON e.worktree_id = ? AND e.edge_kind = 'CALLS' AND e.source_uid = w.uid
 			WHERE w.depth < ?
@@ -96,9 +103,13 @@ func (s *Store) walkCallsCTE(
 	var total int
 	// #nosec G202 -- cte is selected from two hardcoded SQL literals with ? bind placeholders.
 	countSQL := cte + `
-		SELECT COUNT(DISTINCT w.uid)
-		FROM walk w
-		JOIN nodes n ON n.worktree_id = ? AND n.uid = w.uid`
+		SELECT COUNT(*) FROM (
+			SELECT 1
+			FROM walk w
+			LEFT JOIN nodes n ON n.worktree_id = ? AND n.uid = w.uid
+			WHERE n.uid IS NOT NULL OR substr(w.uid, 1, 5) = 'file:'
+			GROUP BY CASE WHEN substr(w.uid, 1, 5) = 'file:' THEN w.uid || '#' || w.call_line ELSE w.uid END
+		)`
 	if err := s.reader.QueryRowContext(
 		ctx, countSQL, worktreeID, uid, worktreeID, depthCap, maxCTEWalkRows, worktreeID,
 	).Scan(&total); err != nil {
@@ -110,23 +121,53 @@ func (s *Store) walkCallsCTE(
 
 	// #nosec G202 -- cte is selected from two hardcoded SQL literals with ? bind placeholders.
 	selectSQL := cte + `
-		SELECT w.uid, b.min_depth, w.via_method, w.call_line, MIN(w.all_scip) AS all_scip,
-		       n.path, n.name, n.qualified, n.kind, n.language, n.extractor,
+		SELECT r.uid, r.min_depth, r.via_method, r.call_line, r.all_scip,
+		       n.uid, n.path, n.name, n.qualified, n.kind, n.language, n.extractor,
 		       n.exported, n.is_test, n.start_line, n.end_line, n.signature,
-		       n.receiver, n.module_path, n.content_hash
-		FROM walk w
-		JOIN (
-			SELECT uid, MIN(depth) AS min_depth
-			FROM walk
-			GROUP BY uid
-		) b ON b.uid = w.uid AND b.min_depth = w.depth
-		JOIN nodes n ON n.worktree_id = ? AND n.uid = w.uid
-		GROUP BY w.uid
-		ORDER BY b.min_depth ASC, n.path ASC, n.start_line ASC, w.uid ASC
+		       n.receiver, n.module_path, n.content_hash,
+		       f.language, f.extractor, f.content_hash
+		FROM (
+			SELECT w.uid,
+			       b.min_depth,
+			       w.via_method,
+			       w.call_line,
+			       COALESCE(
+			           MIN(CASE WHEN w.is_ref = 0 THEN w.all_scip END) OVER (PARTITION BY b.gkey),
+			           0
+			       ) AS all_scip,
+			       ROW_NUMBER() OVER (
+			           PARTITION BY b.gkey
+			           ORDER BY
+			               w.is_ref ASC,
+			               CASE w.via_method
+			                   WHEN 'scip' THEN 0
+			                   WHEN 'compiler_go' THEN 1
+			                   WHEN 'same_file' THEN 2
+			                   WHEN 'import_binding' THEN 3
+			                   WHEN 'scope_unique_name' THEN 4
+			                   WHEN 'repo_unique_name' THEN 5
+			                   ELSE 9
+			               END ASC,
+			               w.call_line ASC,
+			               w.via_method ASC
+			       ) AS rn
+			FROM walk w
+			JOIN (
+				SELECT CASE WHEN substr(uid, 1, 5) = 'file:' THEN uid || '#' || call_line ELSE uid END AS gkey,
+				       MIN(depth) AS min_depth
+				FROM walk
+				GROUP BY gkey
+			) b ON b.gkey = (CASE WHEN substr(w.uid, 1, 5) = 'file:' THEN w.uid || '#' || w.call_line ELSE w.uid END)
+			   AND b.min_depth = w.depth
+		) r
+		LEFT JOIN nodes n ON n.worktree_id = ? AND n.uid = r.uid
+		LEFT JOIN files f ON f.worktree_id = ? AND substr(r.uid, 1, 5) = 'file:' AND f.path = substr(r.uid, 6)
+		WHERE r.rn = 1 AND (n.uid IS NOT NULL OR substr(r.uid, 1, 5) = 'file:')
+		ORDER BY r.min_depth ASC, COALESCE(n.path, substr(r.uid, 6)) ASC, COALESCE(n.start_line, r.call_line) ASC, r.uid ASC, r.call_line ASC
 		LIMIT ? OFFSET ?`
 
 	rows, err := s.reader.QueryContext(
-		ctx, selectSQL, worktreeID, uid, worktreeID, depthCap, maxCTEWalkRows, worktreeID, rowLimit, rowOffset,
+		ctx, selectSQL, worktreeID, uid, worktreeID, depthCap, maxCTEWalkRows, worktreeID, worktreeID, rowLimit, rowOffset,
 	)
 	if err != nil {
 		return nil, 0, s.wrapDBErr("query call traversal hits", err)
@@ -139,26 +180,92 @@ func (s *Store) walkCallsCTE(
 
 	var hits []TraversalHit
 	for rows.Next() {
-		var hit TraversalHit
-		var allSCIP, exported, isTest int
-		if scanErr := rows.Scan(
-			&hit.Symbol.UID, &hit.Depth, &hit.ResolutionMethod, &hit.CallLine, &allSCIP,
-			&hit.Symbol.Path, &hit.Symbol.Name, &hit.Symbol.Qualified, &hit.Symbol.Kind,
-			&hit.Symbol.Language, &hit.Symbol.Extractor, &exported, &isTest,
-			&hit.Symbol.StartLine, &hit.Symbol.EndLine, &hit.Symbol.Signature,
-			&hit.Symbol.Receiver, &hit.Symbol.ModulePath, &hit.Symbol.ContentHash,
-		); scanErr != nil {
+		hit, scanErr := scanTraversalHitRow(rows)
+		if scanErr != nil {
 			return nil, 0, s.wrapDBErr("scan call traversal hit", scanErr)
 		}
-		hit.AllHopsSCIP = allSCIP == 1
-		hit.Symbol.Exported = exported != 0
-		hit.Symbol.IsTest = isTest != 0
 		hits = append(hits, hit)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, 0, s.wrapDBErr("iterate call traversal hits", err)
 	}
 	return hits, total, nil
+}
+
+func scanTraversalHitRow(rows *sql.Rows) (TraversalHit, error) {
+	var hit TraversalHit
+	var allSCIP int
+	var nodeUID, nodePath, nodeName, nodeQualified, nodeKind sql.NullString
+	var nodeLang, nodeExtractor, nodeSig, nodeReceiver, nodeModPath, nodeHash sql.NullString
+	var nodeExported, nodeIsTest, nodeStartLine, nodeEndLine sql.NullInt64
+	var fileLang, fileExtractor, fileHash sql.NullString
+	if err := rows.Scan(
+		&hit.Symbol.UID, &hit.Depth, &hit.ResolutionMethod, &hit.CallLine, &allSCIP,
+		&nodeUID, &nodePath, &nodeName, &nodeQualified, &nodeKind,
+		&nodeLang, &nodeExtractor, &nodeExported, &nodeIsTest,
+		&nodeStartLine, &nodeEndLine, &nodeSig, &nodeReceiver,
+		&nodeModPath, &nodeHash,
+		&fileLang, &fileExtractor, &fileHash,
+	); err != nil {
+		return TraversalHit{}, err
+	}
+	hit.AllHopsSCIP = allSCIP == 1
+	if nodeUID.Valid {
+		hit.Symbol.Path = nodePath.String
+		hit.Symbol.Name = nodeName.String
+		hit.Symbol.Qualified = nodeQualified.String
+		hit.Symbol.Kind = nodeKind.String
+		hit.Symbol.Language = nodeLang.String
+		hit.Symbol.Extractor = nodeExtractor.String
+		hit.Symbol.Exported = nodeExported.Int64 != 0
+		hit.Symbol.IsTest = nodeIsTest.Int64 != 0
+		hit.Symbol.StartLine = int(nodeStartLine.Int64)
+		hit.Symbol.EndLine = int(nodeEndLine.Int64)
+		hit.Symbol.Signature = nodeSig.String
+		hit.Symbol.Receiver = nodeReceiver.String
+		hit.Symbol.ModulePath = nodeModPath.String
+		hit.Symbol.ContentHash = nodeHash.String
+	} else if strings.HasPrefix(hit.Symbol.UID, "file:") {
+		p := strings.TrimPrefix(hit.Symbol.UID, "file:")
+		hit.Symbol.Path = p
+		hit.Symbol.Qualified = p
+		hit.Symbol.Name = path.Base(p)
+		hit.Symbol.Kind = "file"
+		hit.Symbol.IsTest = isSyntheticTestFilePath(p)
+		hit.Symbol.StartLine = hit.CallLine
+		hit.Symbol.EndLine = hit.CallLine
+		hit.Symbol.Language = fileLang.String
+		hit.Symbol.Extractor = fileExtractor.String
+		hit.Symbol.ContentHash = fileHash.String
+		hit.Symbol.ModulePath = path.Dir(p)
+	}
+	return hit, nil
+}
+
+func isSyntheticTestFilePath(filePath string) bool {
+	if filePath == "" {
+		return false
+	}
+	normalized := strings.ReplaceAll(filePath, "\\", "/")
+	segments := strings.Split(normalized, "/")
+	for _, dir := range segments[:len(segments)-1] {
+		switch strings.ToLower(dir) {
+		case "test", "tests", "__tests__":
+			return true
+		}
+	}
+	base := segments[len(segments)-1]
+	lowerBase := strings.ToLower(base)
+	return strings.HasSuffix(lowerBase, "_test.go") ||
+		strings.Contains(lowerBase, ".test.") ||
+		strings.Contains(lowerBase, ".spec.") ||
+		(strings.HasPrefix(lowerBase, "test_") && strings.HasSuffix(lowerBase, ".py")) ||
+		strings.HasSuffix(lowerBase, "_test.py") ||
+		strings.HasSuffix(lowerBase, "_spec.rb") ||
+		strings.HasSuffix(base, "Test.java") ||
+		strings.HasSuffix(base, "Test.kt") ||
+		strings.HasSuffix(base, "Tests.cs") ||
+		strings.HasSuffix(base, "Tests.swift")
 }
 
 // FindCallChains finds bounded call paths from startUID to endUID using a

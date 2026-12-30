@@ -5,7 +5,12 @@ package localquery
 
 import (
 	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -211,5 +216,124 @@ func TestDetectChangesRejectsRawWhitespaceAndControlBaseRef(t *testing.T) {
 		if err := validateBaseRef(validRef); err != nil {
 			t.Errorf("validateBaseRef(%q) = %v, want nil", validRef, err)
 		}
+	}
+}
+
+func TestDetectChangesClassifiesSyntheticFileTestCallerAsAffectedTest(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	wtRoot := t.TempDir()
+	writeFile := func(rel, content string) (string, int64, int64) {
+		t.Helper()
+		abs := filepath.Join(wtRoot, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(abs), 0o750); err != nil {
+			t.Fatalf("MkdirAll(%s): %v", rel, err)
+		}
+		raw := []byte(content)
+		if err := os.WriteFile(abs, raw, 0o600); err != nil {
+			t.Fatalf("WriteFile(%s): %v", rel, err)
+		}
+		info, err := os.Stat(abs)
+		if err != nil {
+			t.Fatalf("Stat(%s): %v", rel, err)
+		}
+		sum := sha256.Sum256(raw)
+		return hex.EncodeToString(sum[:]), info.Size(), info.ModTime().UnixNano()
+	}
+
+	fooHash, fooSize, fooMtime := writeFile("src/foo.ts", "export function target() {}\n")
+	testHash, testSize, testMtime := writeFile("src/foo.test.ts", "import { target } from './foo';\n[1].map(target);\n")
+	appHash, appSize, appMtime := writeFile("src/app.ts", "import { target } from './foo';\ntarget();\n")
+
+	dbPath := filepath.Join(t.TempDir(), "detect_changes_file_test.sqlite")
+	db, err := sql.Open("sqlite3", "file:"+filepath.ToSlash(dbPath)+"?_pragma=foreign_keys(ON)")
+	if err != nil {
+		t.Fatalf("sql.Open: %v", err)
+	}
+	t.Cleanup(func() {
+		if closeErr := db.Close(); closeErr != nil {
+			t.Errorf("db.Close(): %v", closeErr)
+		}
+	})
+
+	for _, stmt := range []string{
+		`CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
+		`CREATE TABLE worktrees (worktree_id TEXT PRIMARY KEY, common_dir TEXT NOT NULL, worktree_root TEXT NOT NULL, head_sha TEXT NOT NULL DEFAULT '', indexed_at TEXT NOT NULL DEFAULT '')`,
+		`CREATE TABLE files (worktree_id TEXT NOT NULL, path TEXT NOT NULL, content_hash TEXT NOT NULL, language TEXT NOT NULL, extractor TEXT NOT NULL, line_count INTEGER NOT NULL DEFAULT 0, size_bytes INTEGER NOT NULL DEFAULT 0, mtime_ns INTEGER NOT NULL DEFAULT 0, indexed_at TEXT NOT NULL, PRIMARY KEY (worktree_id, path), FOREIGN KEY (worktree_id) REFERENCES worktrees(worktree_id) ON DELETE CASCADE)`,
+		`CREATE TABLE nodes (worktree_id TEXT NOT NULL, uid TEXT NOT NULL, path TEXT NOT NULL, name TEXT NOT NULL, qualified TEXT NOT NULL, kind TEXT NOT NULL, language TEXT NOT NULL, extractor TEXT NOT NULL, exported INTEGER NOT NULL DEFAULT 0, is_test INTEGER NOT NULL DEFAULT 0, start_line INTEGER NOT NULL, end_line INTEGER NOT NULL, signature TEXT NOT NULL DEFAULT '', receiver TEXT NOT NULL DEFAULT '', module_path TEXT NOT NULL DEFAULT '', content_hash TEXT NOT NULL, PRIMARY KEY (worktree_id, uid), FOREIGN KEY (worktree_id, path) REFERENCES files(worktree_id, path) ON DELETE CASCADE)`,
+		`CREATE TABLE edges (worktree_id TEXT NOT NULL, source_uid TEXT NOT NULL, target_uid TEXT NOT NULL, edge_kind TEXT NOT NULL, source_path TEXT NOT NULL, line INTEGER NOT NULL DEFAULT 0, resolution_method TEXT NOT NULL, PRIMARY KEY (worktree_id, source_uid, target_uid, edge_kind, line), FOREIGN KEY (worktree_id, source_path) REFERENCES files(worktree_id, path) ON DELETE CASCADE)`,
+		`CREATE TABLE raw_refs (worktree_id TEXT NOT NULL, source_uid TEXT NOT NULL, source_path TEXT NOT NULL, edge_kind TEXT NOT NULL, target_name TEXT NOT NULL, qualifier TEXT NOT NULL DEFAULT '', line INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (worktree_id, source_uid, edge_kind, target_name, qualifier, line), FOREIGN KEY (worktree_id, source_path) REFERENCES files(worktree_id, path) ON DELETE CASCADE)`,
+		`CREATE INDEX idx_nodes_path_lines ON nodes(worktree_id, path, start_line, end_line)`,
+		`PRAGMA user_version = 1`,
+	} {
+		if _, execErr := db.ExecContext(ctx, stmt); execErr != nil {
+			t.Fatalf("exec schema: %v", execErr)
+		}
+	}
+
+	mustExec := func(q string, args ...any) {
+		t.Helper()
+		if _, execErr := db.ExecContext(ctx, q, args...); execErr != nil {
+			t.Fatalf("exec %q: %v", q, execErr)
+		}
+	}
+	mustExec(`INSERT INTO meta(key, value) VALUES ('schema_version', '1')`)
+	mustExec(`INSERT INTO worktrees(worktree_id, common_dir, worktree_root, head_sha, indexed_at) VALUES ('wt1', ?, ?, '', '2026-04-01T00:00:00Z')`, wtRoot, wtRoot)
+	mustExec(`INSERT INTO files(worktree_id, path, content_hash, language, extractor, line_count, size_bytes, mtime_ns, indexed_at) VALUES
+		('wt1', 'src/foo.ts', ?, 'typescript', 'tree_sitter', 1, ?, ?, '2026-04-01T00:00:00Z'),
+		('wt1', 'src/foo.test.ts', ?, 'typescript', 'tree_sitter', 2, ?, ?, '2026-04-01T00:00:00Z'),
+		('wt1', 'src/app.ts', ?, 'typescript', 'tree_sitter', 2, ?, ?, '2026-04-01T00:00:00Z')`,
+		fooHash, fooSize, fooMtime,
+		testHash, testSize, testMtime,
+		appHash, appSize, appMtime,
+	)
+	mustExec(`INSERT INTO nodes(worktree_id, uid, path, name, qualified, kind, language, extractor, exported, is_test, start_line, end_line, signature, receiver, module_path, content_hash) VALUES
+		('wt1', 'src/foo.ts:function:target', 'src/foo.ts', 'target', 'foo.target', 'function', 'typescript', 'tree_sitter', 1, 0, 1, 1, 'export function target()', '', 'src', ?)`,
+		fooHash,
+	)
+	mustExec(`INSERT INTO edges(worktree_id, source_uid, target_uid, edge_kind, source_path, line, resolution_method) VALUES
+		('wt1', 'file:src/foo.test.ts', 'src/foo.ts:function:target', 'REFERENCES', 'src/foo.test.ts', 2, 'import_binding'),
+		('wt1', 'file:src/app.ts', 'src/foo.ts:function:target', 'CALLS', 'src/app.ts', 2, 'import_binding')`)
+
+	store, err := localsqlite.Open(ctx, dbPath)
+	if err != nil {
+		t.Fatalf("localsqlite.Open: %v", err)
+	}
+	t.Cleanup(func() {
+		if closeErr := store.Close(); closeErr != nil {
+			t.Errorf("store.Close(): %v", closeErr)
+		}
+	})
+
+	gitRunner := func(_ context.Context, _ string, args ...string) ([]byte, error) {
+		if len(args) > 0 && args[0] == "diff" {
+			return []byte("diff --git a/src/foo.ts b/src/foo.ts\n--- a/src/foo.ts\n+++ b/src/foo.ts\n@@ -1,1 +1,1 @@\n"), nil
+		}
+		return nil, nil
+	}
+	svc := NewService(store, WithWorktreeRoot(wtRoot), WithGitRunner(gitRunner))
+	env, err := svc.Execute(ctx, ToolDetectChanges, map[string]any{"base_ref": "HEAD", "max_depth": 1})
+	if err != nil || env.Error != nil {
+		t.Fatalf("DetectChanges = (%+v, %v)", env, err)
+	}
+
+	raw, err := json.Marshal(env.Data)
+	if err != nil {
+		t.Fatalf("json.Marshal: %v", err)
+	}
+	var data DetectChangesData
+	if err := json.Unmarshal(raw, &data); err != nil {
+		t.Fatalf("json.Unmarshal: %v", err)
+	}
+	if data.Summary.AffectedTestsCount != 1 || len(data.AffectedTests) != 1 || data.AffectedTests[0].UID != "file:src/foo.test.ts" {
+		t.Fatalf("affected_tests = %+v (summary=%+v), want single file:src/foo.test.ts", data.AffectedTests, data.Summary)
+	}
+	if data.Summary.TotalCallersCount != 1 || len(data.ChangedSymbols) != 1 ||
+		len(data.ChangedSymbols[0].Callers) != 1 || data.ChangedSymbols[0].Callers[0].Symbol.UID != "file:src/app.ts" {
+		t.Fatalf("changed_symbols = %+v (summary=%+v), want single production caller file:src/app.ts", data.ChangedSymbols, data.Summary)
+	}
+	if len(data.ChangedSymbols[0].AffectedTests) != 1 || data.ChangedSymbols[0].AffectedTests[0].Symbol.UID != "file:src/foo.test.ts" {
+		t.Fatalf("changed_symbols[0].AffectedTests = %+v, want file:src/foo.test.ts", data.ChangedSymbols[0].AffectedTests)
 	}
 }

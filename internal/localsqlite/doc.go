@@ -11,6 +11,9 @@
 // ([ErrNotIndexed]) or schema version / required-table mismatches
 // ([ErrSchemaMismatch]), tracks path-wide SCIP call-edge provenance across
 // recursive CTE traversals (never conflating [ResolutionCompilerGo] with SCIP),
+// accepts depth-1 `REFERENCES` edges (continuing upstream `CALLS` traversal
+// from those registrants) and distinct-line `file:*` callers in
+// [Store.GetCallers] (never promoting `REFERENCES` hops to SCIP exactness),
 // deduplicates multi-line call edges in [Store.FindCallChains] with
 // deterministic precedence, reads `scip_covered_files:<worktree_id>` and
 // fail-closed coverage-gap metadata (`skipped_files:<worktree_id>`,

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"strings"
 
 	"github.com/eshu-hq/eshu-sdk/wirecontract"
 	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
@@ -236,8 +237,9 @@ func buildBudgetCutEnvelope(
 	if _, hasCount := clonedData["count"]; hasCount {
 		clonedData["count"] = len(prefix)
 	}
+	nextOffset := baseOffset + len(prefix)
 	clonedData["truncated"] = true
-	clonedData["next_offset"] = baseOffset + len(prefix)
+	clonedData["next_offset"] = nextOffset
 	hadCertifiedAnalysis := false
 	if rawAnalysis, ok := clonedData["analysis"].(map[string]any); ok {
 		if cert, ok := rawAnalysis["exactness_certified"].(bool); ok && cert {
@@ -265,14 +267,28 @@ func buildBudgetCutEnvelope(
 	}
 	if wasExact || hadCertifiedAnalysis {
 		truth.Reason = fmt.Sprintf(
-			"response truncated to %d of %d %s to fit MCP byte budget; exactness certification cleared (partial view)",
-			len(prefix), origLen, listKey,
+			"response truncated to %d of %d %s to fit MCP byte budget; exactness certification cleared (partial view); resume at next_offset=%d",
+			len(prefix), origLen, listKey, nextOffset,
 		)
+	} else {
+		budgetNote := fmt.Sprintf(
+			"response truncated to %d of %d %s to fit MCP byte budget; resume at next_offset=%d",
+			len(prefix), origLen, listKey, nextOffset,
+		)
+		if existing := strings.TrimSpace(truth.Reason); existing != "" {
+			truth.Reason = existing + "; " + budgetNote
+		} else {
+			truth.Reason = budgetNote
+		}
+	}
+	omissionTotal := origLen
+	if dataTotal, ok := intFromAny(dataMap["total"]); ok && dataTotal > omissionTotal {
+		omissionTotal = dataTotal
 	}
 	truth.Omissions = append(truth.Omissions, wirecontract.TruthOmission{
 		Section: listKey,
 		Detail:  "response_byte_budget",
-		Total:   origLen,
+		Total:   omissionTotal,
 	})
 
 	return wirecontract.ResponseEnvelope{
