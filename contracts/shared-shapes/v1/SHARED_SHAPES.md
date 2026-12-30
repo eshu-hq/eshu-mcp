@@ -17,6 +17,6 @@ this repository re-pins.
 | Shape | Contract description |
 | --- | --- |
 | Dispatch envelope and result layout | Published in `eshu-sdk/wirecontract` (and `eshu-sdk/runtimecontract`); defines the `{data, truth, error}` envelope and result layout. |
-| Tool contract type | Tool metadata and schema contract consumed by `eshu-mcp` and pinned in [`contracts/tool-registry/v1/tools.json`](../tool-registry/v1/tools.json). |
+| Tool contract type | Tool metadata and schema contract consumed by `eshu-mcp` and pinned in [`contracts/tool-registry/v1/tools.json`](../../tool-registry/v1/tools.json). |
 | Route contract type | Route binding and selector-refusal contract enforced in `internal/routecontract/`. |
 | Envelope MIME type | `application/eshu.envelope+json`. |
