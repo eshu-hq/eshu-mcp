@@ -1,9 +1,8 @@
 # Per-tool route-read census
 
-Companion to eshu-hq/eshu-mcp#86 (closed-world argument validation) and the
-eshu-hq/eshu-mcp#73 audit that first mapped every route read. This page
-records the route-read census and the coverage claim the closed-world change
-depends on.
+Companion to the closed-world argument-validation change and the route-read
+audit that first mapped every route read. This page records the route-read
+census and the coverage claim the closed-world change depends on.
 
 ## What "route-read key" means
 
@@ -19,28 +18,22 @@ whole argument map verbatim (a pass-through).
 > Every schema that declares `additionalProperties: false` covers the keys its
 > route reads.
 
-`#86` honors `additionalProperties: false` in the validator and declares it on
-the router pair, so this claim is the compatibility proof that closing those
+The validator honors `additionalProperties: false` and declares it on the
+router pair, so this claim is the compatibility proof that closing those
 schemas cannot refuse a key the route needs. Among the 223 target tools,
-`trace_repo_to_infrastructure` (`eshu-hq/eshu#12222`),
-`list_deployment_config_inventory` (`eshu-hq/eshu#12308`),
-`list_toxic_exposure_combinations` (`eshu-hq/eshu#12306`),
-`investigate_host_blast_radius` (`eshu-hq/eshu#12306`),
-`list_security_findings` (`eshu-hq/eshu#12406` / `eshu-hq/eshu-mcp#103`),
-the four `eshu-hq/eshu-mcp#106` DevSecOps tools, the six `eshu-hq/eshu#12458`
-security posture, remediation progress, and Trusted Advisor tools,
-`get_repo_working_context` (`eshu-hq/eshu#12645`), and
-`get_ecosystem_dependency_graph` (`eshu-hq/eshu#12675`) also
-declare `additionalProperties: false` (so undeclared argument keys fail edge
-schema validation before reaching core), the 3 pass-through tools (`#80`) carry
-explicit `additionalProperties: true`, and the remaining 203 target tools
-(including the three `eshu-hq/eshu#12232` live Kubernetes tools, the seven
-`eshu-hq/eshu#12237` observability & PagerDuty fleet tools,
-`resolve_resource_owners` from `eshu-hq/eshu#12463`, and
-`count_ssm_host_inventory` from `eshu-hq/eshu#12458`, open-world
+`trace_repo_to_infrastructure`, `list_deployment_config_inventory`,
+`list_toxic_exposure_combinations`, `investigate_host_blast_radius`,
+`list_security_findings`, the four DevSecOps tools, the six security posture,
+remediation progress, and Trusted Advisor tools, `get_repo_working_context`,
+and `get_ecosystem_dependency_graph` also declare
+`additionalProperties: false` (so undeclared argument keys fail edge schema
+validation before reaching core), the 3 pass-through tools carry explicit
+`additionalProperties: true`, and the remaining 203 target tools (including
+the three live Kubernetes tools, the seven observability and PagerDuty fleet
+tools, `resolve_resource_owners`, and `count_ssm_host_inventory`, open-world
 upstream) do not yet declare `additionalProperties: false` (they keep
-open-world tolerance ahead of the follow-up closure); all route-read gaps (`#76`–`#80`) are now
-resolved in the table below.
+open-world tolerance ahead of the follow-up closure); all route-read gaps are
+now resolved in the table below.
 
 ## Closed schemas
 
@@ -76,50 +69,43 @@ Pinned by `TestRouterPairCoversRouteReadKeys` in `closed_world_schema_test.go`,
 `internal/dispatch.TestToxicAndHostBlastRouteForwardedKeysDeclaredInSchema`, and
 `internal/dispatch.TestSecurityFindingsRouteForwardedKeysDeclaredInSchema`.
 
-## Route-read audit (223/223, from eshu-hq/eshu-mcp#73 + eshu-hq/eshu#12223 + #12224 + #12225 + #12222 + #12308 + #12306 + #12406 + #12232 + eshu-hq/eshu-mcp#106 + eshu-hq/eshu#12237 + eshu-hq/eshu#12459 + eshu-hq/eshu#12458 + eshu-hq/eshu#12645 + eshu-hq/eshu#12675 + eshu-hq/eshu#12259 + eshu-hq/eshu#12264)
+## Route-read audit (223/223)
 
 Every one of the 223 registered tools was read against its route (the 173
-from the `#73` audit, the three cloud/IaC resource tools added in
-`eshu-hq/eshu#12223` at `21101490ed`, the three DNS/Terraform catalog
-tools added in `eshu-hq/eshu#12224` and `eshu-hq/eshu#12225`,
-`trace_repo_to_infrastructure` added in `eshu-hq/eshu#12222`,
-`list_deployment_config_inventory` added in `eshu-hq/eshu#12308`,
-`list_toxic_exposure_combinations` + `investigate_host_blast_radius` added in
-`eshu-hq/eshu#12306` / `#12396`, `list_security_findings` added in
-`eshu-hq/eshu#12406` / `eshu-hq/eshu-mcp#103`, and
-`list_kubernetes_resources` + `count_kubernetes_resources` +
-`get_kubernetes_topology` added in `eshu-hq/eshu#12232` / `#12426`, and
+from the original audit, the three cloud/IaC resource tools at the base
+extraction commit `21101490ed`, the three DNS/Terraform catalog tools,
+`trace_repo_to_infrastructure`, `list_deployment_config_inventory`,
+`list_toxic_exposure_combinations` + `investigate_host_blast_radius`,
+`list_security_findings`, `list_kubernetes_resources` +
+`count_kubernetes_resources` + `get_kubernetes_topology`,
 `count_security_findings` + `correlate_cve_end_to_end` +
-`get_devsecops_posture` + `rank_remediation_actions` added in
-`eshu-hq/eshu-mcp#106`, and `list_observability_dashboards` +
-`list_observability_rules` + `list_observability_signals` + `list_incidents` +
-`list_pagerduty_services` + `list_escalation_policies` + `get_oncall_schedule`
-added in `eshu-hq/eshu#12237`, `resolve_resource_owners` added in
-`eshu-hq/eshu#12463` alongside the `#12460` bulk `list_codeowners_ownership`
-keys, and `count_compute_posture` + `list_compute_posture` +
+`get_devsecops_posture` + `rank_remediation_actions`,
+`list_observability_dashboards` + `list_observability_rules` +
+`list_observability_signals` + `list_incidents` + `list_pagerduty_services`
++ `list_escalation_policies` + `get_oncall_schedule`,
+`resolve_resource_owners` alongside the bulk `list_codeowners_ownership`
+keys, `count_compute_posture` + `list_compute_posture` +
 `get_security_remediation_progress` + `count_trusted_advisor_checks` +
 `list_trusted_advisor_checks` + `list_trusted_advisor_resources` +
-`count_ssm_host_inventory` added in `eshu-hq/eshu#12458` alongside the
-`list_ssm_host_inventory` platform/EOL filters, `get_repo_working_context`
-added in `eshu-hq/eshu#12645`, `get_ecosystem_dependency_graph` added in
-`eshu-hq/eshu#12675`, and the eleven supply-chain parity tools added in
-`eshu-hq/eshu#12259` (`list_container_images`,
-`list_package_dependency_chains`, `list_dependencies`,
-`list_repository_manifest_dependencies`, `list_advisories`,
-`get_vulnerability_detail`, `list_sbom_components`,
+`count_ssm_host_inventory` alongside the `list_ssm_host_inventory`
+platform/EOL filters, `get_repo_working_context`,
+`get_ecosystem_dependency_graph`, and the eleven supply-chain parity tools
+(`list_container_images`, `list_package_dependency_chains`,
+`list_dependencies`, `list_repository_manifest_dependencies`,
+`list_advisories`, `get_vulnerability_detail`, `list_sbom_components`,
 `list_code_scanning_alerts`, `list_secret_scanning_alerts`,
-`list_ci_cd_runs`, and `list_ci_cd_deployments`, each forwarding exactly its
-declared keys), and the four Goal 5 Wave 3B tools added in
-`eshu-hq/eshu#12264` (`list_vault_inventory`, `list_work_items`,
-`get_work_item_detail`, and `search_documentation`) plus the `#12264` filter
-additions on seven existing tools (`list_secrets_iam_identity_trust_chains`,
+`list_ci_cd_runs`, and `list_ci_cd_deployments`, each forwarding exactly
+its declared keys), and the four vault, work-item, and documentation parity
+tools (`list_vault_inventory`, `list_work_items`, `get_work_item_detail`,
+and `search_documentation`) plus the filter additions on seven existing
+tools (`list_secrets_iam_identity_trust_chains`,
 `list_secrets_iam_secret_access_paths`, `list_cloud_resource_inventory`,
 `list_cloud_resources`, `count_cloud_resources`, `list_documentation_facts`,
-and `list_documentation_findings`), each forwarding exactly its declared keys
-(pinned by `internal/dispatch.TestSchemaVsHandlerContractParity`),
-which
-introduce zero undeclared route reads — pinned directly against the dispatcher
-filter lists and resolved request maps by
+and `list_documentation_findings`), each forwarding exactly its declared
+keys (pinned by
+`internal/dispatch.TestSchemaVsHandlerContractParity`), which introduce
+zero undeclared route reads — pinned directly against the dispatcher filter
+lists and resolved request maps by
 `internal/dispatch.TestCloudAndIaCResourceRouteForwardedKeysDeclaredInSchema`,
 `TestCloudAndIaCResourceToolsCoverRouteReadKeys`,
 `internal/dispatch.TestDNSAndTerraformCatalogRouteForwardedKeysDeclaredInSchema`,
@@ -136,20 +122,20 @@ filter lists and resolved request maps by
 `internal/dispatch.TestKubernetesLiveRouteKeysDeclaredInSchema`,
 `TestKubernetesLiveToolsMirrorSourceSchemas`,
 `TestDevSecOps106NewToolsCoverRouteReadKeys`, and
-`internal/dispatch.TestSchemaVsHandlerContractParity`). Five
-categories in the original 173 read a key the served schema did not declare;
-each was split into a declare-or-remove follow-up. Status after the
-consolidated reseed (`f4b9d8b903`, `eshu-hq/eshu#12242` + `d93a18781c`) and the
-`#12312`/`#12314` contract parity updates (`eshu-hq/eshu#12319`):
+`internal/dispatch.TestSchemaVsHandlerContractParity`). Five categories in
+the original 173 read a key the served schema did not declare; each was
+split into a declare-or-remove follow-up. Status after the consolidated
+reseed (`f4b9d8b903` + `d93a18781c`) and the advisory-evidence and
+search-selector contract parity updates:
 
 | Category | Tools | Route-read keys | Follow-up | Status |
 | --- | --- | --- | --- | --- |
-| `resolve_entity` deprecated alias | `resolve_entity` | `name` | eshu-hq/eshu-mcp#76 | merged |
-| incident/run fallbacks | `get_incident_context`, `list_ci_cd_run_correlations` | `incident_id`, `run_id` | eshu-hq/eshu-mcp#77 | merged |
-| dead-code decorator filter | `analyze_code_relationships` | `exclude_decorated_with` | eshu-hq/eshu-mcp#78 | merged |
-| search selectors | `search_file_content`, `search_entity_content` | `query`, `repo_id` (plus `group_by`, `order` on `search_file_content`; `rank_cursor` on `search_entity_content`) | eshu-hq/eshu-mcp#79, eshu-hq/eshu#12314 | merged (#79); declared (#12314) |
-| advisory evidence detail projection | `list_advisory_evidence` | `detail` (`limit` default 10) | eshu-hq/eshu#12312 | declared |
-| whole-map pass-throughs | `explain_dependency_path`, `get_file_lines`, `list_runtime_version_declarations` | (every key, verbatim; `additionalProperties: true`) | eshu-hq/eshu-mcp#80 | merged |
+| `resolve_entity` deprecated alias | `resolve_entity` | `name` | deprecated alias removed | merged |
+| incident/run fallbacks | `get_incident_context`, `list_ci_cd_run_correlations` | `incident_id`, `run_id` | fallbacks removed | merged |
+| dead-code decorator filter | `analyze_code_relationships` | `exclude_decorated_with` | dead filter removed | merged |
+| search selectors | `search_file_content`, `search_entity_content` | `query`, `repo_id` (plus `group_by`, `order` on `search_file_content`; `rank_cursor` on `search_entity_content`) | selectors declared (core + satellite) | merged; declared |
+| advisory evidence detail projection | `list_advisory_evidence` | `detail` (`limit` default 10) | key declared | declared |
+| whole-map pass-throughs | `explain_dependency_path`, `get_file_lines`, `list_runtime_version_declarations` | (every key, verbatim; `additionalProperties: true`) | pass-throughs marked | merged |
 
 Note on `rank_cursor`: on `search_file_content`, `rank_cursor` is
 **intentionally undeclared** in the schema because file search does not
@@ -160,13 +146,12 @@ validation, rejecting an undeclared `rank_cursor` on `search_file_content`
 is the intended behavior, while `search_entity_content` keeps `rank_cursor`
 declared.
 
-With `#76`, `#77`, `#78`, `#79`, and `#80` landed, every working route read is
-schema-declared (including the `#12312` `detail` key on `list_advisory_evidence`
-and `#12314` `group_by`/`order` keys on `search_file_content`, pinned by
+With all five follow-ups landed, every working route read is
+schema-declared (including the `detail` key on `list_advisory_evidence`
+and `group_by`/`order` keys on `search_file_content`, pinned by
 `TestAdvisoryEvidenceDeclaresDetailAndLimit10` and
 `TestSearchFileContentDeclaresGroupByAndOrder`) and the 3 pass-through tools
-explicitly declare
-`additionalProperties: true`. Among the 223 target tools,
+explicitly declare `additionalProperties: true`. Among the 223 target tools,
 `trace_repo_to_infrastructure`, `list_deployment_config_inventory`,
 `list_toxic_exposure_combinations`, `investigate_host_blast_radius`,
 `list_security_findings`, `count_security_findings`,

@@ -360,7 +360,7 @@ func TestRegistryReseedKnowledgeVault12264(t *testing.T) {
 		t.Fatalf("tool_order[228:] len = %d, want %d (%v)", len(tail), len(want914), want914)
 	}
 	assertToolOrderSlice(t, decoded.Registry.ToolOrder, 228, want914)
-	if decoded.Source.OwnershipMapSHA256 != "945fd4b11eb68d85006585ceb06b31c51728c2e26a2385833a881bd89e97db78" {
+	if decoded.Source.OwnershipMapSHA256 != "78194dd44405557de9298c329fecfb1f41249f4f9dbc0128395cd27e8d080807" {
 		t.Errorf("ownership_map_sha256 = %q, want the synced CUTOVER_OWNERSHIP.md hash; resync docs/internal/source/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMapSHA256)
 	}
 	ownershipRaw, err := os.ReadFile(filepath.Join(repoRoot, "docs", "internal", "source", "CUTOVER_OWNERSHIP.md"))

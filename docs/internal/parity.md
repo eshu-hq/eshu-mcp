@@ -1,13 +1,13 @@
 # Parity
 
-> Moved to `docs/internal/` during the public-launch docs cleanup. Per-wave
-> historical reseed logs (173 -> 230 tools) are preserved in git history;
-> source commits and hashes through `#12264` (223 tools) are summarized in
-> [provenance.md](provenance.md), and later additions (`#135`/`#136`/`#141`/`#144`/`#914`,
-> reaching 230 tools) are pinned in `scripts/check-parity.py` and git history.
+> Moved to `docs/internal/` during the public-launch docs cleanup. Historical
+> reseed logs (173 -> 230 tools) are preserved in git history; source commits
+> and hashes for the 223-tool extraction are summarized in
+> [provenance.md](provenance.md), and later additions (reaching 230 tools) are
+> pinned in `scripts/check-parity.py` and git history.
 
-Refs `eshu-hq/eshu#8873`. Live parity summary and active edge-contract rules
-for the versioned `v1` tool-contract surface.
+Live parity summary and active edge-contract rules for the versioned `v1`
+tool-contract surface.
 
 ## Method
 
@@ -28,9 +28,9 @@ Live pins enforced by `scripts/check-parity.py` on the `v1` contract:
 | Contract version | `v1` | `contracts/tool-registry/v1/tools.json`, `tool_definitions.json` |
 | Registry tool count | `230` unique tools (`registry.tool_count`, `tool_order`, `census_count_constant`) | `contracts/tool-registry/v1/tools.json` |
 | Router tool count | `3` tools (`find_tool`, `call_tool`, `batch_call_tools`) | `contracts/tool-registry/v1/tool_definitions.json` |
-| Ordering pins | First `find_code`; `list_service_api_endpoints` and `list_service_downstream_consumers` at `117-118`; prior census tail at `169-172` (`list_runtime_version_declarations`, `search_dockerfile_installs`, `search_php_configuration`, `list_ssm_host_inventory`); appended parity overlays at `173-229` ending with `#914` (`detect_changes`, `get_repo_map`) | `contracts/tool-registry/v1/tools.json` |
+| Ordering pins | First `find_code`; `list_service_api_endpoints` and `list_service_downstream_consumers` at `117-118`; prior census tail at `169-172` (`list_runtime_version_declarations`, `search_dockerfile_installs`, `search_php_configuration`, `list_ssm_host_inventory`); appended parity overlays at `173-229` ending with the hosted-codegraph overlay (`detect_changes`, `get_repo_map`) | `contracts/tool-registry/v1/tools.json` |
 | Base source commit | `21101490edc904cc23f932a26ce32d2215a62ccd` (`github.com/eshu-hq/eshu`) plus deterministic post-pin overlays in `scripts/seed/parity_overlays*.py` | `contracts/tool-registry/v1/tools.json`, `scripts/seed/render.py` |
-| Ownership map | Verbatim copy of `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md`, SHA-256 `945fd4b11eb68d85006585ceb06b31c51728c2e26a2385833a881bd89e97db78` | [source/CUTOVER_OWNERSHIP.md](source/CUTOVER_OWNERSHIP.md) |
+| Ownership map | Verbatim copy of `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md`, SHA-256 `78194dd44405557de9298c329fecfb1f41249f4f9dbc0128395cd27e8d080807` | [source/CUTOVER_OWNERSHIP.md](source/CUTOVER_OWNERSHIP.md) |
 | Envelope MIME | `application/eshu.envelope+json` | `contracts/tool-registry/v1/tools.json` |
 | Dispatch bounds | Default timeout `30s`, default response byte budget `65536` bytes | `contracts/tool-registry/v1/tools.json` |
 | Router `find_tool` limits | `default_limit: 5`, `max_limit: 10` | `contracts/tool-registry/v1/tools.json` |
@@ -58,12 +58,12 @@ go test ./... -count=1
 Cross-repo byte-parity re-verification and re-rendering from fresh source facts
 require a `github.com/eshu-hq/eshu` checkout and `scripts/seed/render.py`.
 
-## Selector precedence and decision table (eshu-hq/eshu-mcp#75)
+## Selector precedence and decision table
 
 Tool descriptions state, per family, which selector wins and when to choose one
-repository tool over another. The recorded contract rule (`eshu-hq/eshu-mcp#75`)
-is: reject conflicting selectors, accept identical or agreeing values, and keep
-first-wins only where it is already pinned.
+repository tool over another. The recorded contract rule is: reject conflicting
+selectors, accept identical or agreeing values, and keep first-wins only where
+it is already pinned.
 
 - **Service selectors** (`get_service_story`, `list_service_api_endpoints`,
   `list_service_downstream_consumers`, `get_service_intelligence_report`):
@@ -90,7 +90,7 @@ first-wins only where it is already pinned.
   (`canonicalWorkloadIdentifier`), and a plain name in `workload_id` goes into
   the path only.
 
-## Edge credential admission (eshu-hq/eshu-mcp#48, #50)
+## Edge credential admission
 
 The edge door check classifies credentials by shape and does not admit them on
 its own.
@@ -100,8 +100,7 @@ its own.
 - A dotless Bearer (Eshu personal and scoped tokens) and any non-Bearer scheme
   forward as a `fwd:` principal. Before serving `initialize`, `tools/list`,
   `ping`, or the `GET /sse` session mint, the edge asks core to admit the
-  credential (`eshu-hq/eshu-mcp#50`). Core still re-admits `tools/call` on
-  every dispatch.
+  credential. Core still re-admits `tools/call` on every dispatch.
 - The admission probe is `GET /api/v0/capabilities?limit=1` with the caller's
   `Authorization` header verbatim. `200` admits; `401` relays with core's
   `WWW-Authenticate` (or the edge challenge when core sends none); `403` relays
@@ -125,7 +124,7 @@ its own.
   `cache_hit`). Edge denial logs carry core's message, `iss`, and `outcome`
   keys plus `method` and `path`.
 
-### Admission latency (eshu-hq/eshu-mcp#50)
+### Admission latency
 
 `go test ./internal/mcpserver -run '^$' -bench AdmissionRequest -benchtime=200x -count=5`
 drives `ping` behind the production admission middleware against a fake core
@@ -140,7 +139,7 @@ The uncached range reflects the 5ms fake-core delay plus roughly 0.24-0.31 ms
 of loopback round trip and timer slack; the cache-hit row is the middleware
 cost.
 
-## SSE session bound (eshu-hq/eshu-mcp#50)
+## SSE session bound
 
 `GET /sse` mints a session, a buffered channel, and a handler goroutine that
 live until the client disconnects. Each principal may hold at most `32`
@@ -176,36 +175,36 @@ malformed or non-positive value fails startup).
   `outcome` `sse_session_cap_reached` or `sse_session_ceiling_reached` and the
   limit, never the principal.
 
-## Required-argument wire shape (eshu-hq/eshu-mcp#61, #73, #86)
+## Required-argument wire shape
 
 Deliberate edge-contract refinements over raw core schemas so invalid calls
 return the canonical `mcp_router_invalid_arguments` envelope instead of plain
 `HTTP 400` or `<arg> is required` text.
 
-- **Unconditional single requirements (`#61`)**: `find_blast_radius` requires
+- **Unconditional single requirements**: `find_blast_radius` requires
   `target_type` and `compose_replatforming_plan` requires `scope_kind` in their
   declared schemas. Remaining `anyOf` and conditional anchor groups cannot be
   expressed as top-level `anyOf`/`oneOf` (forbidden by the OpenAI MCP contract)
   and live in tool descriptions as the edge contract, pinned by
   `TestDeliberateSelectorContractText` and
   `TestResolveRouteRefusesMissingSelector`.
-- **Structured selector refusals (`#73`, slices 1–2)**: multi-selector and
-  single-selector route refusals (including `routes_status.go`,
-  `routes_repository_files.go`, and the named-missing arm of the empty-path
-  guard) return `*routecontract.MissingSelectorError`, which both direct
-  `tools/call` and routed `call_tool` render as `mcp_router_invalid_arguments`
-  with `details.tool` and `details.fields` via `ToolErrorResultForCall`.
+- **Structured selector refusals**: multi-selector and single-selector route
+  refusals (including `routes_status.go`, `routes_repository_files.go`, and
+  the named-missing arm of the empty-path guard) return
+  `*routecontract.MissingSelectorError`, which both direct `tools/call` and
+  routed `call_tool` render as `mcp_router_invalid_arguments` with
+  `details.tool` and `details.fields` via `ToolErrorResultForCall`.
   Empty-list fallbacks and relationships format errors remain plain text.
-- **Capped invalid-arguments echo (`#73`, slice 3)**: schema-invalid responses
-  omit full `input_schema` and `example` bodies and return `field_errors`,
+- **Capped invalid-arguments echo**: schema-invalid responses omit full
+  `input_schema` and `example` bodies and return `field_errors`,
   alphabetical `argument_names` (capped at `50`), and a `schema_hint` pointing
   at `find_tool` (`TestCallInvalidArgumentsEchoIsCapped`,
   `TestSchemaArgumentNamesCapsAndSorts`).
-- **Closed-world validation (`#86`)**: `ValidateArguments` enforces explicit
+- **Closed-world validation**: `ValidateArguments` enforces explicit
   `additionalProperties: false` on both routed `call_tool` and direct
   `tools/call` (`TestDirectCallValidatesArguments`). At `228` target tools:
-  - All `3` router tools (`find_tool`, `call_tool`, `batch_call_tools`) declare
-    `additionalProperties: false`.
+  - All `3` router tools (`find_tool`, `call_tool`, `batch_call_tools`)
+    declare `additionalProperties: false`.
   - `22` target tools declare `additionalProperties: false`:
     `trace_repo_to_infrastructure`, `list_deployment_config_inventory`,
     `list_toxic_exposure_combinations`, `investigate_host_blast_radius`,
@@ -237,23 +236,23 @@ return the canonical `mcp_router_invalid_arguments` envelope instead of plain
   from the input schema because it is an unsupported refusal path; the route
   still forwards it so core returns HTTP 400 `rank_cursor_unsupported` with
   reason `file_search`.
-- **Single-segment path escaping on `list_cloud_resource_relationships`
-  (`#144`)**: `id` is escaped with `url.PathEscape` (`/` -> `%2F`, `:` stays
-  literal, pinned by `TestParity144RelationshipWireEscapingAndPassthrough`),
-  and an empty `id` fails closed with `MissingSelectorError`.
+- **Single-segment path escaping on `list_cloud_resource_relationships`**:
+  `id` is escaped with `url.PathEscape` (`/` -> `%2F`, `:` stays literal,
+  pinned by `TestParity144RelationshipWireEscapingAndPassthrough`), and an
+  empty `id` fails closed with `MissingSelectorError`.
 - **Opaque-cursor budget fail-closed behavior**: tools paging by an opaque or
   server-issued cursor stay out of `knownListToolSpecs` (including
   `list_kubernetes_resources`, `get_ecosystem_dependency_graph`,
-  `list_relationship_edges`, `#12259` read-model lists, and `#144` tools
-  `list_cloud_resource_types`, `list_cloud_resource_relationships`,
+  `list_relationship_edges`, supply-chain read-model lists, and cloud-catalog
+  tools `list_cloud_resource_types`, `list_cloud_resource_relationships`,
   `list_security_group_rules`) so an over-budget response fails closed with
-  `mcp_response_over_budget` instead of trimming rows and fabricating a cursor.
-  `list_cloud_resources` (`#141`) supports keyset-aware budget trimming and
+  `mcp_response_over_budget` instead of trimming rows and fabricating a
+  cursor. `list_cloud_resources` supports keyset-aware budget trimming and
   adaptive limit halving.
 - **Appendix order delta**: post-pin tools at positions `173-227` stay in their
   shipped positions (including `[179]=trace_repo_to_infrastructure`,
-  `[180]=list_deployment_config_inventory`, which core registered in the reverse
-  order) until the next full core reseed reconciles `tool_order`.
+  `[180]=list_deployment_config_inventory`, which core registered in the
+  reverse order) until the next full core reseed reconciles `tool_order`.
 
 ## NOT_CHECKED
 

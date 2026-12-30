@@ -3,7 +3,7 @@
 
 # eshu-api cutover: route/mutation-to-contract ownership map
 
-Refs #8872, part of #6707. Status: preparation only — no cutover has
+Status: preparation only — no cutover has
 occurred, and no in-tree implementation moves in this artifact.
 
 ## What this is
@@ -47,8 +47,8 @@ it (`newRouter` vs `wireAPI`).
   `deprecationHeadersMiddleware`); covered by `v1_alias_test.go` and
   `deprecation_headers_test.go`.
 - `/.well-known/oauth-protected-resource*` is MCP-binary-only
-  (`cmd/mcp-server`); it is not in the API spec and belongs to the #8873
-  lane, not this map.
+  (`cmd/mcp-server`); it is not in the API spec and belongs to the MCP
+  server lane, not this map.
 
 ## Ownership summary
 
