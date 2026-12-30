@@ -1,0 +1,25 @@
+# CODEOWNERS for eshu-mcp.
+# Default ownership for the whole tree.
+* @linuxdynasty
+
+# Versioned contract surface: tool registry, shared shapes, and docs.
+contracts/ @linuxdynasty
+docs/ @linuxdynasty
+
+# Dispatch, routing, transports, and the local serving path.
+/internal/dispatch/ @linuxdynasty
+/internal/router/ @linuxdynasty
+/internal/mcpserver/ @linuxdynasty
+/internal/localquery/ @linuxdynasty
+/internal/routecontract/ @linuxdynasty
+/internal/readcontract/ @linuxdynasty
+
+# Binary entrypoint and container image.
+/cmd/ @linuxdynasty
+Dockerfile @linuxdynasty
+
+# Seed, parity, and verification scripts.
+/scripts/ @linuxdynasty
+
+# Release and CI workflows.
+/.github/ @linuxdynasty

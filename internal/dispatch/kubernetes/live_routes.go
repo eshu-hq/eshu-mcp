@@ -5,7 +5,7 @@ package kubernetestools
 
 // Ported from go/internal/mcp/kubernetes/live_routes.go
 // (4d6507d663) with routecontract imports and offset forwarding on
-// count_kubernetes_resources (#13462). See docs/internal/parity.md.
+// count_kubernetes_resources. See docs/internal/parity.md.
 
 import (
 	"fmt"
