@@ -1095,7 +1095,7 @@
             "type": "string"
           },
           "entity_id": {
-            "description": "Optional exact code entity ID for who_modifies, module_deps, variable_scope, find_complexity, find_functions_by_argument, and find_functions_by_decorator queries; takes precedence over target, which those query types resolve as an entity name.",
+            "description": "Optional exact code entity ID for relationship-story (find_callers, find_callees, find_all_callers, find_all_callees, find_cross_repo_callers, find_cross_repo_callees, find_importers, find_cross_repo_importers, class_hierarchy, cross_repo_class_hierarchy, overrides, cross_repo_overrides) and route (who_modifies, module_deps, variable_scope, find_complexity, find_functions_by_argument, find_functions_by_decorator) queries; takes precedence over target when provided.",
             "type": "string"
           },
           "exclude_decorated_with": {
@@ -16029,7 +16029,7 @@
     },
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
     "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
-    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135/#136/#141/#144/#914/#13462 overlays; tools/list serves registry_tools in order.",
+    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135/#136/#141/#144/#914/#13462/#13588 overlays; tools/list serves registry_tools in order.",
     "repo": "github.com/eshu-hq/eshu",
     "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go"
   }

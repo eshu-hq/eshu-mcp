@@ -145,6 +145,7 @@ func analyzeCodeRelationshipsStoryRequest(
 ) routecontract.Request {
 	body := map[string]any{
 		"target":             args.String("target"),
+		"entity_id":          args.String("entity_id"),
 		"repo_id":            args.String("repo_id"),
 		"direction":          direction,
 		"relationship_type":  relationshipType,
@@ -172,6 +173,7 @@ func analyzeCodeRelationshipsTypedStoryRequest(
 	body := map[string]any{
 		"query_type":        queryType,
 		"target":            args.String("target"),
+		"entity_id":         args.String("entity_id"),
 		"repo_id":           args.String("repo_id"),
 		"language":          args.String("language"),
 		"direction":         direction,

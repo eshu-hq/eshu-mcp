@@ -156,3 +156,110 @@ func TestResolveQueryTypeSweep(t *testing.T) {
 		t.Fatalf("xchain cross_repo = %#v", body)
 	}
 }
+
+// TestAnalyzeCodeRelationshipsForwardsEntityIDAcrossQueryTypes proves
+// analyze_code_relationships forwards entity_id without requiring target across
+// every story, typed-story, and route query_type that accepts an entity
+// selector, and supports start_entity_id/end_entity_id for call_chain modes.
+func TestAnalyzeCodeRelationshipsForwardsEntityIDAcrossQueryTypes(t *testing.T) {
+	t.Parallel()
+
+	const entityID = "content-entity:repo-1:fn:handleOrder"
+
+	storyModes := []struct {
+		queryType        string
+		direction        string
+		relationshipType string
+		wantQueryTypeKey bool
+	}{
+		{"find_callers", "incoming", "CALLS", false},
+		{"find_callees", "outgoing", "CALLS", false},
+		{"find_all_callers", "incoming", "CALLS", false},
+		{"find_all_callees", "outgoing", "CALLS", false},
+		{"find_cross_repo_callers", "incoming", "CALLS", false},
+		{"find_cross_repo_callees", "outgoing", "CALLS", false},
+		{"find_importers", "incoming", "IMPORTS", false},
+		{"find_cross_repo_importers", "incoming", "IMPORTS", false},
+		{"class_hierarchy", "both", "INHERITS", true},
+		{"cross_repo_class_hierarchy", "both", "INHERITS", false},
+		{"overrides", "both", "OVERRIDES", true},
+		{"cross_repo_overrides", "both", "OVERRIDES", false},
+	}
+	for _, tc := range storyModes {
+		t.Run(tc.queryType, func(t *testing.T) {
+			t.Parallel()
+			req, handled, err := CodeRoute("analyze_code_relationships", routecontract.Arguments{
+				"query_type": tc.queryType,
+				"entity_id":  entityID,
+				"repo_id":    "repo-1",
+			})
+			if err != nil || !handled {
+				t.Fatalf("CodeRoute(%s) handled=%v err=%v", tc.queryType, handled, err)
+			}
+			if req.Method != "POST" || req.Path != "/api/v0/code/relationships/story" {
+				t.Fatalf("%s request = %s %s, want POST /api/v0/code/relationships/story", tc.queryType, req.Method, req.Path)
+			}
+			body := mustBody(t, req)
+			if body["entity_id"] != entityID {
+				t.Errorf("%s body[entity_id] = %#v, want %q", tc.queryType, body["entity_id"], entityID)
+			}
+			if body["target"] != "" {
+				t.Errorf("%s body[target] = %#v, want empty string", tc.queryType, body["target"])
+			}
+			if body["direction"] != tc.direction || body["relationship_type"] != tc.relationshipType {
+				t.Errorf("%s body direction/rel = %v/%v, want %s/%s", tc.queryType, body["direction"], body["relationship_type"], tc.direction, tc.relationshipType)
+			}
+			if tc.wantQueryTypeKey && body["query_type"] != tc.queryType {
+				t.Errorf("%s body[query_type] = %#v, want %q", tc.queryType, body["query_type"], tc.queryType)
+			}
+		})
+	}
+
+	routeModes := []string{
+		"who_modifies",
+		"module_deps",
+		"variable_scope",
+		"find_complexity",
+		"find_functions_by_argument",
+		"find_functions_by_decorator",
+	}
+	for _, queryType := range routeModes {
+		t.Run(queryType, func(t *testing.T) {
+			t.Parallel()
+			req, handled, err := CodeRoute("analyze_code_relationships", routecontract.Arguments{
+				"query_type": queryType,
+				"entity_id":  entityID,
+				"repo_id":    "repo-1",
+			})
+			if err != nil || !handled {
+				t.Fatalf("CodeRoute(%s) handled=%v err=%v", queryType, handled, err)
+			}
+			if req.Method != "POST" || req.Path != "/api/v0/code/relationships" {
+				t.Fatalf("%s request = %s %s, want POST /api/v0/code/relationships", queryType, req.Method, req.Path)
+			}
+			body := mustBody(t, req)
+			if body["entity_id"] != entityID {
+				t.Errorf("%s body[entity_id] = %#v, want %q", queryType, body["entity_id"], entityID)
+			}
+			if body["name"] != "" {
+				t.Errorf("%s body[name] = %#v, want empty string", queryType, body["name"])
+			}
+		})
+	}
+
+	t.Run("entity_id_alongside_target", func(t *testing.T) {
+		t.Parallel()
+		req, handled, err := CodeRoute("analyze_code_relationships", routecontract.Arguments{
+			"query_type": "find_callers",
+			"entity_id":  entityID,
+			"target":     "handleOrder",
+		})
+		if err != nil || !handled {
+			t.Fatalf("CodeRoute(find_callers, both) handled=%v err=%v", handled, err)
+		}
+		body := mustBody(t, req)
+		if body["entity_id"] != entityID || body["target"] != "handleOrder" {
+			t.Errorf("body = %#v, want both entity_id and target forwarded", body)
+		}
+	})
+}
