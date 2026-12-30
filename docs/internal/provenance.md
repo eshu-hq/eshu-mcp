@@ -117,26 +117,26 @@ appended two tools after the reseed — `search_php_configuration`
 `origin/main` at `b1748fc0b1b65d8f2ee29fbd58bbf5b2251d6a84`), in census
 order, bringing the contract to the full 171-tool pre-extraction set.
 
-Appendix (service API endpoints): the the service-paging branch branch
+Appendix (service API endpoints): the service-paging branch
 adds `list_service_api_endpoints`
 (`go/internal/mcp/service/context_tools.go`, route
 `GET /api/v0/services/{service_name}/api-surface/endpoints`) plus the
 `downstream_read_limit` bound on `get_service_story`/`get_service_context`,
 ahead of its source census landing. It is ported here verbatim
 (description, input schema, selector precedence, and opt-in
-`limit`/`offset` forwarding verified against the drive branch) as entry
+`limit`/`offset` forwarding verified against that upstream branch) as entry
 172, so the source commit and census count stay pinned at `9922b49`/171
 while the served registry is 172.
 
 Appendix (service downstream consumers): the
-the consumer-list-tool branch branch adds
+consumer-list-tool branch adds
 `list_service_downstream_consumers`
 (`go/internal/mcp/service/context_tools.go`, route
 `GET /api/v0/services/{service_name}/downstream-consumers`) with the
 keyset `limit`/`after_repository`/`after_repo_id` page parameters, ahead
 of its source census landing. It is ported here verbatim (description,
 input schema, selector precedence, and opt-in `limit`/cursor forwarding
-verified against the drive branch) as entry 173, so the source commit and
+verified against that upstream branch) as entry 173, so the source commit and
 census count stay pinned at `9922b49`/171 while the served registry is
 173.
 
@@ -350,11 +350,11 @@ pre-coverage-wording seed facts is pinned in
 
 Appendix (query parity overlay): the query parity overlay upgrades three
 existing query tools without adding routes. The relationship-edges change
-(pre-merge branch the schema-and-routing sync branch, `3e525aa899` + `1fd96e88f5`) adds keyset
+(pre-merge commits `3e525aa899` + `1fd96e88f5`) adds keyset
 cursor pagination to `POST /api/v0/relationships/edges` and extends the
 served verbs (repository-level `DEPENDS_ON` alongside workloads, plus
 `SATISFIED_BY` and `READS_REMOTE_STATE`); the repositories change
-(pre-merge branch the workflow-read sync branch, `1ed1adab13` + `951c4561dc`) adds `org`
+(pre-merge commits `1ed1adab13` + `951c4561dc`) adds `org`
 and `include_stubs` to `GET /api/v0/repositories`; the dependency-graph
 change adds `org`, `include_stubs`, `verbs`, and `exclude_tools` to
 `GET /api/v0/ecosystem/dependency-graph` with the `edges_truncated`
