@@ -3,9 +3,8 @@
 # Copyright (c) 2025-2026 eshu-hq
 """render.py tests for the eshu#13462 MCP query fixes parity overlay.
 
-strip_13462_overlay is the root of the strip chain: strip_914_overlay calls it
-first, so every prior reproduction test removes the #13462 overlay before
-re-rendering.
+strip_13462_overlay chains strip_13588_overlay (the later overlay) so every prior
+reproduction test removes both overlays before re-rendering.
 """
 
 import copy
@@ -19,13 +18,18 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
 import parity_overlays_13462 as overlay  # noqa: E402
+from test_render_13588 import strip_13588_overlay  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def strip_13462_overlay(defs_doc, sweep_doc=None):
-    """Return copies of served docs with the #13462 overlay removed."""
-    defs = copy.deepcopy(defs_doc)
+    """Return copies of served docs with the #13588 and #13462 overlays removed."""
+    if sweep_doc is None:
+        defs = strip_13588_overlay(defs_doc)
+    else:
+        defs, sweep_doc = strip_13588_overlay(defs_doc, sweep_doc)
+    defs = copy.deepcopy(defs)
     for tool in defs.get("registry_tools", []):
         name = tool.get("name")
         if name == overlay.TRACE_DEPLOYMENT_CHAIN_TOOL:

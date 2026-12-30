@@ -324,3 +324,39 @@ func toolNames(tools []registry.ToolDefinition) []string {
 	}
 	return names
 }
+
+// TestCallAnalyzeCodeRelationshipsEntityIDWithoutTarget proves call_tool
+// accepts analyze_code_relationships with entity_id and no target, passing
+// entity_id through to dispatch verbatim.
+func TestCallAnalyzeCodeRelationshipsEntityIDWithoutTarget(t *testing.T) {
+	t.Parallel()
+
+	engine := testEngine()
+	var gotName string
+	var gotArgs map[string]any
+	out := engine.Call(t.Context(), Request{
+		Dispatch: func(_ context.Context, name string, args map[string]any) (any, error) {
+			gotName = name
+			gotArgs = args
+			return map[string]any{"ok": true}, nil
+		},
+	}, map[string]any{
+		"name": "analyze_code_relationships",
+		"arguments": map[string]any{
+			"query_type": "find_callers",
+			"entity_id":  "content-entity:repo-1:fn:handleOrder",
+		},
+	})
+	if !out.Dispatched || out.Err != nil {
+		t.Fatalf("Call() dispatched=%v err=%v result=%+v, want dispatched without error", out.Dispatched, out.Err, out.Result)
+	}
+	if gotName != "analyze_code_relationships" {
+		t.Errorf("dispatched tool = %q, want analyze_code_relationships", gotName)
+	}
+	if gotArgs["entity_id"] != "content-entity:repo-1:fn:handleOrder" {
+		t.Errorf("dispatched entity_id = %#v, want content-entity:repo-1:fn:handleOrder", gotArgs["entity_id"])
+	}
+	if _, hasTarget := gotArgs["target"]; hasTarget {
+		t.Errorf("dispatched args unexpectedly synthesized target: %#v", gotArgs)
+	}
+}
