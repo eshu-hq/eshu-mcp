@@ -296,3 +296,94 @@ func TestTraceResourceToCodeDefaultMaxDepth(t *testing.T) {
 		}
 	})
 }
+
+func TestFindChangeSurfaceTargetType(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name           string
+		args           routecontract.Arguments
+		wantBody       map[string]any
+		wantOmitTarget bool
+	}{
+		{
+			name: "target_type_forwarded_repository",
+			args: routecontract.Arguments{
+				"target":      "payments",
+				"target_type": "repository",
+				"environment": "production",
+				"limit":       float64(20),
+			},
+			wantBody: map[string]any{
+				"target":      "payments",
+				"target_type": "repository",
+				"environment": "production",
+				"limit":       20,
+			},
+		},
+		{
+			name: "target_type_trimmed",
+			args: routecontract.Arguments{
+				"target":      "payments",
+				"target_type": "  repository  ",
+			},
+			wantBody: map[string]any{
+				"target":      "payments",
+				"target_type": "repository",
+				"environment": "",
+				"limit":       50,
+			},
+		},
+		{
+			name: "target_type_omitted_preserves_existing_body",
+			args: routecontract.Arguments{
+				"target": "payments",
+			},
+			wantBody: map[string]any{
+				"target":      "payments",
+				"environment": "",
+				"limit":       50,
+			},
+			wantOmitTarget: true,
+		},
+		{
+			name: "target_type_whitespace_omitted",
+			args: routecontract.Arguments{
+				"target":      "payments",
+				"target_type": "   ",
+			},
+			wantBody: map[string]any{
+				"target":      "payments",
+				"environment": "",
+				"limit":       50,
+			},
+			wantOmitTarget: true,
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			req, handled := Route("find_change_surface", tc.args)
+			if !handled {
+				t.Fatal("Route(find_change_surface) handled = false, want true")
+			}
+			if req.Method != "POST" || req.Path != "/api/v0/impact/change-surface" {
+				t.Fatalf("Route = %s %s, want POST /api/v0/impact/change-surface", req.Method, req.Path)
+			}
+			body, ok := req.Body.(map[string]any)
+			if !ok {
+				t.Fatalf("Body = %T, want map[string]any", req.Body)
+			}
+			if !reflect.DeepEqual(body, tc.wantBody) {
+				t.Errorf("body = %#v, want %#v", body, tc.wantBody)
+			}
+			if tc.wantOmitTarget {
+				if _, present := body["target_type"]; present {
+					t.Errorf("body unexpectedly contains target_type: %#v", body)
+				}
+			}
+		})
+	}
+}

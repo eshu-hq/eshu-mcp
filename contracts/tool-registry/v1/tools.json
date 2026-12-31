@@ -247,9 +247,11 @@
   "router_surface": {
     "find_tool": "find_tool",
     "call_tool": "call_tool",
+    "batch_call_tools": "batch_call_tools",
     "default_limit": 5,
     "max_limit": 10,
-    "note": "Router tools are intercepted before dispatch; pinned by TestToolRegistryCensusRouterSurface."
+    "max_batch_calls": 5,
+    "note": "Router tools are intercepted before dispatch; pinned by TestRouterSurfaceMatchesContract and scripts/check-parity.py."
   },
   "dispatch_bounds": {
     "default_timeout": "30s",

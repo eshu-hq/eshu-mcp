@@ -16,6 +16,7 @@ nonzero. Exit nonzero on any mismatch.
 import copy
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -119,6 +120,93 @@ def check_fields(doc, label, sink=None):
         )
         if missing_fields and sink is None:
             print(f"    missing fields in {section}: {missing_fields[:5]}")
+
+
+def load_router_tools_constants(router_tools_path):
+    """Parse router tool names and limit constants from internal/router/tools.go."""
+    text = router_tools_path.read_text(encoding="utf-8")
+    consts = {}
+    for name in ("FindToolName", "CallToolName", "BatchCallToolName"):
+        match = re.search(rf'^\s*{name}\s*=\s*"([^"]+)"', text, re.MULTILINE)
+        if match:
+            consts[name] = match.group(1)
+    for name in ("DefaultLimit", "MaxLimit", "MaxBatchCalls"):
+        match = re.search(rf'^\s*{name}\s*=\s*(\d+)', text, re.MULTILINE)
+        if match:
+            consts[name] = int(match.group(1))
+    return consts
+
+
+def check_router_surface(tools_doc, defs_doc, router_consts, label, sink=None):
+    """Router-surface invariants: tools.json matches internal/router/tools.go and router_tools."""
+    surface = tools_doc.get("router_surface")
+    check(isinstance(surface, dict), f"{label}: router_surface section present", sink)
+    if not isinstance(surface, dict):
+        return
+
+    expected_names = [
+        router_consts.get("FindToolName"),
+        router_consts.get("CallToolName"),
+        router_consts.get("BatchCallToolName"),
+    ]
+    surface_names = [
+        surface.get("find_tool"),
+        surface.get("call_tool"),
+        surface.get("batch_call_tools"),
+    ]
+    check(
+        all(isinstance(n, str) and bool(n) for n in expected_names)
+        and surface_names == expected_names,
+        f"{label}: router_surface tool names match internal/router/tools.go",
+        sink,
+    )
+    check(
+        surface.get("default_limit") == router_consts.get("DefaultLimit")
+        and surface.get("max_limit") == router_consts.get("MaxLimit")
+        and surface.get("max_batch_calls") == router_consts.get("MaxBatchCalls"),
+        f"{label}: router_surface limits match internal/router/tools.go",
+        sink,
+    )
+    note = surface.get("note", "")
+    check(
+        isinstance(note, str)
+        and "TestToolRegistryCensusRouterSurface" not in note
+        and "TestRouterSurfaceMatchesContract" in note,
+        f"{label}: router_surface note references live TestRouterSurfaceMatchesContract",
+        sink,
+    )
+
+    router_tools = defs_doc.get("router_tools")
+    if isinstance(router_tools, list):
+        def_names = [
+            tool.get("name") for tool in router_tools if isinstance(tool, dict)
+        ]
+        check(
+            def_names == surface_names,
+            f"{label}: router_surface tool names match tool_definitions.json router_tools",
+            sink,
+        )
+        batch_tool = next(
+            (
+                tool
+                for tool in router_tools
+                if isinstance(tool, dict) and tool.get("name") == surface.get("batch_call_tools")
+            ),
+            None,
+        )
+        batch_max_items = (
+            batch_tool.get("inputSchema", {})
+            .get("properties", {})
+            .get("calls", {})
+            .get("maxItems")
+            if isinstance(batch_tool, dict)
+            else None
+        )
+        check(
+            batch_max_items == surface.get("max_batch_calls"),
+            f"{label}: router_surface max_batch_calls matches batch_call_tools calls.maxItems",
+            sink,
+        )
 
 
 def main():
@@ -279,8 +367,9 @@ def main():
     )
     check(
         doc["router_surface"]["default_limit"] == 5
-        and doc["router_surface"]["max_limit"] == 10,
-        "router limits are 5/10",
+        and doc["router_surface"]["max_limit"] == 10
+        and doc["router_surface"]["max_batch_calls"] == 5,
+        "router limits are 5/10 and max_batch_calls is 5",
     )
 
     src_copy = ROOT / "docs" / "internal" / "source" / "CUTOVER_OWNERSHIP.md"
@@ -296,7 +385,9 @@ def main():
 
     defs_path = ROOT / "contracts" / "tool-registry" / "v1" / "tool_definitions.json"
     defs = json.loads(defs_path.read_text())
+    router_consts = load_router_tools_constants(ROOT / "internal" / "router" / "tools.go")
     check(defs["contract_version"] == "v1", "definitions contract is v1")
+    check_router_surface(doc, defs, router_consts, "seeded contract")
     check_catalog(defs, order, "seeded contract")
     check_titles(defs, "seeded contract")
     check_fields(defs, "seeded contract")
@@ -330,13 +421,35 @@ def main():
     unfielded_reg["registry_tools"][0]["inputSchema"]["properties"].pop("fields", None)
     unfielded_reg_failures = []
     check_fields(unfielded_reg, "unfielded-registry control", unfielded_reg_failures)
+    missing_batch_surface = copy.deepcopy(doc)
+    missing_batch_surface["router_surface"].pop("batch_call_tools", None)
+    missing_batch_surface_failures = []
+    check_router_surface(
+        missing_batch_surface,
+        defs,
+        router_consts,
+        "missing-batch-router-surface control",
+        missing_batch_surface_failures,
+    )
+    drifted_batch_limit = copy.deepcopy(doc)
+    drifted_batch_limit["router_surface"]["max_batch_calls"] = 99
+    drifted_batch_limit_failures = []
+    check_router_surface(
+        drifted_batch_limit,
+        defs,
+        router_consts,
+        "drifted-batch-limit control",
+        drifted_batch_limit_failures,
+    )
     check(
         bool(doomed_failures)
         and bool(spoiled_failures)
         and bool(untitled_reg_failures)
         and bool(untitled_router_failures)
-        and bool(unfielded_reg_failures),
-        "seeded-violation controls trip (deleted row, corrupt cost, missing titles, missing fields)",
+        and bool(unfielded_reg_failures)
+        and bool(missing_batch_surface_failures)
+        and bool(drifted_batch_limit_failures),
+        "seeded-violation controls trip (deleted row, corrupt cost, missing titles, missing fields, router surface drift)",
     )
     if not doomed_failures:
         print("    control broken: deleted row stayed green")

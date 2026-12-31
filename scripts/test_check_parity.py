@@ -142,6 +142,34 @@ class CheckParityTest(unittest.TestCase):
         mod.check_fields(missing_fields, "missing-fields", missing_failures)
         self.assertTrue(missing_failures)
 
+    def test_check_router_surface_negative_controls(self):
+        mod = load_check_parity()
+        tools_doc = json.loads((REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tools.json").read_text(encoding="utf-8"))
+        defs_doc = json.loads((REPO_ROOT / "contracts" / "tool-registry" / "v1" / "tool_definitions.json").read_text(encoding="utf-8"))
+        router_consts = mod.load_router_tools_constants(REPO_ROOT / "internal" / "router" / "tools.go")
+
+        ok_failures = []
+        mod.check_router_surface(tools_doc, defs_doc, router_consts, "valid", ok_failures)
+        self.assertEqual(ok_failures, [])
+
+        missing_batch = copy.deepcopy(tools_doc)
+        missing_batch["router_surface"].pop("batch_call_tools", None)
+        missing_batch_failures = []
+        mod.check_router_surface(missing_batch, defs_doc, router_consts, "missing-batch", missing_batch_failures)
+        self.assertTrue(missing_batch_failures)
+
+        drifted_limit = copy.deepcopy(tools_doc)
+        drifted_limit["router_surface"]["max_batch_calls"] = 99
+        drifted_limit_failures = []
+        mod.check_router_surface(drifted_limit, defs_doc, router_consts, "drifted-limit", drifted_limit_failures)
+        self.assertTrue(drifted_limit_failures)
+
+        stale_note = copy.deepcopy(tools_doc)
+        stale_note["router_surface"]["note"] = "pinned by TestToolRegistryCensusRouterSurface."
+        stale_note_failures = []
+        mod.check_router_surface(stale_note, defs_doc, router_consts, "stale-note", stale_note_failures)
+        self.assertTrue(stale_note_failures)
+
 
 if __name__ == "__main__":
     unittest.main()
