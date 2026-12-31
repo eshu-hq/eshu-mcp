@@ -1,12 +1,12 @@
 # eshu-mcp release (Refs eshu-hq/eshu#9521, part of eshu-hq/eshu#6707).
 #
 # Every push to `main` and every `v[0-9]*` tag publishes
-# `ghcr.io/eshu-hq/eshu-mcp` images with SLSA provenance, an SPDX SBOM,
-# SBOM attestation, and a Trivy vulnerability gate, then a tag run cuts
-# a GitHub Release carrying the SBOM. Main pushes publish the moving
-# `main`, `latest`, and `sha-<full-sha>` tags; tag runs publish the semver
-# tags exactly as before. PRs never push: the `image` lane in ci.yml
-# proves the Dockerfile still builds.
+# `ghcr.io/eshu-hq/eshu-mcp` images with SLSA provenance, keyless Cosign
+# signature, an SPDX SBOM, SBOM attestation, and a Trivy vulnerability gate,
+# then a tag run cuts a GitHub Release carrying the SBOM. Main pushes publish
+# the moving `main`, `latest`, and `sha-<full-sha>` tags; tag runs publish
+# the semver tags exactly as before. PRs never push: the `image` lane in
+# ci.yml proves the Dockerfile still builds.
 #
 # Tag runs have two entry points that run the identical publish path:
 # a `v[0-9]*` tag push, and a `workflow_dispatch` whose ref is a tag.
@@ -45,16 +45,18 @@
 # Pinned actions (re-verify with git ls-remote when auditing; Dependabot
 # github-actions proposes bumps, weekly grouped):
 #   actions/checkout v7.0.1              3d3c42e5aac5ba805825da76410c181273ba90b1
-#   docker/setup-buildx-action v3        8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
-#   docker/login-action v3               c94ce9fb468520275223c153574b00df6fe4bcc9
-#   docker/metadata-action v5            c299e40c65443455700f0fdfc63efafe5b349051
-#   docker/build-push-action v6          10e90e3645eae34f1e60eeb005ba3a3d33f178e8
-#   actions/attest-build-provenance v2   96b4a1ef7235a096b17240c259729fdd70c83d45
+#   docker/setup-buildx-action v4.4.1    f87e5991a6d7451dcb8d9637bfbc97413f497069
+#   docker/login-action v4.8.0           8aa5831fb8d48d8f76594c7ddde61ae58019f550
+#   docker/metadata-action v6.2.0        dc802804100637a589fabce1cb79ff13a1411302
+#   docker/build-push-action v7.4.0      c3c9e263c25d99ce0380d002d59b67737d91b0dc
+#   actions/attest-build-provenance v4.2.2 4d101475d8b20a2381f78447822ac1eab6504dd8
+#   sigstore/cosign-installer v4.1.4     881c63bd87e38389154debd8331404ce7ca8a3ab
 #   actions/attest v4                    1e69f48acb82d1966a394da916b4c1698aa569d6
-#   anchore/sbom-action v0               e22c389904149dbc22b58101806040fa8d37a610
-#   aquasecurity/trivy-action 0.36.0     a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8
-#   softprops/action-gh-release v2       3bb12739c298aeb8a4eeaf626c5b8d85266b0e65
-#   actions/download-artifact v4.3.0     d3f86a106a0bac45b974a628896c90dbdf5c8093
+#   anchore/sbom-action v0.24.4          dfcb83b97731532d72be422cbc51ee64adb6fd56
+#   aquasecurity/trivy-action 0.36.0     ed142fd0673e97e23eac54620cfb913e5ce36c25
+#   softprops/action-gh-release v3.1.0   b8fc24e13ab96efed5a0dd7ec0e96411a26065e3
+#   actions/upload-artifact v7.0.2       cf430e030ddbb5b0abf93d22962f4752f3646cd9
+#   actions/download-artifact v8.0.2     9000827ccba6bdab643e8b6fd33ac0654aef8333
 
 name: release
 
@@ -314,6 +316,20 @@ jobs:
           subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign Docker image
+        env:
+          IMAGE_REF: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
+        run: cosign sign --yes "${IMAGE_REF}"
+      - name: Verify Docker image signature
+        env:
+          CERTIFICATE_IDENTITY: https://github.com/${{ github.workflow_ref }}
+          IMAGE_REF: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ steps.build.outputs.digest }}
+        run: |
+          cosign verify "${IMAGE_REF}" \
+            --certificate-identity "${CERTIFICATE_IDENTITY}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com"
       - name: Prepare SBOM output
         run: mkdir -p dist
       - name: Generate image SBOM
@@ -362,7 +378,7 @@ jobs:
           generate_release_notes: true
           body: |
             Image: `${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ needs.push.outputs.digest }}`
-            Provenance and SBOM attestations are attached to the image in GHCR.
+            Provenance, keyless Cosign signature, and SBOM attestations are attached to the image in GHCR.
             Scan: Trivy HIGH/CRITICAL gate passed on this digest before push.
 
   verify-published:

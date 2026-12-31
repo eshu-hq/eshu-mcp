@@ -53,17 +53,14 @@ shows a non-zero tool count.
 
 ## 3. Connect your client
 
-When built from **`eshu-mcp` `main` (source build / next release)**, point
-your MCP client at Streamable HTTP `2025-06-18` (`POST /mcp` and
-`DELETE /mcp`, supporting `MCP-Protocol-Version`, `Mcp-Session-Id`,
-`outputSchema`, and `notifications/progress`) or at legacy `2024-11-05`
-HTTP+SSE (`GET /sse` and `POST /mcp/message`), with an
-`Authorization: Bearer <token>` header on every request. `GET /mcp` is
-not offered; it answers `405` with a JSON-RPC `-32600` error. If you are
-running the latest tagged release **`v0.2.18`** instead of `main`, use
-HTTP+SSE (`GET /sse` and `POST /mcp/message`) — `v0.2.18` serves 180 tools
-with a 2-tool router (`find_tool`, `call_tool`). For example, with
-`eshu-mcp` built from `main` on `:8081`:
+As of **`eshu-mcp` `v0.3.2`**, point your MCP client at Streamable HTTP
+`2025-06-18` (`POST /mcp` and `DELETE /mcp`, supporting
+`MCP-Protocol-Version`, `Mcp-Session-Id`, `outputSchema`, and
+`notifications/progress`) or at legacy `2024-11-05` HTTP+SSE (`GET /sse`
+and `POST /mcp/message`), with an `Authorization: Bearer <token>` header
+on every request. `GET /mcp` is not offered; it answers `405` with a
+JSON-RPC `-32600` error. For example, with `eshu-mcp` listening on
+`:8081`:
 
 ```json
 {
@@ -82,13 +79,11 @@ for Claude Code, Cursor, VS Code, and Antigravity. `eshu mcp setup` in
 `eshu-cli` can also generate client config; verify the generated URL and port
 when using `--hosted` with a custom listener port.
 
-On **`eshu-mcp` `main` (source build / next release)**, the server registers
-230 read-only tools (226 advertised under `ESHU_MCP_QUERY_PROFILE=production`)
-and advertises all of them by default (`ESHU_MCP_TOOL_SURFACE=full`). Set
-`router` to advertise only the 3-tool router (`find_tool`, `call_tool`,
-`batch_call_tools`). Tagged release **`v0.2.18`** serves 180 tools and a
-2-tool router (`find_tool`, `call_tool`) over HTTP+SSE (`GET /sse`,
-`POST /mcp/message`).
+As of **`eshu-mcp` `v0.3.2`**, the server registers 230 read-only tools
+(226 advertised under `ESHU_MCP_QUERY_PROFILE=production`) and advertises
+all of them by default (`ESHU_MCP_TOOL_SURFACE=full`). Set `router` to
+advertise only the 3-tool router (`find_tool`, `call_tool`,
+`batch_call_tools`).
 
 Your first calls will be `initialize`, then `tools/list`, then a
 `tools/call` — the full trip is told in

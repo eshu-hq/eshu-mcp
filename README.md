@@ -26,15 +26,14 @@ flowchart LR
     C --> G[(PostgreSQL and Neo4j)]
 ```
 
-In short: your client connects here, lists tools, and calls one. On
-**`main` (next release)**, the server registers **230 read-only MCP tools**
-(226 advertised when `ESHU_MCP_QUERY_PROFILE=production`), serves Streamable
+In short: your client connects here, lists tools, and calls one. As of
+**`v0.3.2`**, the server registers **230 read-only MCP tools** (226
+advertised when `ESHU_MCP_QUERY_PROFILE=production`), serves Streamable
 HTTP (`POST /mcp`, `DELETE /mcp`) alongside legacy HTTP+SSE (`GET /sse`,
 `POST /mcp/message`), and defaults to `ESHU_MCP_TOOL_SURFACE=full` (or
-`router`: `find_tool`, `call_tool`, `batch_call_tools`; or `core_router`).
-The latest tagged release **`v0.2.18`** serves HTTP+SSE only with **180
-tools** and a 2-tool router (`find_tool`, `call_tool`). Every call forwards
-your credential to `eshu-api`, which has the final say on access.
+`router`: `find_tool`, `call_tool`, `batch_call_tools`; or
+`core_router`). Every call forwards your credential to `eshu-api`, which
+has the final say on access.
 
 ## Is this the repo you want?
 
@@ -88,12 +87,11 @@ non-zero tool count, point your client at `POST /mcp` with an
 
 ## Connect your client
 
-On `main`, `eshu-mcp` speaks **Streamable HTTP** (`2025-06-18`) as its primary
-transport (`POST /mcp`, `DELETE /mcp`) and keeps legacy HTTP+SSE (`2024-11-05`,
-`GET /sse` + `POST /mcp/message`). `GET /mcp` returns `405 Method Not Allowed`
-with a JSON-RPC `-32600` error. Every request carries
-`Authorization: Bearer <token>`. (Running tagged `v0.2.18`? Use `/sse` and
-`/mcp/message` as noted above.)
+As of `v0.3.2`, `eshu-mcp` speaks **Streamable HTTP** (`2025-06-18`) as its
+primary transport (`POST /mcp`, `DELETE /mcp`) and keeps legacy HTTP+SSE
+(`2024-11-05`, `GET /sse` + `POST /mcp/message`). `GET /mcp` returns
+`405 Method Not Allowed` with a JSON-RPC `-32600` error. Every request carries
+`Authorization: Bearer <token>`.
 
 The snippets below assume `eshu-mcp` runs on `localhost:8081`. Export the
 token as `ESHU_MCP_TOKEN` first (if you followed the local Quickstart above,
@@ -150,15 +148,14 @@ through an input reference. Either way, no secret lands in a config file.
 }
 ```
 
-**Antigravity** (`~/.gemini/config/mcp_config.json`). Antigravity speaks
-Streamable HTTP only, so point `url` at `/mcp`, not `/sse`:
+**Antigravity** (`~/.gemini/antigravity/mcp_config.json`, opened from the MCP servers panel; uses `ESHU_API_KEY`):
 
 ```json
 {
   "mcpServers": {
     "eshu": {
-      "url": "http://localhost:8081/mcp",
-      "headers": { "Authorization": "Bearer ${ESHU_MCP_TOKEN}" }
+      "serverUrl": "http://localhost:8081/mcp",
+      "headers": { "Authorization": "Bearer ${env:ESHU_API_KEY}" }
     }
   }
 }
@@ -208,9 +205,10 @@ this server reads from. When a shape here disagrees with `eshu-sdk`,
 [eshu-api](https://github.com/eshu-hq/eshu-api) is the HTTP front door
 this server reads from,
 [eshu-cli](https://github.com/eshu-hq/eshu-cli) is the command line (its
-`mcp setup` command writes config for Claude Code, Cursor, VS Code, and
-Codex), and [eshu-deploy](https://github.com/eshu-hq/eshu-deploy) runs
-the full stack.
+`mcp setup` command writes config for Claude Code, Cursor, VS Code,
+Codex, and Antigravity), and
+[eshu-deploy](https://github.com/eshu-hq/eshu-deploy) runs the full
+stack.
 
 ## Development
 
