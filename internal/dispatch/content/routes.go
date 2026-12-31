@@ -52,7 +52,7 @@ func Route(toolName string, args routecontract.Arguments) (routecontract.Request
 		if budget, ok := args["budget_ms"]; ok {
 			body["budget_ms"] = budget
 		}
-		// include_lockfiles forwards raw (eshu#12975): a non-boolean value
+		// include_lockfiles forwards raw: a non-boolean value
 		// reaches the handler's typed refusal instead of being coerced here.
 		if v, ok := args["include_lockfiles"]; ok {
 			body["include_lockfiles"] = v
@@ -102,7 +102,7 @@ func Route(toolName string, args routecontract.Arguments) (routecontract.Request
 		if budget, ok := args["budget_ms"]; ok {
 			body["budget_ms"] = budget
 		}
-		// include_lockfiles forwards raw (eshu#12975), as on the file route.
+		// include_lockfiles forwards raw, as on the file route.
 		if v, ok := args["include_lockfiles"]; ok {
 			body["include_lockfiles"] = v
 		}

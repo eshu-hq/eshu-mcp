@@ -1,25 +1,34 @@
 # Reference: configuring eshu-mcp
 
-Two flags and a handful of env vars. The flag you'll forget is
-`--core-base-url`, and the env decision that matters most is which
-credential source you pick. Everything else has a sane default and can
-wait until you have a reason. For a walkthrough, see
+In hosted HTTP mode (`--transport http`, the default), `--core-base-url` and
+a credential source are required; everything else has a default. Local SQLite
+stdio mode (`--transport stdio --local-sqlite`) queries a local worktree
+index without `eshu-api`. For a credential walkthrough, see
 [Auth setup](../guides/auth-setup.md).
 
 | Setting | Required | Default | What it does |
 | --- | --- | --- | --- |
-| `--addr` | No | `:8080` | Address and port to listen on |
-| `--core-base-url` | Yes | none | `eshu-api` origin, for example `https://eshu-api:8443` |
+| `--addr` | No | `:8080` | Address and port to listen on in HTTP mode |
+| `--core-base-url` | HTTP mode | none | `eshu-api` origin, for example `https://eshu-api:8443` |
+| `--transport` | No | `http` | MCP transport: `http` or `stdio` (overrides `ESHU_MCP_TRANSPORT`) |
+| `--local-sqlite` | Stdio mode | `false` | Serve local SQLite code-graph queries over stdio (requires `--transport stdio`) |
+| `--worktree` | No | cwd root | Worktree directory for `--local-sqlite` |
+| `--surface` | No | `core_router` | Local stdio tool surface: `core_router`, `router`, or `full` |
+| `--shape` | No | `structured` | Local stdio result shape: `structured` or `dual` |
+| `--compact` | No | `true` | Compact text summaries and JSON in local stdio mode |
+| `--auto-index` | No | `true` | Refresh missing or stale local SQLite index before tool calls |
+| `--indexer-binary` | No | auto | Indexer binary for `--auto-index` (defaults to `ESHU_LOCAL_INDEXER_BIN`, `eshu-local` on `PATH`, else `eshu`) |
 | `ESHU_API_KEY` (env) | One of three* | empty | Shared key. Everyone who presents it shares one identity |
 | `ESHU_SCOPED_TOKENS_FILE` (env) | One of three* | empty | Path to the scoped-token file |
 | `ESHU_AUTH_RESOURCE_URI` (env) | One of three* | empty | OAuth resource URI. Pairs with the issuers below |
 | `ESHU_AUTH_AUTHORIZATION_SERVERS` (env) | No | empty | Space-separated issuer URLs for OAuth discovery |
 | `ESHU_AUTH_RESOURCE_DOCUMENTATION` (env) | No | empty | Copied into the discovery document as-is |
 | `ESHU_AUTH_PREREGISTERED_CLIENT_ID` (env) | No | empty | Copied into the discovery document as-is |
-| `ESHU_MCP_ALLOW_UNAUTHENTICATED` (env) | No | off | Truthy (`1`, `true`, `t`, `yes`, `y`, `on`) starts with no edge check. Local use only |
-| `ESHU_MCP_TRANSPORT` (env) | No | unset | Only `http` or unset is accepted. This binary serves HTTP only |
-| `ESHU_MCP_TOOL_SURFACE` (env) | No | `full` | `full`, `router`, or `core_router`. Controls what `tools/list` advertises |
-| `ESHU_MCP_RESULT_SHAPE` (env) | No | `dual` | `dual` or `structured`. Controls the tool-result layout |
+| `ESHU_MCP_ALLOW_UNAUTHENTICATED` (env) | No | off | Truthy (`1`, `true`, `t`, `yes`, `y`, `on`) starts HTTP mode with no edge check. Local use only |
+| `ESHU_MCP_TRANSPORT` (env) | No | `http` | `http` or `stdio` (stdio requires `--local-sqlite`) |
+| `ESHU_LOCAL_INDEXER_BIN` (env) | No | auto | Default indexer binary for `--auto-index` when `--indexer-binary` is unset |
+| `ESHU_MCP_TOOL_SURFACE` (env) | No | `full` | `full`, `router`, or `core_router`. Controls what HTTP `tools/list` advertises |
+| `ESHU_MCP_RESULT_SHAPE` (env) | No | `dual` | `dual` or `structured`. Controls the HTTP tool-result layout |
 | `ESHU_MCP_QUERY_PROFILE` (env) | No | empty | Exactly `production` hides the production-hidden tools |
 | `ESHU_MCP_RESPONSE_BYTE_BUDGET` (env) | No | `65536` | Max serialized MCP tool-result wire bytes (64 KiB default). Positive whole number |
 | `ESHU_MCP_MAX_SSE_SESSIONS_PER_PRINCIPAL` (env) | No | `32` | Open SSE sessions per identity. Positive whole number |
@@ -81,10 +90,10 @@ config for you, env-var reference included.)
 These three knobs shape what clients see, and all three fail fast on a
 typo rather than falling back silently:
 
-- `ESHU_MCP_TOOL_SURFACE` takes `full` (the default; all 228 registered
-  tools advertised, 224 under the `production` profile),
+- `ESHU_MCP_TOOL_SURFACE` takes `full` (the default; all 230 registered
+  tools advertised, 226 under the `production` profile),
   `router` (just the three router tools: `find_tool`, `call_tool`, and
-  `batch_call_tools`), or `core_router` (10 core tools plus the router
+  `batch_call_tools`), or `core_router` (12 core tools plus the 3 router
   tools). Matching is case-insensitive. Direct
   calls to registered tools work on every surface.
 - `ESHU_MCP_RESULT_SHAPE` takes `dual` or `structured`,
@@ -94,10 +103,10 @@ typo rather than falling back silently:
   (surrounding spaces are trimmed, case is not forgiven). That hides
   the production-hidden tools. Anything else keeps the full list.
 
-`ESHU_MCP_TRANSPORT` deserves one line: this binary is a network
-service and serves HTTP only. Ask for `stdio` and startup refuses,
-because stdio is the local embedded flow in the core, not something we
-should pretend to offer.
+`ESHU_MCP_TRANSPORT` (or `--transport`) selects `http` (default) or `stdio`.
+`stdio` requires `--local-sqlite` and serves local SQLite code-graph queries
+over `stdin`/`stdout` with logs strictly on `stderr`; passing `--local-sqlite`
+with `http`, or `stdio` without `--local-sqlite`, fails at startup.
 
 The two SSE limits are covered properly, with the shared-key maths, in
 [Operating: SSE session limits](../operations.md). Short version:

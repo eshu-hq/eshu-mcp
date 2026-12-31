@@ -8,10 +8,10 @@ package mcpserver
 // personal and scoped tokens) and every non-Bearer scheme carry nothing the
 // edge can inspect, so they forward as "fwd:" principals. tools/call is
 // admitted by core on dispatch; the locally served methods (initialize,
-// tools/list, ping, and the GET /sse session mint) never dispatch. The owner
-// ruling on eshu-mcp#27 is that a satellite turns bad callers away at the
-// door instead of forwarding blindly, so a forwarded principal is admitted
-// here only after core says its credential is valid.
+// tools/list, ping, and the GET /sse session mint) never dispatch. By design,
+// a satellite turns bad callers away at the door instead of forwarding
+// blindly, so a forwarded principal is admitted here only after core says its
+// credential is valid.
 //
 // Core is the only inspector for these credentials, so the edge asks it: one
 // authenticated GET on a route that carries no tenant data and that every

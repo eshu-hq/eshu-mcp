@@ -83,7 +83,8 @@ As of **`eshu-mcp` `v0.3.2`**, the server registers 230 read-only tools
 (226 advertised under `ESHU_MCP_QUERY_PROFILE=production`) and advertises
 all of them by default (`ESHU_MCP_TOOL_SURFACE=full`). Set `router` to
 advertise only the 3-tool router (`find_tool`, `call_tool`,
-`batch_call_tools`).
+`batch_call_tools`), or `core_router` for the 12 core tools plus the 3
+router tools.
 
 Your first calls will be `initialize`, then `tools/list`, then a
 `tools/call` — the full trip is told in

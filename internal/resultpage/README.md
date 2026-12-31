@@ -1,7 +1,7 @@
 # internal/resultpage
 
 Budget paging and truncation hints for MCP tool responses, ported from core
-`go/internal/mcp/result/page` (`eshu#12758`).
+`go/internal/mcp/result/page`.
 
 - `Collection` proves the single offset-addressed row array in a response `data`
   object, or refuses (failing closed to `mcp_response_over_budget`). It refuses

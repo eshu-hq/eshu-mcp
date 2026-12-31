@@ -19,10 +19,10 @@ door rather than halfway through — see [Boundaries](boundaries.md).
 
 What gets advertised depends on `ESHU_MCP_TOOL_SURFACE`:
 
-- `full` (the default) advertises all 228 registered tools (224 under the
+- `full` (the default) advertises all 230 registered tools (226 under the
   `production` query profile).
 - `router` advertises just `find_tool`, `call_tool`, and `batch_call_tools`.
-- `core_router` advertises 10 core tools plus the three router tools.
+- `core_router` advertises 12 core tools plus the three router tools.
 
 Advertisement is only about discovery. A direct call to a registered
 tool still works on every surface, so shrinking the list saves your

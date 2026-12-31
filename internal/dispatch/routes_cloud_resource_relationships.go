@@ -3,9 +3,9 @@
 
 package dispatch
 
-// Ported from go/internal/mcp/dispatch_cloud_inventory.go at 2d6bff996b
-// (eshu#13059 supported-type catalog, eshu#13062 cloud-resource relationship
-// traversal). See docs/internal/parity.md.
+// Ported from go/internal/mcp/dispatch_cloud_inventory.go
+// (supported-type catalog and cloud-resource relationship traversal).
+// See docs/internal/parity.md.
 
 import (
 	"net/url"

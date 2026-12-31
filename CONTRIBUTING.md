@@ -5,7 +5,7 @@
 `make ci` runs the same lint, test, and race commands CI runs: `go vet`,
 `golangci-lint run` plus the gofumpt format check, `go mod tidy -diff`,
 the 500-line `.go` file cap, `go build`, the full test suite, and the
-race suite. Run it before every push. It needs Go 1.26.10 or newer and
+race suite. Run it before every push. It needs Go 1.26.12 or newer and
 golangci-lint v2.13.0 (the version Eshu uses and CI installs).
 
 The first `go.mod` has landed, so every Go target runs for real and every
@@ -21,7 +21,7 @@ the shared reusable has no parity lane.
 ## CI lanes
 
 Lane bodies live in the shared `go-collector-ci` reusable workflow
-(`eshu-hq/.github`, v2, pinned in `ci.yml`); check runs nest as
+(`eshu-hq/.github`, v3, pinned in `ci.yml`); check runs nest as
 `go-ci / <lane>`; branch protection keeps requiring the top-level
 `ci-complete` alias job (which mirrors `go-ci / ci-complete`, so no
 ruleset change was needed):
@@ -36,6 +36,7 @@ ruleset change was needed):
 | Tag `v*`, push to `main` | `release`: multi-arch push to `ghcr.io/eshu-hq/eshu-mcp` with provenance, SBOM, Trivy gate; GitHub Release on tags only (see `docs/release.md`) |
 | `govulncheck` | Dependency changes, pushes, weekly schedule, manual dispatch |
 | `gosec` | Pushes, weekly schedule, and manual dispatch; advisory on PRs, SARIF to the Security tab via the caller-side job |
+| `docs-check` / `public-hygiene` | Public docs, READMEs, and workflow hygiene checks enforced by the shared v3 workflow |
 | `ci-complete` | Always; fails on any needed lane failure, passes on legitimate skips |
 | `boundary` | Off (`run-boundary: false`): no repo-specific boundary gate exists; the 500-line file cap lives in the upstream `lint` lane |
 

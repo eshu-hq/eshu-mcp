@@ -17,9 +17,9 @@ really mean it. [Auth setup](auth-setup.md) compares the three.
 
 ## 3. Transport, surface, shape, or SSE-limit values refused
 
-- `ESHU_MCP_TRANSPORT=... is not supported` — use `http` or unset it.
-  This binary doesn't do stdio; stdio is the local embedded flow in
-  the core.
+- `ESHU_MCP_TRANSPORT=... is not supported` — use `http` (default) or
+  `stdio`. Local stdio mode requires `--local-sqlite` (passing `--local-sqlite`
+  with `http`, or `stdio` without `--local-sqlite`, fails at startup).
 - An invalid `ESHU_MCP_TOOL_SURFACE` or `ESHU_MCP_RESULT_SHAPE` — fix
   the value. A typo fails the boot instead of quietly serving the
   wrong surface to every client. Allowed values are in

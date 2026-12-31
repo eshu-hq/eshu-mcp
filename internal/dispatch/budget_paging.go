@@ -149,8 +149,8 @@ func wrapPagedEnvelope(orig *ResponseEnvelope, pageData map[string]any, collecti
 }
 
 // pagingPlan returns the collection key to cut, the offset ceiling, and an
-// optional keyset cursor callback. list_cloud_resources pages by keyset
-// (eshu#12976). Legacy search tools preserve their pre-generic behavior
+// optional keyset cursor callback. list_cloud_resources pages by keyset.
+// Legacy search tools preserve their pre-generic behavior
 // (including rank_walk and fail-closed guards for
 // unordered/partial/group_by modes). Every other tool pages generically only
 // when its schema declares offset, the route its arguments select forwards
