@@ -1,10 +1,9 @@
 # Parity
 
 > Moved to `docs/internal/` during the public-launch docs cleanup. Historical
-> reseed logs (173 -> 230 tools) are preserved in git history; source commits
-> and hashes for the 223-tool extraction are summarized in
-> [provenance.md](provenance.md), and later additions (reaching 230 tools) are
-> pinned in `scripts/check-parity.py` and git history.
+> extraction and reseed logs (173 -> 230 tools) are preserved in git history,
+> and active contract invariants are pinned in `scripts/check-parity.py` and
+> `contracts/tool-registry/v1/tools.json`.
 
 Live parity summary and active edge-contract rules for the versioned `v1`
 tool-contract surface.
@@ -221,8 +220,8 @@ return the canonical `mcp_router_invalid_arguments` envelope instead of plain
     `explain_dependency_path`, `get_file_lines`, and
     `list_runtime_version_declarations`.
   - The remaining `203` target tools omit `additionalProperties` (open-world
-    tolerance) pending full closure; see
-    [route-read-census.md](route-read-census.md).
+    tolerance) pending full closure; route-read key coverage is pinned by
+    `internal/dispatch.TestSchemaVsHandlerContractParity`.
 
 ## Active parity caveats and known gaps
 

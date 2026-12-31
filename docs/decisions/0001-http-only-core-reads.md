@@ -2,9 +2,8 @@
 
 ## Status
 
-Accepted. Recorded from [What this build serves](../internal/skeleton.md),
-which states that the server reaches core truth only through versioned
-HTTP read contracts and imports no core implementation packages.
+Accepted. The server reaches core truth only through versioned HTTP read
+contracts and imports no core implementation packages.
 
 ## Context
 
