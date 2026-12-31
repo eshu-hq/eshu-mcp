@@ -1,4 +1,4 @@
-# eshu-mcp release (Refs eshu-hq/eshu#9521, part of eshu-hq/eshu#6707).
+# eshu-mcp release workflow.
 #
 # Every push to `main` and every `v[0-9]*` tag publishes
 # `ghcr.io/eshu-hq/eshu-mcp` images with SLSA provenance, keyless Cosign

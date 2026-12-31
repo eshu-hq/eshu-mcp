@@ -1,9 +1,8 @@
-# Auto-tag the next patch release (Refs eshu-hq/eshu-mcp#40).
+# Auto-tag the next patch release.
 #
 # A PR merged to `main` carrying the `release:patch` label tags the next
-# patch version on its own, so routine patches release without the dead
-# wait on a manual `git push origin vX.Y.Z` (issue #40: #35 merged and
-# v0.2.2 waited ~6h on a manual tag push). The tag push is the only
+# patch version on its own, so routine patches release without waiting
+# on a manual `git push origin vX.Y.Z`. The tag push is the only
 # publishing event, but this job pushes it with the default GITHUB_TOKEN,
 # and GitHub does not start workflow runs from events that token causes
 # (except workflow_dispatch and repository_dispatch; GitHub docs,

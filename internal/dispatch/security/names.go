@@ -54,7 +54,7 @@ const TrustedAdvisorChecksListToolName = "list_trusted_advisor_checks"
 const TrustedAdvisorResourcesListToolName = "list_trusted_advisor_resources"
 
 // SecurityGroupRulesListToolName lists structured AWS security-group rules
-// with public-exposure classification (eshu#13061).
+// with public-exposure classification.
 const SecurityGroupRulesListToolName = "list_security_group_rules"
 
 // FilterKeys lists the exact query parameter keys declared for

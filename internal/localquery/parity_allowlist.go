@@ -10,9 +10,8 @@ import (
 
 // defaultParityProvenTreeSitterLanguages holds the normalized lowercase names
 // of tree-sitter languages whose local symbol extraction has empirically passed
-// exact kind-for-kind C3.8 differential parity verification against Eshu's
-// canonical parser (,; typescript
-// covers both .ts and .tsx).
+// exact kind-for-kind differential parity verification against Eshu's
+// canonical parser (typescript covers both .ts and .tsx).
 //
 // Languages outside this proven set stay capped at truth.level = "derived".
 var defaultParityProvenTreeSitterLanguages = map[string]struct{}{
@@ -48,7 +47,7 @@ func sortedLanguageSet(set map[string]struct{}) []string {
 	return out
 }
 
-// IsTreeSitterParityProven reports whether lang is in the default C3.8
+// IsTreeSitterParityProven reports whether lang is in the default
 // parity-proven tree-sitter language allowlist.
 func IsTreeSitterParityProven(lang string) bool {
 	norm := normalizeLanguageName(lang)
@@ -59,7 +58,7 @@ func IsTreeSitterParityProven(lang string) bool {
 	return ok
 }
 
-// WithParityProvenLanguages overrides the service's C3.8 parity-proven
+// WithParityProvenLanguages overrides the service's parity-proven
 // tree-sitter language allowlist for find_symbol truth promotion.
 func WithParityProvenLanguages(langs ...string) Option {
 	return func(c *Config) {

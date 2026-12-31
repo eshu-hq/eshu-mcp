@@ -7,6 +7,6 @@
 // parity tools and the migration 497/498 supply-chain read-model search tools).
 // It validates typed arguments before route selection.
 //
-// Ported from go/internal/mcp/supply/chain/readmodel at eshu#12259; see
+// Ported from go/internal/mcp/supply/chain/readmodel; see
 // docs/internal/parity.md.
 package readmodel

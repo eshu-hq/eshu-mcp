@@ -7,7 +7,7 @@ own standing page. Read that before a shared-key deploy.
 ## Step 1: run it
 
 Releases publish `ghcr.io/eshu-hq/eshu-mcp`. The `Dockerfile` compiles
-with Go 1.26.10, stamps the build version, and drops the binary onto a
+with Go 1.26.12, stamps the build version, and drops the binary onto a
 distroless base with no shell. The image exposes port `8080` and
 starts `/eshu-mcp`.
 

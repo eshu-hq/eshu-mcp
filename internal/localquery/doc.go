@@ -11,8 +11,8 @@
 // canonical `github.com/eshu-hq/eshu-sdk/wirecontract/codegraph` types directly
 // and validate against its validators and Draft 2020-12 JSON Schemas. All
 // responses wrap payloads in wirecontract.ResponseEnvelope with honest
-// local_lightweight truth envelopes across go_ast, tree_sitter (C3.8
-// per-language parity allowlist), lexical, SCIP, and compiler_go provenance.
+// local_lightweight truth envelopes across go_ast, tree_sitter (12-language
+// parity allowlist), lexical, SCIP, and compiler_go provenance.
 // Traversal and call-chain tools preserve compiler_go and scip on wire
 // responses (keeping compiler_go capped at derived), while detect_changes
 // normalizes both onto the 4-value wirecontract/codegraph enum. On Schema v2

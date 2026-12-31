@@ -3,5 +3,5 @@
 
 // Package resultpage implements generic offset auto-paging and truncation
 // response hints for MCP tool responses, ported from core
-// go/internal/mcp/result/page (eshu#12758).
+// go/internal/mcp/result/page.
 package resultpage

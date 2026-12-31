@@ -12,7 +12,7 @@ import (
 // CloudResourceCursor holds the keyset continuation fields for one row of
 // list_cloud_resources, captured before optional fields projection so
 // budget trimming can still re-mint a valid next_cursor when fields omitted
-// id or resource_type. Ported from core result/page/keyset.go (eshu#12976).
+// id or resource_type. Ported from core result/page/keyset.go.
 type CloudResourceCursor struct {
 	AfterResourceType string
 	AfterID           string

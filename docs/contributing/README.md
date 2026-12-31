@@ -6,7 +6,7 @@ two ever disagree, the root file wins.
 
 ## Setup
 
-You'll need Go 1.26.10 or newer and `golangci-lint` v2.13.0. Then:
+You'll need Go 1.26.12 or newer and `golangci-lint` v2.13.0. Then:
 
 ```bash
 go build -o /tmp/eshu-mcp ./cmd/eshu-mcp

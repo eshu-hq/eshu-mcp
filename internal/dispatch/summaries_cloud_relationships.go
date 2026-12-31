@@ -5,7 +5,7 @@ package dispatch
 
 import "fmt"
 
-// Text summaries for the eshu-mcp#144 cloud catalog, cloud relationship, and
+// Text summaries for the cloud catalog, cloud relationship, and
 // security-group rule tools. They read only counts, enum-valued labels, and
 // the caller-supplied anchor identity, so no CIDR, attribute, or neighbor
 // value reaches the text summary.

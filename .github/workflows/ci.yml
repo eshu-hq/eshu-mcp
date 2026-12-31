@@ -33,9 +33,9 @@
 # github-actions proposes bumps, weekly grouped):
 #   actions/checkout v7.0.1              3d3c42e5aac5ba805825da76410c181273ba90b1
 #   dorny/paths-filter v4                ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d
-#   actions/download-artifact v7         37930b1c2abaa49bbe596cd826c3c89aef350131
-#   github/codeql-action/upload-sarif v4.39.1 9b3254085494b55a0f7c4c2b3d2d52cc712ce370
-#   eshu-hq/.github v3                   84ec542767d3c917279e78f09f7a8b15092ce055
+#   actions/download-artifact v8.0.2     9000827ccba6bdab643e8b6fd33ac0654aef8333
+#   github/codeql-action/upload-sarif v4.39.7 536ab0cf61cdc964bbc218ac93b5274e7c297b2c
+#   eshu-hq/.github v3                   343f038577d14aee2ea588ee4b85827cc0467a9c
 # Go tools (every version passed explicitly as an input below, never the
 # upstream default, so a default drift is a visible diff here):
 #   golangci-lint v2.13.0, govulncheck v1.9.0 (-scan package),
@@ -137,11 +137,11 @@ jobs:
     # the file otherwise), so the run ceiling lives in the upstream
     # inner-lane timeouts (lint/race/image 15, test/boundary/govulncheck
     # 10, gosec 30).
-    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@84ec542767d3c917279e78f09f7a8b15092ce055 # v3
+    uses: eshu-hq/.github/.github/workflows/go-collector-ci.yml@343f038577d14aee2ea588ee4b85827cc0467a9c # v3
     with:
       module: mcp
       go-version-file: go.mod
-      coverage-floor: 90 # ratcheted by #24; only rises
+      coverage-floor: 90 # ratcheted floor; only rises
       run-image: ${{ github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || needs.changes.outputs.image == 'true' || needs.changes.outputs.go == 'true' || needs.changes.outputs.workflows == 'true' }}
       image-tag: eshu-mcp:ci
       image-context: .

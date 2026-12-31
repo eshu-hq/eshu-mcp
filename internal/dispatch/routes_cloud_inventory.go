@@ -106,7 +106,7 @@ func cloudResourcesQuery(args map[string]any) map[string]string {
 }
 
 // encodeJSONObjectQueryParam JSON-encodes an object-valued filter argument
-// (eshu#12976 attributes/attribute_prefix). A string value passes through
+// (attributes and attribute_prefix). A string value passes through
 // verbatim and an absent, nil, or empty-object value is omitted, matching
 // core dispatch_cloud_inventory.go.
 func encodeJSONObjectQueryParam(args map[string]any, key string) string {

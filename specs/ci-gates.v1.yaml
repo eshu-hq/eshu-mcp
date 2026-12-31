@@ -1,6 +1,6 @@
 # CI gate registry for eshu-mcp — the single source of truth for the required
 # status contexts that core's scripts/dev/pre-enqueue-check.sh resolves when
-# run with PRE_ENQUEUE_REPO=eshu-hq/eshu-mcp (eshu-hq/eshu-mcp#87).
+# run with PRE_ENQUEUE_REPO=eshu-hq/eshu-mcp.
 # Version: v1.
 #
 # The live ruleset require-ci-complete-on-main requires exactly one context:

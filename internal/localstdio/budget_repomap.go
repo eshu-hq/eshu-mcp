@@ -40,7 +40,7 @@ func trimRepoMapEnvelope(env wirecontract.ResponseEnvelope, opts RenderOptions) 
 		return buildToolResult(ToolGetRepoMap, candidate, opts)
 	}
 
-	// Phase 1: trim clusters first while keeping all hubs.
+	// Step 1: trim clusters first while keeping all hubs.
 	if origClusters > 0 {
 		if res, size, ok, searchErr := searchRepoMapPrefix(origClusters, func(k int) (ToolResult, int, error) {
 			return eval(k, origHubs, false, false)
@@ -51,7 +51,7 @@ func trimRepoMapEnvelope(env wirecontract.ResponseEnvelope, opts RenderOptions) 
 		}
 	}
 
-	// Phase 2: with clusters empty, trim hubs.
+	// Step 2: with clusters empty, trim hubs.
 	if origHubs > 0 {
 		if res, size, ok, searchErr := searchRepoMapPrefix(origHubs, func(k int) (ToolResult, int, error) {
 			return eval(0, k, false, false)
@@ -62,14 +62,14 @@ func trimRepoMapEnvelope(env wirecontract.ResponseEnvelope, opts RenderOptions) 
 		}
 	}
 
-	// Phase 3: strip optional metadata (worktree_root, languages).
+	// Step 3: strip optional metadata (worktree_root, languages).
 	if res, size, evalErr := eval(0, 0, true, false); evalErr != nil {
 		return ToolResult{}, 0, false, evalErr
 	} else if size <= opts.ByteBudget {
 		return res, size, true, nil
 	}
 
-	// Phase 4: compact optional truth narrative fields if still over budget.
+	// Step 4: compact optional truth narrative fields if still over budget.
 	if res, size, evalErr := eval(0, 0, true, true); evalErr != nil {
 		return ToolResult{}, 0, false, evalErr
 	} else if size <= opts.ByteBudget {
