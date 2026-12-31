@@ -38,7 +38,7 @@ func TestLocalCodegraphToolSchemasMatchWirecontractEmbeddedSchemas(t *testing.T)
 		},
 		{
 			tool:   ToolGetRepoMap,
-			schema: codegraph.GetRepoMapSchemaJSON(),
+			schema: codegraph.RepoMapSchemaJSON(),
 			hostedOnly: map[string]bool{
 				"repo_id": true,
 			},
@@ -138,7 +138,7 @@ func TestLocalCodegraphResponsesConformToEmbeddedDraft202012Schemas(t *testing.T
 
 	dcSchema := mustParseEmbeddedSchema(t, codegraph.DetectChangesSchemaJSON())
 	dcRespDef := mustSchemaDef(t, dcSchema, "response")
-	rmSchema := mustParseEmbeddedSchema(t, codegraph.GetRepoMapSchemaJSON())
+	rmSchema := mustParseEmbeddedSchema(t, codegraph.RepoMapSchemaJSON())
 	rmRespDef := mustSchemaDef(t, rmSchema, "response")
 
 	sym := localsqlite.SymbolRecord{

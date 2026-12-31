@@ -8,10 +8,10 @@ github.com/eshu-hq/eshu-sdk/collector v0.5.0 h1:JQ/DTfYpA2XlxDinKfBK5zIZ1khCGAt4
 github.com/eshu-hq/eshu-sdk/collector v0.5.0/go.mod h1:Qk5C32THibALhE9cPtQrQ48S0DAxtStJobU2ApqI2MI=
 github.com/eshu-hq/eshu-sdk/otel v0.1.0 h1:gXqS0S4Pn7/PEAQtzCiXGZP/wKY5M7L5wPENO2tRZ1E=
 github.com/eshu-hq/eshu-sdk/otel v0.1.0/go.mod h1:H5peLjXe09AINeknQTGITr/vezdHdG7BxjapuLeUBvk=
-github.com/eshu-hq/eshu-sdk/runtimecontract v0.5.0 h1:3kwnyFx3dg+vYZDtmLZW0Na/K4NhSK2KgVCyT8XcsA8=
-github.com/eshu-hq/eshu-sdk/runtimecontract v0.5.0/go.mod h1:Yxfq6VhFpXQS4LV/65cBQUknud/3QZDcGKgMRkwSoVE=
-github.com/eshu-hq/eshu-sdk/wirecontract v0.3.0 h1:hgkVGRw3F0xsgAhP5Gdz2nYapKU2cKZs+1h6ar52wSg=
-github.com/eshu-hq/eshu-sdk/wirecontract v0.3.0/go.mod h1:/sMu0A7JwWLvxsFqKTQz28N/pZ0rgAN638eyUfprvfM=
+github.com/eshu-hq/eshu-sdk/runtimecontract v0.6.1 h1:5utaiP4J5SQ6mSuYB9ioXSWcOJdezEGYKIpXhHYhiz0=
+github.com/eshu-hq/eshu-sdk/runtimecontract v0.6.1/go.mod h1:Yxfq6VhFpXQS4LV/65cBQUknud/3QZDcGKgMRkwSoVE=
+github.com/eshu-hq/eshu-sdk/wirecontract v0.3.1 h1:7qHC/pOntxc2xfIXKwDeb/ZAWCcRnssyruJbxChNc5k=
+github.com/eshu-hq/eshu-sdk/wirecontract v0.3.1/go.mod h1:/sMu0A7JwWLvxsFqKTQz28N/pZ0rgAN638eyUfprvfM=
 github.com/felixge/httpsnoop v1.1.0 h1:3YtUj32ZZkqZtt3sZZsClsymw/QDuVfpNhoA31zeORc=
 github.com/felixge/httpsnoop v1.1.0/go.mod h1:Zqxgdd+1Rkcz8euOqdr7lqgCRJztwr5hp9vDSi5UZCE=
 github.com/go-logr/logr v1.2.2/go.mod h1:jdQByPbusPIv2/zmleS9BjJVeZ6kBagPoEUsqbVz/1A=

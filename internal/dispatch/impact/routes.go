@@ -124,13 +124,18 @@ func blastRadiusRequest(args routecontract.Arguments) routecontract.Request {
 
 // changeSurfaceRequest maps find_change_surface to
 // POST /api/v0/impact/change-surface with a dispatcher-side limit default
-// of 50.
+// of 50. Optional target_type is forwarded only when non-empty so omitted
+// calls keep their existing request body byte-for-byte.
 func changeSurfaceRequest(args routecontract.Arguments) routecontract.Request {
-	return routecontract.Request{Method: "POST", Path: "/api/v0/impact/change-surface", Body: map[string]any{
+	body := map[string]any{
 		"target":      args.String("target"),
 		"environment": args.String("environment"),
 		"limit":       args.IntOr("limit", 50),
-	}}
+	}
+	if targetType := strings.TrimSpace(args.String("target_type")); targetType != "" {
+		body["target_type"] = targetType
+	}
+	return routecontract.Request{Method: "POST", Path: "/api/v0/impact/change-surface", Body: body}
 }
 
 // contractImpactRequest maps investigate_contract_impact to

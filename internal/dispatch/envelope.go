@@ -19,6 +19,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/eshu-hq/eshu-mcp/internal/fields"
+	"github.com/eshu-hq/eshu-sdk/wirecontract"
 	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
@@ -61,12 +62,18 @@ type TruthEnvelope struct {
 	Omissions  []TruthOmission `json:"omissions,omitempty"`
 }
 
+// FreshnessNextCheck aliases the canonical follow-up call shape from
+// wirecontract so dispatch envelopes preserve truth.freshness.next_check
+// byte-for-byte.
+type FreshnessNextCheck = wirecontract.FreshnessNextCheck
+
 // TruthFreshness carries the freshness state of an answer.
 type TruthFreshness struct {
-	State      string `json:"state"`
-	ObservedAt string `json:"observed_at,omitempty"`
-	Detail     string `json:"detail,omitempty"`
-	Cause      string `json:"cause,omitempty"`
+	State      string              `json:"state"`
+	ObservedAt string              `json:"observed_at,omitempty"`
+	Detail     string              `json:"detail,omitempty"`
+	Cause      string              `json:"cause,omitempty"`
+	NextCheck  *FreshnessNextCheck `json:"next_check,omitempty"`
 }
 
 // TruthOmission names one omitted answer section.

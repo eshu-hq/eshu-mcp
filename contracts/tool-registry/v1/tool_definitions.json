@@ -3849,6 +3849,20 @@
           "target": {
             "description": "Target entity identifier",
             "type": "string"
+          },
+          "target_type": {
+            "description": "Optional target kind used to choose the exact resolver shape.",
+            "enum": [
+              "service",
+              "workload",
+              "workload_instance",
+              "repository",
+              "resource",
+              "cloud_resource",
+              "terraform_module",
+              "module"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -16029,7 +16043,7 @@
     },
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
     "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
-    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135/#136/#141/#144/#914/#13462/#13588 overlays; tools/list serves registry_tools in order.",
+    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135/#136/#141/#144/#914/#13462/#13588/#185 overlays; tools/list serves registry_tools in order.",
     "repo": "github.com/eshu-hq/eshu",
     "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go"
   }

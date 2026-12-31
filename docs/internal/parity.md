@@ -32,7 +32,7 @@ Live pins enforced by `scripts/check-parity.py` on the `v1` contract:
 | Ownership map | Verbatim copy of `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md`, SHA-256 `78194dd44405557de9298c329fecfb1f41249f4f9dbc0128395cd27e8d080807` | [source/CUTOVER_OWNERSHIP.md](source/CUTOVER_OWNERSHIP.md) |
 | Envelope MIME | `application/eshu.envelope+json` | `contracts/tool-registry/v1/tools.json` |
 | Dispatch bounds | Default timeout `30s`, default response byte budget `65536` bytes | `contracts/tool-registry/v1/tools.json` |
-| Router `find_tool` limits | `default_limit: 5`, `max_limit: 10` | `contracts/tool-registry/v1/tools.json` |
+| Router surface and limits | `find_tool`, `call_tool`, `batch_call_tools`; `default_limit: 5`, `max_limit: 10`, `max_batch_calls: 5` | `contracts/tool-registry/v1/tools.json`, `internal/router/tools.go` |
 | Router catalog | `230` rows (one per ordered tool), closed-set `cost` (`low`, `moderate`, `high`), `42` canonical marks, non-empty `intents` of at most `8` phrases | `contracts/tool-registry/v1/tool_definitions.json` |
 | Titles and universal `fields` | Every tool in `registry_tools` and `router_tools` carries a non-empty `title` and declares the universal `fields` array property | `contracts/tool-registry/v1/tool_definitions.json` |
 

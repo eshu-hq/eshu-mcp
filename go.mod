@@ -6,8 +6,8 @@ require github.com/golang-jwt/jwt/v5 v5.4.0
 
 require (
 	github.com/eshu-hq/eshu-sdk/otel v0.1.0
-	github.com/eshu-hq/eshu-sdk/runtimecontract v0.5.0
-	github.com/eshu-hq/eshu-sdk/wirecontract v0.3.0
+	github.com/eshu-hq/eshu-sdk/runtimecontract v0.6.1
+	github.com/eshu-hq/eshu-sdk/wirecontract v0.3.1
 	github.com/ncruces/go-sqlite3 v0.39.0
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0
 	go.opentelemetry.io/otel v1.48.0

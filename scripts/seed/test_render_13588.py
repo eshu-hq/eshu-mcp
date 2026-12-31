@@ -3,9 +3,8 @@
 # Copyright (c) 2025-2026 eshu-hq
 """render.py tests for the eshu#13588 analyze_code_relationships entity_id parity overlay.
 
-strip_13588_overlay is the root of the strip chain: strip_13462_overlay calls it
-first, so every prior reproduction test removes the #13588 overlay before
-re-rendering.
+strip_13588_overlay chains strip_185_overlay (the later overlay) so every prior
+reproduction test removes both overlays before re-rendering.
 """
 
 import copy
@@ -19,13 +18,18 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
 import parity_overlays_13588 as overlay  # noqa: E402
+from test_render_185 import strip_185_overlay  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def strip_13588_overlay(defs_doc, sweep_doc=None):
-    """Return copies of served docs with the #13588 overlay removed."""
-    defs = copy.deepcopy(defs_doc)
+    """Return copies of served docs with the #185 and #13588 overlays removed."""
+    if sweep_doc is None:
+        defs = strip_185_overlay(defs_doc)
+    else:
+        defs, sweep_doc = strip_185_overlay(defs_doc, sweep_doc)
+    defs = copy.deepcopy(defs)
     for tool in defs.get("registry_tools", []):
         if tool.get("name") == overlay.ANALYZE_CODE_RELATIONSHIPS_TOOL:
             entity_prop = tool.get("inputSchema", {}).get("properties", {}).get("entity_id")
