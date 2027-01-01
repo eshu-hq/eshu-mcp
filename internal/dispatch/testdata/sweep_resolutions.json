@@ -535,6 +535,17 @@
       "path": "/api/v0/visualizations/derive"
     }
   ],
+  "describe_rule_pack": [
+    {
+      "arguments": {
+        "name": "s3_external_principal_grant"
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/rule-packs/s3_external_principal_grant"
+    }
+  ],
   "detect_changes": [
     {
       "arguments": {
@@ -3183,6 +3194,25 @@
         "after_observed_at": "",
         "limit": "5",
         "repository_id": "$REPO"
+      }
+    }
+  ],
+  "list_rule_packs": [
+    {
+      "arguments": {
+        "limit": 5,
+        "source": "bundled",
+        "status": "active"
+      },
+      "body": null,
+      "label": "default",
+      "method": "GET",
+      "path": "/api/v0/rule-packs",
+      "query": {
+        "limit": "5",
+        "offset": "0",
+        "source": "bundled",
+        "status": "active"
       }
     }
   ],

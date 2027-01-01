@@ -229,8 +229,8 @@ func TestBuildServerWiring(t *testing.T) {
 	if summary.surface != router.SurfaceFull {
 		t.Errorf("surface = %q, want the full default", summary.surface)
 	}
-	if summary.advertised != 230 {
-		t.Errorf("advertised = %d, want the 230-tool registry", summary.advertised)
+	if summary.advertised != 232 {
+		t.Errorf("advertised = %d, want the 232-tool registry", summary.advertised)
 	}
 	if summary.listBytes <= 0 {
 		t.Error("tools/list bytes is not positive")
@@ -253,8 +253,8 @@ func TestBuildServerWiring(t *testing.T) {
 
 func TestBuildServerProductionProfile(t *testing.T) {
 	_, _, summary := buildServer(quietLogger(), testClient(t), "https://core:8443", "deploy-key", mcpserver.DiscoveryConfig{}, true, router.Surface(""), resultshape.Mode(""), "production")
-	if summary.advertised != 230-4 {
-		t.Errorf("production advertised = %d, want 230 minus the 4 hidden tools", summary.advertised)
+	if summary.advertised != 232-4 {
+		t.Errorf("production advertised = %d, want 232 minus the 4 hidden tools", summary.advertised)
 	}
 }
 

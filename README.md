@@ -194,7 +194,7 @@ URL and port when using `--hosted` with a custom listen port).
 | [Diagrams](docs/diagrams/README.md) | Architecture and sequence diagrams with text equivalents |
 | [Operating: SSE session limits](docs/operations.md) | Session caps, refusal shape, and `/healthz` signals |
 | [Release](docs/release.md) | Tags, container images, attestations, and digest checks |
-| [Tool registry contract](contracts/tool-registry/v1/tools.json) | 230 registered tools in contract order with pinned read bounds |
+| [Tool registry contract](contracts/tool-registry/v1/tools.json) | 232 registered tools in contract order with pinned read bounds |
 | [Shared shapes](contracts/shared-shapes/v1/SHARED_SHAPES.md) | Wire shapes shared across Eshu surfaces |
 
 ## Canonical wire shapes

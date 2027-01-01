@@ -105,7 +105,7 @@ class Render144Test(unittest.TestCase):
     def test_render_cli_reproduces_144_parity_from_pre_144_seed_facts(self):
         (tools_src, tools_doc), (defs_src, defs_doc), (sweep_src, sweep_doc) = _load_served()
 
-        self.assertEqual(tools_doc["registry"]["tool_count"], 230)
+        self.assertEqual(tools_doc["registry"]["tool_count"], 232)
         self.assertEqual(tools_doc["registry"]["tool_order"][225:228], list(NEW_TOOLS))
 
         pre_defs, pre_sweep = strip_144_overlay(defs_doc, sweep_doc)

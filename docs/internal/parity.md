@@ -1,7 +1,7 @@
 # Parity
 
 > Moved to `docs/internal/` during the public-launch docs cleanup. Historical
-> extraction and reseed logs (173 -> 230 tools) are preserved in git history,
+> extraction and reseed logs (173 -> 232 tools) are preserved in git history,
 > and active contract invariants are pinned in `scripts/check-parity.py` and
 > `contracts/tool-registry/v1/tools.json`.
 
@@ -25,15 +25,15 @@ Live pins enforced by `scripts/check-parity.py` on the `v1` contract:
 | Surface | Pinned value | Source of truth |
 | --- | --- | --- |
 | Contract version | `v1` | `contracts/tool-registry/v1/tools.json`, `tool_definitions.json` |
-| Registry tool count | `230` unique tools (`registry.tool_count`, `tool_order`, `census_count_constant`) | `contracts/tool-registry/v1/tools.json` |
+| Registry tool count | `232` unique tools (`registry.tool_count`, `tool_order`, `census_count_constant`) | `contracts/tool-registry/v1/tools.json` |
 | Router tool count | `3` tools (`find_tool`, `call_tool`, `batch_call_tools`) | `contracts/tool-registry/v1/tool_definitions.json` |
-| Ordering pins | First `find_code`; `list_service_api_endpoints` and `list_service_downstream_consumers` at `117-118`; prior census tail at `169-172` (`list_runtime_version_declarations`, `search_dockerfile_installs`, `search_php_configuration`, `list_ssm_host_inventory`); appended parity overlays at `173-229` ending with the hosted-codegraph overlay (`detect_changes`, `get_repo_map`) | `contracts/tool-registry/v1/tools.json` |
+| Ordering pins | First `find_code`; `list_service_api_endpoints` and `list_service_downstream_consumers` at `117-118`; prior census tail at `169-172` (`list_runtime_version_declarations`, `search_dockerfile_installs`, `search_php_configuration`, `list_ssm_host_inventory`); appended parity overlays at `173-231` ending with the rule-pack overlay (`list_rule_packs`, `describe_rule_pack`) | `contracts/tool-registry/v1/tools.json` |
 | Base source commit | `21101490edc904cc23f932a26ce32d2215a62ccd` (`github.com/eshu-hq/eshu`) plus deterministic post-pin overlays in `scripts/seed/parity_overlays*.py` | `contracts/tool-registry/v1/tools.json`, `scripts/seed/render.py` |
 | Ownership map | Verbatim copy of `go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md`, SHA-256 `78194dd44405557de9298c329fecfb1f41249f4f9dbc0128395cd27e8d080807` | [source/CUTOVER_OWNERSHIP.md](source/CUTOVER_OWNERSHIP.md) |
 | Envelope MIME | `application/eshu.envelope+json` | `contracts/tool-registry/v1/tools.json` |
 | Dispatch bounds | Default timeout `30s`, default response byte budget `65536` bytes | `contracts/tool-registry/v1/tools.json` |
 | Router surface and limits | `find_tool`, `call_tool`, `batch_call_tools`; `default_limit: 5`, `max_limit: 10`, `max_batch_calls: 5` | `contracts/tool-registry/v1/tools.json`, `internal/router/tools.go` |
-| Router catalog | `230` rows (one per ordered tool), closed-set `cost` (`low`, `moderate`, `high`), `42` canonical marks, non-empty `intents` of at most `8` phrases | `contracts/tool-registry/v1/tool_definitions.json` |
+| Router catalog | `232` rows (one per ordered tool), closed-set `cost` (`low`, `moderate`, `high`), `42` canonical marks, non-empty `intents` of at most `8` phrases | `contracts/tool-registry/v1/tool_definitions.json` |
 | Titles and universal `fields` | Every tool in `registry_tools` and `router_tools` carries a non-empty `title` and declares the universal `fields` array property | `contracts/tool-registry/v1/tool_definitions.json` |
 
 ## Re-running verification

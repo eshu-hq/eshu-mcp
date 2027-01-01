@@ -36,6 +36,8 @@ var intentionallyUnmappedReadinessTools = map[string]bool{
 	"list_component_extensions":           true,
 	"get_component_extension_diagnostics": true,
 	"list_relationship_edges":             true,
+	"list_rule_packs":                     true,
+	"describe_rule_pack":                  true,
 	"ask":                                 true,
 	// Platform status, catalog, and operator tools.
 	"list_collector_extraction_readiness": true,

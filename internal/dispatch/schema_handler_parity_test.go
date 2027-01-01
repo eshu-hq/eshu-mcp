@@ -89,6 +89,10 @@ func TestSchemaVsHandlerContractParity(t *testing.T) {
 		args:   map[string]any{},
 		fields: []string{"repo_id"},
 	}
+	selectorTools["describe_rule_pack"] = selectorRefusalCase{
+		args:   map[string]any{},
+		fields: []string{"name"},
+	}
 
 	for toolName, tc := range selectorTools {
 		tool, ok := byName[toolName]
@@ -199,6 +203,8 @@ func TestSchemaVsHandlerContractParity(t *testing.T) {
 		{name: "list_cloud_resource_relationships", pathParams: []string{"id"}},
 		{name: "list_documentation_facts"},
 		{name: "list_documentation_findings"},
+		{name: "list_rule_packs"},
+		{name: "describe_rule_pack", pathParams: []string{"name"}},
 	}
 
 	for _, tc := range auditedRoutes {

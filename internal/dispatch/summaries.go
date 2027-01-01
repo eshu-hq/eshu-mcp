@@ -151,6 +151,10 @@ func summarizeToolText(toolName string, envelope *ResponseEnvelope) string {
 		body = summarizeDetectChanges(data)
 	case "get_repo_map":
 		body = summarizeRepoMap(data)
+	case "list_rule_packs":
+		body = summarizeRulePacksList(data)
+	case "describe_rule_pack":
+		body = summarizeRulePackDetail(data)
 	default:
 		body = ""
 	}
@@ -162,6 +166,9 @@ func summarizeToolText(toolName string, envelope *ResponseEnvelope) string {
 		// summary so unhandled tools still get a reasonable, bounded message,
 		// while still surfacing truth + freshness when present.
 		generic := summarizeEnvelope(envelope)
+		if toolName == "get_code_relationship_story" {
+			generic = appendRulePackProvenance(generic, data, mcpMetadataRows(data, "relationships"))
+		}
 		return clampSummary(joinSummary(prefix, generic) + obsHint)
 	}
 	return clampSummary(joinSummary(prefix, body) + obsHint)
@@ -189,6 +196,10 @@ func summarizePlainToolText(toolName string, value any) string {
 		body = summarizeIngesterList(data)
 	case "list_collectors":
 		body = summarizeCollectorList(data)
+	case "list_rule_packs":
+		body = summarizeRulePacksList(data)
+	case "describe_rule_pack":
+		body = summarizeRulePackDetail(data)
 	default:
 		body = ""
 	}

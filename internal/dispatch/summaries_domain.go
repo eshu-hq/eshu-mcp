@@ -58,7 +58,7 @@ func summarizeServiceStory(data map[string]any) string {
 			summary += fmt.Sprintf(" (+%d more)", len(limitations)-1)
 		}
 	}
-	return summary
+	return appendRulePackProvenance(summary, data, storyRelationshipRows(data))
 }
 
 // summarizeServiceInvestigation renders a bounded investigation summary: finding
@@ -142,7 +142,7 @@ func summarizeCitationPacket(data map[string]any) string {
 	if boolVal(coverage, "truncated") {
 		summary += " (truncated)"
 	}
-	return summary
+	return appendRulePackProvenance(summary, data, mcpMetadataRows(data, "citations"))
 }
 
 // summarizeIndexStatus renders an actionable index/readiness summary: the health
@@ -292,6 +292,8 @@ func summarizeCodeRelationships(data map[string]any) string {
 	if unsupported > 0 {
 		parts = append(parts, "unsupported edges carry no recorded confidence")
 	}
+	// Before the unbounded coverage explanation, so the clamp cannot drop it.
+	parts[len(parts)-1] = appendRulePackProvenance(parts[len(parts)-1], data, mcpMetadataRows(data, "relationships"))
 
 	coverage := mcpMapField(data, "coverage")
 	if explanation := stringVal(coverage, "evidence_explanation"); explanation != "" {
@@ -464,7 +466,7 @@ func summarizeRelationshipEdges(data map[string]any) string {
 	if strings.TrimSpace(stringVal(data, "next_cursor")) != "" {
 		parts = append(parts, "pass next_cursor as cursor for the next page")
 	}
-	return strings.Join(parts, "; ")
+	return appendRulePackProvenance(strings.Join(parts, "; "), data, mcpMetadataRows(data, "edges"))
 }
 
 func countEcosystemGraphReposAndLinks(raw any) (int, int, int, bool) {

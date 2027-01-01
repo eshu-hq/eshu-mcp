@@ -3,9 +3,8 @@
 # Copyright (c) 2025-2026 eshu-hq
 """render.py tests for the eshu-mcp#185 find_change_surface target_type parity overlay.
 
-strip_185_overlay is the root of the strip chain: strip_13588_overlay calls it
-first, so every prior reproduction test removes the #185 overlay before
-re-rendering.
+strip_185_overlay chains strip_13812_overlay (the later overlay) so every prior
+reproduction test removes both overlays before re-rendering.
 """
 
 import copy
@@ -19,13 +18,17 @@ import unittest
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import render  # noqa: E402
 import parity_overlays_185 as overlay  # noqa: E402
+from test_render_13812 import strip_13812_overlay  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 def strip_185_overlay(defs_doc, sweep_doc=None):
-    """Return copies of served docs with the #185 overlay removed."""
-    defs = copy.deepcopy(defs_doc)
+    """Return copies of served docs with the #13812 and #185 overlays removed."""
+    if sweep_doc is None:
+        defs = strip_13812_overlay(defs_doc)
+    else:
+        defs, sweep_doc = strip_13812_overlay(defs_doc, sweep_doc)
     for tool in defs.get("registry_tools", []):
         if tool.get("name") == overlay.FIND_CHANGE_SURFACE_TOOL:
             props = tool.get("inputSchema", {}).get("properties", {})
