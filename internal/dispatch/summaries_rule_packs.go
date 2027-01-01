@@ -41,7 +41,7 @@ func summarizeRulePacksList(data map[string]any) string {
 	if boolVal(data, "truncated") || boolVal(pagination, "has_more") {
 		summary += "; truncated"
 		if next, ok := optionalIntVal(data, "next_offset"); ok && next > 0 {
-			summary += fmt.Sprintf(", pass offset=%d (next_offset=%d)", next, next)
+			summary += fmt.Sprintf(", pass offset=%d for the next page", next)
 		}
 	}
 
@@ -100,17 +100,61 @@ func summarizeRulePackDetail(data map[string]any) string {
 		parts = append(parts, strings.Join(counts, ", "))
 	}
 
-	decisionCounts := mcpMapField(data, "decision_counts")
-	var decisions []string
-	for _, key := range slices.Sorted(maps.Keys(decisionCounts)) {
-		if n, ok := optionalIntVal(decisionCounts, key); ok {
-			decisions = append(decisions, fmt.Sprintf("%s %d", clampField(key), n))
-		}
-	}
-	if list := joinCapped(decisions, maxSummaryRulePacks); list != "" {
-		parts = append(parts, "decisions: "+list)
+	if decisions := summarizeDecisionCounts(data["decision_counts"]); decisions != "" {
+		parts = append(parts, "decisions: "+decisions)
 	}
 	return strings.Join(parts, "; ") + "."
+}
+
+// summarizeDecisionCounts formats decision_counts whether the wire payload
+// carries an object ({state: count}) or an array of {decision/state/status/name,
+// count} rows (falling back to entry count when rows lack label/count pairs).
+func summarizeDecisionCounts(raw any) string {
+	switch typed := raw.(type) {
+	case map[string]any:
+		var decisions []string
+		for _, key := range slices.Sorted(maps.Keys(typed)) {
+			if n, ok := optionalIntVal(typed, key); ok {
+				decisions = append(decisions, fmt.Sprintf("%s %d", clampField(key), n))
+			}
+		}
+		return joinCapped(decisions, maxSummaryRulePacks)
+	case []any:
+		if len(typed) == 0 {
+			return ""
+		}
+		byLabel := map[string]int{}
+		for _, item := range typed {
+			row, ok := item.(map[string]any)
+			if !ok {
+				continue
+			}
+			label := firstDecisionLabel(row)
+			n, hasCount := optionalIntVal(row, "count")
+			if label != "" && hasCount {
+				byLabel[label] += n
+			}
+		}
+		if len(byLabel) > 0 {
+			decisions := make([]string, 0, len(byLabel))
+			for _, label := range slices.Sorted(maps.Keys(byLabel)) {
+				decisions = append(decisions, fmt.Sprintf("%s %d", clampField(label), byLabel[label]))
+			}
+			return joinCapped(decisions, maxSummaryRulePacks)
+		}
+		return fmt.Sprintf("%d entry(s)", len(typed))
+	default:
+		return ""
+	}
+}
+
+func firstDecisionLabel(row map[string]any) string {
+	for _, key := range []string{"decision", "state", "status", "kind", "name"} {
+		if value := stringVal(row, key); value != "" {
+			return value
+		}
+	}
+	return ""
 }
 
 // memberCount counts the members of a field whose shape the wire contract

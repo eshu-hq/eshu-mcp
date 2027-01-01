@@ -137,7 +137,7 @@ func TestRulePackDispatch(t *testing.T) {
 			t.Fatalf("budget page kept %d of 40 rows, want a shorter page", kept)
 		}
 		got := summarizeToolText("list_rule_packs", res.Envelope)
-		if want := fmt.Sprintf("Returned %d of 90 rule pack(s); truncated, pass offset=%d ", kept, kept); !strings.Contains(got, want) {
+		if want := fmt.Sprintf("Returned %d of 90 rule pack(s); truncated, pass offset=%d for the next page", kept, kept); !strings.Contains(got, want) {
 			t.Errorf("summary = %q, want %q", got, want)
 		}
 	})
@@ -187,7 +187,7 @@ func TestSummarizeRulePacksList(t *testing.T) {
 				"rule_packs":  []any{pack("a", "1", "active"), pack("b", "1", ""), pack("c", "1", "active"), pack("d", "1", "active"), pack("e", "1", "active")},
 				"total_count": float64(12), "truncated": true, "next_offset": float64(5),
 			},
-			"Returned 5 of 12 rule pack(s); truncated, pass offset=5 (next_offset=5); packs: a@1 (active), b@1, c@1 (active) (+2 more).",
+			"Returned 5 of 12 rule pack(s); truncated, pass offset=5 for the next page; packs: a@1 (active), b@1, c@1 (active) (+2 more).",
 		},
 		{
 			"pagination block only",
@@ -242,6 +242,25 @@ func TestSummarizeRulePackDetail(t *testing.T) {
 			},
 			"Rule pack p; digest abc; 2 input(s), 1 grant(s), 2 rule(s).",
 		},
+		{
+			"array decision counts with label and count rows",
+			map[string]any{
+				"name": "p",
+				"decision_counts": []any{
+					map[string]any{"decision": "rejected", "count": float64(2)},
+					map[string]any{"state": "admitted", "count": float64(7)},
+				},
+			},
+			"Rule pack p; decisions: admitted 7, rejected 2.",
+		},
+		{
+			"array decision counts opaque fallback",
+			map[string]any{
+				"name":            "p",
+				"decision_counts": []any{"admitted", "rejected"},
+			},
+			"Rule pack p; decisions: 2 entry(s).",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -286,7 +305,7 @@ func TestRulePackSummaryWiringAndBounds(t *testing.T) {
 	got := summarizeToolText("list_rule_packs", envelopeWith(map[string]any{
 		"rule_packs": []any{huge, huge, huge, huge}, "truncated": true, "next_offset": float64(4),
 	}, freshTruth()))
-	if len(got) > maxSummaryLength || !strings.Contains(got, "next_offset=4") {
-		t.Errorf("list summary (%d bytes) = %q, want at most %d bytes with the next_offset hint", len(got), got, maxSummaryLength)
+	if len(got) > maxSummaryLength || !strings.Contains(got, "pass offset=4 for the next page") {
+		t.Errorf("list summary (%d bytes) = %q, want at most %d bytes with the offset=4 hint", len(got), got, maxSummaryLength)
 	}
 }
