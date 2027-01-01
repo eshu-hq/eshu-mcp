@@ -217,17 +217,17 @@ func TestRegistryReseedKnowledgeVault12264(t *testing.T) {
 	if decoded.Source.Commit != "21101490edc904cc23f932a26ce32d2215a62ccd" {
 		t.Errorf("source.commit = %q, want eshu#12223 base commit 21101490ed", decoded.Source.Commit)
 	}
-	if decoded.Source.CensusCountConstant != 230 {
-		t.Errorf("source.census_count_constant = %d, want 230", decoded.Source.CensusCountConstant)
+	if decoded.Source.CensusCountConstant != 232 {
+		t.Errorf("source.census_count_constant = %d, want 232", decoded.Source.CensusCountConstant)
 	}
 	if decoded.Source.OwnershipMap != "go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md" {
 		t.Errorf("source.ownership_map = %q, want go/cmd/eshu-local-api/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMap)
 	}
-	if decoded.Registry.ToolCount != 230 {
-		t.Errorf("registry.tool_count = %d, want 230", decoded.Registry.ToolCount)
+	if decoded.Registry.ToolCount != 232 {
+		t.Errorf("registry.tool_count = %d, want 232", decoded.Registry.ToolCount)
 	}
-	if len(decoded.Registry.ToolOrder) != 230 {
-		t.Fatalf("len(tool_order) = %d, want 230", len(decoded.Registry.ToolOrder))
+	if len(decoded.Registry.ToolOrder) != 232 {
+		t.Fatalf("len(tool_order) = %d, want 232", len(decoded.Registry.ToolOrder))
 	}
 	if pair := decoded.Registry.ToolOrder[117:119]; len(pair) != 2 || pair[0] != "list_service_api_endpoints" || pair[1] != "list_service_downstream_consumers" {
 		t.Errorf("tool_order[117:119] = %q, want the in-census #10477/#10535 pair", pair)
@@ -356,10 +356,15 @@ func TestRegistryReseedKnowledgeVault12264(t *testing.T) {
 		"detect_changes",
 		"get_repo_map",
 	}
-	if tail := decoded.Registry.ToolOrder[228:]; len(tail) != len(want914) {
-		t.Fatalf("tool_order[228:] len = %d, want %d (%v)", len(tail), len(want914), want914)
-	}
 	assertToolOrderSlice(t, decoded.Registry.ToolOrder, 228, want914)
+	want13812 := []string{
+		"list_rule_packs",
+		"describe_rule_pack",
+	}
+	if tail := decoded.Registry.ToolOrder[230:]; len(tail) != len(want13812) {
+		t.Fatalf("tool_order[230:] len = %d, want %d (%v)", len(tail), len(want13812), want13812)
+	}
+	assertToolOrderSlice(t, decoded.Registry.ToolOrder, 230, want13812)
 	if decoded.Source.OwnershipMapSHA256 != "78194dd44405557de9298c329fecfb1f41249f4f9dbc0128395cd27e8d080807" {
 		t.Errorf("ownership_map_sha256 = %q, want the synced CUTOVER_OWNERSHIP.md hash; resync docs/internal/source/CUTOVER_OWNERSHIP.md", decoded.Source.OwnershipMapSHA256)
 	}

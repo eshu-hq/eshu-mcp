@@ -203,7 +203,7 @@ func TestTransportEnvelope401(t *testing.T) {
 }
 
 // TestToolsListServesRegistry proves an authenticated tools/list serves the
-// full 230-tool registry in contract order with descriptions and schemas.
+// full 232-tool registry in contract order with descriptions and schemas.
 func TestToolsListServesRegistry(t *testing.T) {
 	t.Parallel()
 
@@ -214,8 +214,8 @@ func TestToolsListServesRegistry(t *testing.T) {
 	_, decoded := postMessage(t, mcp.Handler(nil), `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`, "Bearer caller-key")
 	result := mustMap(t, decoded["result"])
 	tools := mustSlice(t, result["tools"])
-	if len(tools) != 230 {
-		t.Fatalf("tools/list serves %d tools, want the 230-tool registry", len(tools))
+	if len(tools) != 232 {
+		t.Fatalf("tools/list serves %d tools, want the 232-tool registry", len(tools))
 	}
 	first := mustMap(t, tools[0])
 	last := mustMap(t, tools[183])
@@ -233,7 +233,12 @@ func TestToolsListServesRegistry(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal served tools: %v", err)
 	}
-	contractRaw, err := json.Marshal(registry.Definitions())
+	// A 2024-11-05 session omits every outputSchema, so clear only that field.
+	contract := registry.Definitions()
+	for i := range contract {
+		contract[i].OutputSchema = nil
+	}
+	contractRaw, err := json.Marshal(contract)
 	if err != nil {
 		t.Fatalf("marshal registry definitions: %v", err)
 	}

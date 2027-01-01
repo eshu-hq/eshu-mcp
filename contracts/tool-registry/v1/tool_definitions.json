@@ -74,6 +74,9 @@
       "source_response": {},
       "view": "service_story"
     },
+    "describe_rule_pack": {
+      "name": "<rule_pack_name>"
+    },
     "detect_changes": {
       "repo_id": "<repo_id>"
     },
@@ -362,6 +365,9 @@
     },
     "list_repository_manifest_dependencies": {
       "repository_id": "<repository_id>"
+    },
+    "list_rule_packs": {
+      "limit": 100
     },
     "list_runtime_version_declarations": {},
     "list_sbom_attestation_attachments": {},
@@ -13506,6 +13512,298 @@
       },
       "name": "get_repo_map",
       "title": "Get Repo Map"
+    },
+    {
+      "description": "List registered correlation-pack/v1 rule packs via GET /api/v0/rule-packs, with each pack's reducer domain, source, version, pack_digest, evidence_source, worker_lane, provenance_prefix, granted_outputs, and lifecycle status. Filter by source, domain, or status; page with limit (default 100, max 500) and offset, passing next_offset as offset. Use describe_rule_pack for one pack's inputs, grants, and rules.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "domain": {
+            "description": "Optional reducer domain filter.",
+            "type": "string"
+          },
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Maximum rule packs to return per page (1-500).",
+            "maximum": 500,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Number of rule packs to skip for paging.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "source": {
+            "description": "Optional pack source filter (for example bundled or external).",
+            "type": "string"
+          },
+          "status": {
+            "description": "Optional lifecycle status filter (for example active or decommissioned).",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "list_rule_packs",
+      "outputSchema": {
+        "properties": {
+          "data": {
+            "properties": {
+              "count": {
+                "type": "integer"
+              },
+              "limit": {
+                "type": "integer"
+              },
+              "next_offset": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "offset": {
+                "type": "integer"
+              },
+              "pagination": {
+                "type": [
+                  "object",
+                  "null"
+                ]
+              },
+              "rule_packs": {
+                "items": {
+                  "properties": {
+                    "description": {
+                      "type": "string"
+                    },
+                    "domain": {
+                      "type": "string"
+                    },
+                    "evidence_source": {
+                      "type": "string"
+                    },
+                    "granted_outputs": {
+                      "type": [
+                        "array",
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "pack_digest": {
+                      "type": "string"
+                    },
+                    "provenance_prefix": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "updated_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "worker_lane": {
+                      "type": "string"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "total_count": {
+                "type": "integer"
+              },
+              "truncated": {
+                "type": "boolean"
+              }
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "truth": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "truth",
+          "error"
+        ],
+        "type": "object"
+      },
+      "title": "List Rule Packs"
+    },
+    {
+      "description": "Describe one correlation-pack/v1 rule pack by name via GET /api/v0/rule-packs/{name}: its inputs, grants, rules, decision counts, readiness_phase, version, pack_digest, and lifecycle status. Requires name. Use it to explain the rule_pack provenance reported on a relationship, edge, or citation.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "fields": {
+            "description": "Optional dot-path field names to include in each returned item (pagination and truth metadata are always preserved).",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 64,
+            "type": "array"
+          },
+          "name": {
+            "description": "Rule pack name, as returned by list_rule_packs or a rule_pack provenance block.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "describe_rule_pack",
+      "outputSchema": {
+        "properties": {
+          "data": {
+            "properties": {
+              "created_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "decision_counts": {
+                "type": [
+                  "array",
+                  "object",
+                  "null"
+                ]
+              },
+              "description": {
+                "type": "string"
+              },
+              "domain": {
+                "type": "string"
+              },
+              "evidence_source": {
+                "type": "string"
+              },
+              "granted_outputs": {
+                "type": [
+                  "array",
+                  "object",
+                  "null"
+                ]
+              },
+              "grants": {
+                "type": [
+                  "array",
+                  "object",
+                  "null"
+                ]
+              },
+              "inputs": {
+                "type": [
+                  "array",
+                  "object",
+                  "null"
+                ]
+              },
+              "name": {
+                "type": "string"
+              },
+              "pack_digest": {
+                "type": "string"
+              },
+              "provenance_prefix": {
+                "type": "string"
+              },
+              "readiness_phase": {
+                "type": "string"
+              },
+              "rule_count": {
+                "type": "integer"
+              },
+              "rules": {
+                "type": [
+                  "array",
+                  "object",
+                  "null"
+                ]
+              },
+              "source": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "updated_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "version": {
+                "type": "string"
+              },
+              "worker_lane": {
+                "type": "string"
+              }
+            },
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "error": {
+            "type": [
+              "object",
+              "null"
+            ]
+          },
+          "truth": {
+            "type": [
+              "object",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "data",
+          "truth",
+          "error"
+        ],
+        "type": "object"
+      },
+      "title": "Describe Rule Pack"
     }
   ],
   "router_catalog": {
@@ -13794,6 +14092,16 @@
         "derive diagram from answer",
         "visualization from evidence",
         "render answer as graph"
+      ]
+    },
+    "describe_rule_pack": {
+      "canonical": false,
+      "cost": "low",
+      "intents": [
+        "describe a correlation rule pack",
+        "rule pack inputs grants and rules",
+        "rule pack decision counts and digest",
+        "explain rule_pack provenance on an edge"
       ]
     },
     "detect_changes": {
@@ -15381,6 +15689,16 @@
         "manifest dependency ranges in repo"
       ]
     },
+    "list_rule_packs": {
+      "canonical": false,
+      "cost": "low",
+      "intents": [
+        "list correlation rule packs",
+        "active correlation DSL packs",
+        "bundled and external rule packs by status",
+        "which rule packs are registered for a reducer domain"
+      ]
+    },
     "list_runtime_version_declarations": {
       "canonical": false,
       "cost": "moderate",
@@ -16043,7 +16361,7 @@
     },
     "census_test": "go/internal/mcp/tool_registry_census_test.go",
     "commit": "21101490edc904cc23f932a26ce32d2215a62ccd",
-    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135/#136/#141/#144/#914/#13462/#13588/#185 overlays; tools/list serves registry_tools in order.",
+    "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135/#136/#141/#144/#914/#13462/#13588/#185/#13812 overlays; tools/list serves registry_tools in order.",
     "repo": "github.com/eshu-hq/eshu",
     "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go"
   }

@@ -2248,6 +2248,24 @@
           "max_bytes": 4096
         }
       }
+    ],
+    "list_rule_packs": [
+      {
+        "label": "default",
+        "arguments": {
+          "source": "bundled",
+          "status": "active",
+          "limit": 5
+        }
+      }
+    ],
+    "describe_rule_pack": [
+      {
+        "label": "default",
+        "arguments": {
+          "name": "s3_external_principal_grant"
+        }
+      }
     ]
   }
 }

@@ -126,6 +126,24 @@ func statusRoute(toolName string, args map[string]any) (*routecontract.Request, 
 			Method: "GET",
 			Path:   "/api/v0/component-extensions/" + url.PathEscape(componentID) + "/diagnostics",
 		}, true, nil
+	case "list_rule_packs":
+		query := paginationQuery(args, 100)
+		for _, key := range []string{"source", "domain", "status"} {
+			if value := strings.TrimSpace(str(args, key)); value != "" {
+				query[key] = value
+			}
+		}
+		return &routecontract.Request{Method: "GET", Path: "/api/v0/rule-packs", Query: query}, true, nil
+	case "describe_rule_pack":
+		name := strings.TrimSpace(str(args, "name"))
+		if name == "" {
+			return nil, true, &routecontract.MissingSelectorError{
+				Tool:    toolName,
+				Fields:  []string{"name"},
+				Message: "name is required",
+			}
+		}
+		return &routecontract.Request{Method: "GET", Path: "/api/v0/rule-packs/" + url.PathEscape(name)}, true, nil
 	case "list_collector_extraction_readiness":
 		return &routecontract.Request{Method: "GET", Path: "/api/v0/collector-extraction-readiness", Query: map[string]string{
 			"limit": intString(args, "limit", 100),

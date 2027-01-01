@@ -90,8 +90,8 @@ config for you, env-var reference included.)
 These three knobs shape what clients see, and all three fail fast on a
 typo rather than falling back silently:
 
-- `ESHU_MCP_TOOL_SURFACE` takes `full` (the default; all 230 registered
-  tools advertised, 226 under the `production` profile),
+- `ESHU_MCP_TOOL_SURFACE` takes `full` (the default; all 232 registered
+  tools advertised, 228 under the `production` profile),
   `router` (just the three router tools: `find_tool`, `call_tool`, and
   `batch_call_tools`), or `core_router` (12 core tools plus the 3 router
   tools). Matching is case-insensitive. Direct

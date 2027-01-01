@@ -37,6 +37,9 @@ var intentionallyUnmappedReadinessTools = map[string]bool{
 	"get_component_extension_diagnostics": true,
 	"list_relationship_edges":             true,
 	"ask":                                 true,
+	// Registered correlation rule packs: registry config, not collector-backed.
+	"list_rule_packs":    true,
+	"describe_rule_pack": true,
 	// Platform status, catalog, and operator tools.
 	"list_collector_extraction_readiness": true,
 	"get_collector_extraction_readiness":  true,
