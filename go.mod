@@ -5,10 +5,11 @@ go 1.26.12
 require github.com/golang-jwt/jwt/v5 v5.4.0
 
 require (
-	github.com/eshu-hq/eshu-sdk/otel v0.1.0
-	github.com/eshu-hq/eshu-sdk/runtimecontract v0.6.1
+	github.com/eshu-hq/eshu-sdk/otel v0.2.0
+	github.com/eshu-hq/eshu-sdk/runtimecontract v0.8.0
 	github.com/eshu-hq/eshu-sdk/wirecontract v0.3.1
 	github.com/ncruces/go-sqlite3 v0.39.1
+	github.com/prometheus/client_golang v1.25.0
 	go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp v0.73.0
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/metric v1.48.0
@@ -20,7 +21,7 @@ require (
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cenkalti/backoff/v7 v7.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
-	github.com/eshu-hq/eshu-sdk/collector v0.5.0 // indirect
+	github.com/eshu-hq/eshu-sdk/collector v0.7.0 // indirect
 	github.com/felixge/httpsnoop v1.1.0 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
@@ -30,7 +31,6 @@ require (
 	github.com/ncruces/go-sqlite3-wasm/v6 v6.9.35500 // indirect
 	github.com/ncruces/julianday v1.0.0 // indirect
 	github.com/pandatix/go-abnf v0.5.5 // indirect
-	github.com/prometheus/client_golang v1.25.0 // indirect
 	github.com/prometheus/client_model v0.6.3 // indirect
 	github.com/prometheus/common v0.74.0 // indirect
 	github.com/prometheus/otlptranslator v1.0.0 // indirect

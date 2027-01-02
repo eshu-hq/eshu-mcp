@@ -110,6 +110,11 @@ func TestHTTPTelemetryMetricsReadyzTracingAndLogs(t *testing.T) {
 			t.Fatalf("GET %s = %d, want 200 (body=%s)", p, rec.Code, rec.Body.String())
 		}
 	}
+	headRec := httptest.NewRecorder()
+	handler.ServeHTTP(headRec, httptest.NewRequest(http.MethodHead, "/health", nil))
+	if headRec.Code != http.StatusOK {
+		t.Fatalf("HEAD /health = %d, want 200", headRec.Code)
+	}
 	mu.Lock()
 	gotReadyHits := coreReadyHits
 	mu.Unlock()
@@ -266,6 +271,8 @@ func TestHTTPTelemetryMetricsReadyzTracingAndLogs(t *testing.T) {
 		`outcome="denied"`,
 		`outcome="cache_hit"`,
 		`eshu_dp_mcp_transport_auth_denied_total{`,
+		`eshu_dp_gomemlimit_bytes{`,
+		`eshu_dp_metrics_gather_errors_total{`,
 		`service_name="mcp-server"`,
 		`service_namespace="eshu"`,
 	} {

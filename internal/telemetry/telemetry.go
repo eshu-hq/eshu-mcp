@@ -63,8 +63,12 @@ func NewLogger(writer io.Writer) *slog.Logger {
 }
 
 // BootstrapHTTP initializes OpenTelemetry trace and metric providers, a
-// private Prometheus /metrics registry, global W3C TraceContext + Baggage
-// propagation, and a canonical JSON logger for HTTP serving mode.
+// private Prometheus /metrics registry (with reserved resource-label collision
+// protection, ContinueOnError partial-scrape isolation via
+// eshu_dp_metrics_gather_errors_total, and the default
+// eshu_dp_gomemlimit_bytes runtime gauge), global W3C TraceContext + Baggage
+// propagation, panic-free spans, silenced OTel logr output, and a canonical
+// JSON logger for HTTP serving mode.
 func BootstrapHTTP(
 	ctx context.Context,
 	version string,
@@ -99,20 +103,6 @@ func Tracer(tp trace.TracerProvider) trace.Tracer {
 	return tp.Tracer(ScopeName)
 }
 
-// ShouldTraceHTTPRequest excludes health, readiness, and metrics endpoints
-// from otelhttp server spans and metrics.
-func ShouldTraceHTTPRequest(r *http.Request) bool {
-	if r == nil || r.URL == nil {
-		return false
-	}
-	switch r.URL.Path {
-	case "/health", "/healthz", "/readyz", "/metrics":
-		return false
-	default:
-		return true
-	}
-}
-
 // BoundedHTTPPath maps an HTTP request path to a closed-set span label so
 // arbitrary client URLs cannot cause unbounded span name cardinality.
 func BoundedHTTPPath(path string) string {
@@ -145,12 +135,12 @@ func formatHTTPSpanName(_ string, r *http.Request) string {
 	return BoundedHTTPMethod(r.Method) + " " + BoundedHTTPPath(r.URL.Path)
 }
 
-// WrapHTTPHandler wraps handler with eshu-sdk/otel HTTP instrumentation,
-// excluding /health, /healthz, /readyz, and /metrics via otelhttp.WithFilter
-// and preserving http.Flusher for SSE and streamable HTTP responses.
+// WrapHTTPHandler wraps handler with eshu-sdk/otel HTTP instrumentation
+// (applying DefaultHTTPFilter to exclude GET/HEAD requests on cleaned /health,
+// /healthz, /readyz, and /metrics paths while preserving http.Flusher for SSE
+// and streamable HTTP responses) and bounded MCP span naming.
 func WrapHTTPHandler(handler http.Handler, tp trace.TracerProvider, mp metric.MeterProvider) http.Handler {
 	opts := []otelhttp.Option{
-		otelhttp.WithFilter(ShouldTraceHTTPRequest),
 		otelhttp.WithSpanNameFormatter(formatHTTPSpanName),
 	}
 	if tp != nil {
