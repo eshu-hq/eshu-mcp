@@ -421,9 +421,34 @@ func TestDetectChangesBudgetTrimStagesFallbackAndTinyBudget(t *testing.T) {
 			}
 		}
 
-		// Zero changed_symbols fitting only minimal empty-lists metadata envelope.
-		envZeroMeta := buildOversizedDetectChangesEnvelope(0, 0, 0, 0, 0)
-		if res, cut, _, err := RenderEnvelope(ToolDetectChanges, envZeroMeta, RenderOptions{
+		// Step 2d: huge single symbol that only fits at k=0 minimal metadata with
+		// empty affected_tests and changed_files.
+		envStep2d := buildOversizedDetectChangesEnvelope(1, 0, 1, 0, 0)
+		dc2d, ok := envStep2d.Data.(localquery.DetectChangesData)
+		if !ok {
+			t.Fatalf("unexpected data type %T", envStep2d.Data)
+		}
+		dc2d.ChangedSymbols[0].Symbol.Signature = "func Huge(" + strings.Repeat("x", 2000) + ")"
+		envStep2d.Data = dc2d
+		res2d, cut2d, len2d, err := RenderEnvelope(ToolDetectChanges, envStep2d, RenderOptions{
+			Shape:      resultshape.Structured,
+			Compact:    true,
+			ByteBudget: 1400,
+		})
+		if err != nil || !cut2d || res2d.IsError || len2d > 1400 {
+			t.Fatalf("step-2d minimal metadata = (cut=%v isErr=%v len=%d err=%v)", cut2d, res2d.IsError, len2d, err)
+		}
+
+		// Zero changed_symbols fitting minimal empty-lists metadata envelope, then over-budget.
+		envZeroMeta := buildOversizedDetectChangesEnvelope(10, 0, 0, 0, 0)
+		if res, cut, rawLen, err := RenderEnvelope(ToolDetectChanges, envZeroMeta, RenderOptions{
+			Shape:      resultshape.Structured,
+			Compact:    true,
+			ByteBudget: 1100,
+		}); err != nil || !cut || res.IsError || rawLen > 1100 {
+			t.Fatalf("zero-symbol minimal fit = (cut=%v isErr=%v len=%d err=%v)", cut, res.IsError, rawLen, err)
+		}
+		if res, cut, _, err := RenderEnvelope(ToolDetectChanges, buildOversizedDetectChangesEnvelope(0, 0, 0, 0, 0), RenderOptions{
 			Shape:      resultshape.Structured,
 			Compact:    true,
 			ByteBudget: 200,

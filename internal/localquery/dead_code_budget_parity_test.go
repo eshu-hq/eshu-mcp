@@ -431,3 +431,21 @@ func TestDeadCodeV2TestOnlyBudgetCutEmitsTestOnlyOmissionWithoutItems(t *testing
 		t.Fatalf("truth.omissions = %+v, want test_only_consumers(40) without items", env.Truth.Omissions)
 	}
 }
+
+func TestIsGoOnlyNonEmptyScopeBackslashAndTrailingSlash(t *testing.T) {
+	t.Parallel()
+	snap := exactdeadcode.Snapshot{
+		Files: []exactdeadcode.FileRecord{
+			{Path: `pkg\clean\a.go`, Language: "go"},
+			{Path: `web\foo.test.ts`, Language: "typescript", IsTest: true},
+		},
+	}
+	var cert exactdeadcode.Certification
+	cert.Coverage.TotalFiles = 1
+	if !isGoOnlyNonEmptyScope(snap, `pkg\clean\`, cert) {
+		t.Errorf("expected backslash/trailing-slash Go scope to be recognized as Go-only")
+	}
+	if isGoOnlyNonEmptyScope(snap, `web/`, cert) {
+		t.Errorf("expected trailing-slash non-Go test-only scope to return false")
+	}
+}
