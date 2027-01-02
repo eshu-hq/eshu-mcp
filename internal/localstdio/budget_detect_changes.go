@@ -11,12 +11,45 @@ import (
 	"github.com/eshu-hq/eshu-sdk/wirecontract"
 )
 
-type detectChangesNestedTrim struct {
-	symbols        []any
+type symbolNestedOmission struct {
 	callersTrimmed bool
 	callersTotal   int
 	testsTrimmed   bool
 	testsTotal     int
+}
+
+type detectChangesNestedTrim struct {
+	symbols   []any
+	omissions []symbolNestedOmission
+}
+
+func (n detectChangesNestedTrim) prefix(k int) detectChangesNestedTrim {
+	if k <= 0 || len(n.symbols) == 0 {
+		return detectChangesNestedTrim{}
+	}
+	if k > len(n.symbols) {
+		k = len(n.symbols)
+	}
+	return detectChangesNestedTrim{
+		symbols:   n.symbols[:k],
+		omissions: n.omissions[:k],
+	}
+}
+
+func (n detectChangesNestedTrim) summary() (bool, int, bool, int) {
+	var callersTrimmed, testsTrimmed bool
+	var callersTotal, testsTotal int
+	for _, om := range n.omissions {
+		if om.callersTrimmed {
+			callersTrimmed = true
+			callersTotal += om.callersTotal
+		}
+		if om.testsTrimmed {
+			testsTrimmed = true
+			testsTotal += om.testsTotal
+		}
+	}
+	return callersTrimmed, callersTotal, testsTrimmed, testsTotal
 }
 
 type detectChangesCutState struct {
@@ -106,7 +139,8 @@ func trimDetectChangesEnvelope(
 	stripped := trimSymbolNestedSlices(symbols, 0)
 	if origSymbols > 1 {
 		if res, size, ok, searchErr := searchTrimPrefix(1, origSymbols-1, func(k int) (ToolResult, int, error) {
-			return eval(stripped.symbols[:k], stripped, affectedTests, changedFiles)
+			p := stripped.prefix(k)
+			return eval(p.symbols, p, affectedTests, changedFiles)
 		}, opts.ByteBudget); searchErr != nil {
 			return ToolResult{}, 0, false, searchErr
 		} else if ok {
@@ -126,7 +160,8 @@ func trimDetectChangesEnvelope(
 		}
 		if origSymbols > 0 {
 			if res, size, ok, searchErr := searchTrimPrefix(0, origSymbols-1, func(k int) (ToolResult, int, error) {
-				return eval(stripped.symbols[:k], stripped, []any{}, changedFiles)
+				p := stripped.prefix(k)
+				return eval(p.symbols, p, []any{}, changedFiles)
 			}, opts.ByteBudget); searchErr != nil {
 				return ToolResult{}, 0, false, searchErr
 			} else if ok {
@@ -145,8 +180,9 @@ func trimDetectChangesEnvelope(
 			return res, size, true, nil
 		}
 		if origSymbols > 1 {
+			p1 := stripped.prefix(1)
 			if res, size, ok, searchErr := searchTrimPrefix(0, origFiles-1, func(f int) (ToolResult, int, error) {
-				return eval(stripped.symbols[:1], stripped, []any{}, changedFiles[:f])
+				return eval(p1.symbols, p1, []any{}, changedFiles[:f])
 			}, opts.ByteBudget); searchErr != nil {
 				return ToolResult{}, 0, false, searchErr
 			} else if ok {
@@ -159,7 +195,8 @@ func trimDetectChangesEnvelope(
 	// affected_tests and changed_files empty (includes minimal k=0 metadata view).
 	if origSymbols > 0 {
 		if res, size, ok, searchErr := searchTrimPrefix(0, origSymbols-1, func(k int) (ToolResult, int, error) {
-			return eval(stripped.symbols[:k], stripped, []any{}, []any{})
+			p := stripped.prefix(k)
+			return eval(p.symbols, p, []any{}, []any{})
 		}, opts.ByteBudget); searchErr != nil {
 			return ToolResult{}, 0, false, searchErr
 		} else if ok {
@@ -168,10 +205,12 @@ func trimDetectChangesEnvelope(
 	}
 
 	// Final check: minimal empty-lists metadata envelope when origSymbols == 0.
-	if res, size, evalErr := eval([]any{}, detectChangesNestedTrim{}, []any{}, []any{}); evalErr != nil {
-		return ToolResult{}, 0, false, evalErr
-	} else if size <= opts.ByteBudget {
-		return res, size, true, nil
+	if origSymbols == 0 {
+		if res, size, evalErr := eval([]any{}, detectChangesNestedTrim{}, []any{}, []any{}); evalErr != nil {
+			return ToolResult{}, 0, false, evalErr
+		} else if size <= opts.ByteBudget {
+			return res, size, true, nil
+		}
 	}
 	return ToolResult{}, 0, false, nil
 }
@@ -223,7 +262,7 @@ func maxSymbolNestedLen(symbols []any) int {
 
 func trimSymbolNestedSlices(symbols []any, maxLen int) detectChangesNestedTrim {
 	out := make([]any, len(symbols))
-	res := detectChangesNestedTrim{symbols: out}
+	omissions := make([]symbolNestedOmission, len(symbols))
 	for i, rawSym := range symbols {
 		symMap, ok := rawSym.(map[string]any)
 		if !ok {
@@ -231,29 +270,34 @@ func trimSymbolNestedSlices(symbols []any, maxLen int) detectChangesNestedTrim {
 			continue
 		}
 		cloned := maps.Clone(symMap)
+		var om symbolNestedOmission
 		trimmedThis := false
 		if callers, ok := sliceFromAny(symMap["callers"]); ok && len(callers) > maxLen {
 			cloned["callers"] = nonNilAnySlice(callers[:maxLen])
 			trimmedThis = true
-			res.callersTrimmed = true
+			om.callersTrimmed = true
 			symTotal := len(callers)
 			if tc, hasTotal := intFromAny(symMap["total_callers"]); hasTotal && tc > symTotal {
 				symTotal = tc
 			}
-			res.callersTotal += symTotal
+			om.callersTotal = symTotal
 		}
 		if symTests, ok := sliceFromAny(symMap["affected_tests"]); ok && len(symTests) > maxLen {
 			cloned["affected_tests"] = nonNilAnySlice(symTests[:maxLen])
 			trimmedThis = true
-			res.testsTrimmed = true
-			res.testsTotal += len(symTests)
+			om.testsTrimmed = true
+			om.testsTotal = len(symTests)
 		}
 		if trimmedThis {
 			cloned["callers_truncated"] = true
 		}
 		out[i] = cloned
+		omissions[i] = om
 	}
-	return res
+	return detectChangesNestedTrim{
+		symbols:   out,
+		omissions: omissions,
+	}
 }
 
 func buildDetectChangesCutEnvelope(
@@ -296,7 +340,11 @@ func buildDetectChangesCutEnvelope(
 	} else {
 		truth.Capability = "localgraph." + ToolDetectChanges
 		truth.Profile = wirecontract.ProfileLocalLightweight
+		truth.Basis = wirecontract.TruthBasisSemanticFacts
 		truth.Freshness = wirecontract.TruthFreshness{State: wirecontract.FreshnessUnavailable}
+	}
+	if truth.Basis == "" {
+		truth.Basis = wirecontract.TruthBasisSemanticFacts
 	}
 	truth.Truncated = true
 	if truth.Level != wirecontract.TruthLevelFallback {
@@ -316,19 +364,20 @@ func buildDetectChangesCutEnvelope(
 		}, false)
 		trimmedSections = append(trimmedSections, fmt.Sprintf("changed_symbols(%d/%d)", len(cut.symbols), cut.origSymbols))
 	}
-	if cut.nested.callersTrimmed && len(cut.symbols) > 0 {
+	callersTrimmed, callersTotal, symTestsTrimmed, symTestsTotal := cut.nested.summary()
+	if callersTrimmed && len(cut.symbols) > 0 {
 		truth.Omissions = upsertTruthOmission(truth.Omissions, wirecontract.TruthOmission{
 			Section: "changed_symbols.callers",
 			Detail:  "response_byte_budget",
-			Total:   cut.nested.callersTotal,
+			Total:   callersTotal,
 		}, false)
 		trimmedSections = append(trimmedSections, "changed_symbols.callers")
 	}
-	if cut.nested.testsTrimmed && len(cut.symbols) > 0 {
+	if symTestsTrimmed && len(cut.symbols) > 0 {
 		truth.Omissions = upsertTruthOmission(truth.Omissions, wirecontract.TruthOmission{
 			Section: "changed_symbols.affected_tests",
 			Detail:  "response_byte_budget",
-			Total:   cut.nested.testsTotal,
+			Total:   symTestsTotal,
 		}, false)
 		trimmedSections = append(trimmedSections, "changed_symbols.affected_tests")
 	}

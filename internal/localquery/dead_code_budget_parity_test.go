@@ -235,7 +235,199 @@ func TestDeadCodeV2EmptyScopeStaysHeuristicAndEnforceMaxBytesHelper(t *testing.T
 	if env.Truth.Level != wirecontract.TruthLevelDerived || !strings.Contains(env.Truth.Reason, "heuristic SQL") {
 		t.Fatalf("empty scope truth = %+v, want derived heuristic SQL", env.Truth)
 	}
-	if got, cut := enforceCappedReportMaxBytes(exactdeadcode.Report{}, 0); cut || got.Truncated {
-		t.Fatalf("enforceCappedReportMaxBytes(maxBytes=0) = (cut=%v, truncated=%v), want false", cut, got.Truncated)
+	if got, cut := enforceCappedReportMaxBytes(exactdeadcode.Report{}, 0); cut.any() || got.Truncated {
+		t.Fatalf("enforceCappedReportMaxBytes(maxBytes=0) = (cut=%+v, truncated=%v), want false", cut, got.Truncated)
+	}
+}
+
+func TestDeadCodeV2SuppressedOnlyBudgetCutDoesNotFalselyOmitItems(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	snap := exactdeadcode.Snapshot{WorktreeID: "wt-suppressed-only-cut"}
+	hash := strings.Repeat("c", 64)
+	longDir := "internal/very/deeply/nested/enterprise/handlers/suppressedbudget"
+
+	// 2 dead items + 50 suppressed rooted handlers (> 12,288 B total) so only
+	// suppressed is cut while both dead items survive intact.
+	for i := 0; i < 50; i++ {
+		p := fmt.Sprintf("%s/route_%02d.go", longDir, i)
+		snap.Files = append(snap.Files, exactdeadcode.FileRecord{
+			Path:        p,
+			Language:    "go",
+			ContentHash: hash,
+			Extractor:   localsqlite.ExtractorGoAST,
+		})
+		snap.Coverage = append(snap.Coverage, exactdeadcode.FileCoverage{
+			Path:           p,
+			CoverageMethod: exactdeadcode.CoverageCompilerGo,
+			ContentHash:    hash,
+		})
+		supUID := fmt.Sprintf("%s:function:ServeHTTP%02d", p, i)
+		snap.Nodes = append(snap.Nodes, exactdeadcode.NodeRecord{
+			UID:        supUID,
+			Path:       p,
+			Name:       fmt.Sprintf("ServeHTTP%02d", i),
+			Qualified:  fmt.Sprintf("github.com/eshu-hq/eshu/%s.ServeHTTP%02d", longDir, i),
+			Kind:       "method",
+			Language:   "go",
+			Receiver:   "*RouteHandler",
+			ModulePath: longDir,
+			Signature:  "func (h *RouteHandler) ServeHTTP(w http.ResponseWriter, r *http.Request)",
+			StartLine:  10 + i,
+			EndLine:    20 + i,
+		})
+		snap.Roots = append(snap.Roots, exactdeadcode.SymbolRootRecord{
+			UID:       supUID,
+			Path:      p,
+			Category:  exactdeadcode.RootCategoryHTTPAndRPCRoots,
+			Kind:      "go.net_http_handler",
+			Framework: exactdeadcode.FrameworkNetHTTP,
+		})
+		if i < 2 {
+			snap.Nodes = append(snap.Nodes, exactdeadcode.NodeRecord{
+				UID:        fmt.Sprintf("%s:function:deadHelper%02d", p, i),
+				Path:       p,
+				Name:       fmt.Sprintf("deadHelper%02d", i),
+				Qualified:  fmt.Sprintf("github.com/eshu-hq/eshu/%s.deadHelper%02d", longDir, i),
+				Kind:       "function",
+				Language:   "go",
+				ModulePath: longDir,
+				Signature:  fmt.Sprintf("func deadHelper%02d() error", i),
+				StartLine:  30 + i,
+				EndLine:    40 + i,
+			})
+		}
+	}
+
+	r := &stubReader{
+		status:           localsqlite.IndexStatus{Store: "sqlite", SchemaVersion: 2, Extractors: []string{localsqlite.ExtractorGoAST}},
+		freshness:        localsqlite.FreshnessReport{State: "fresh"},
+		deadCodeSnapshot: snap,
+	}
+	svc := NewService(r)
+	env, err := svc.Execute(ctx, ToolFindDeadCode, map[string]any{"limit": 50})
+	if err != nil || env.Error != nil {
+		t.Fatalf("suppressed-only budget cut = (%+v, %v)", env, err)
+	}
+	if env.Truth == nil || env.Truth.Level != wirecontract.TruthLevelPartial || !env.Truth.Truncated {
+		t.Fatalf("truth = %+v, want level=partial truncated=true", env.Truth)
+	}
+	data, ok := env.Data.(DeadCodeData)
+	if !ok || len(data.Items) != 2 || data.Total != 2 || !data.SuppressedTruncated {
+		t.Fatalf("expected both dead items preserved and suppressed truncated, got total=%d len=%d suppTrunc=%v",
+			data.Total, len(data.Items), data.SuppressedTruncated)
+	}
+	var sawSuppressed, sawItems bool
+	for _, om := range env.Truth.Omissions {
+		if om.Section == "suppressed" && om.Detail == "dead_code_report_byte_budget" && om.Total == 50 {
+			sawSuppressed = true
+		}
+		if om.Section == "items" {
+			sawItems = true
+		}
+	}
+	if !sawSuppressed {
+		t.Fatalf("truth.omissions = %+v, want suppressed omission with Total=50", env.Truth.Omissions)
+	}
+	if sawItems {
+		t.Fatalf("truth.omissions = %+v, must NOT falsely list items when all dead items fit", env.Truth.Omissions)
+	}
+}
+
+func TestDeadCodeV2NonGoTestOnlyScopeRoutesToHeuristicSQL(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	snap := exactdeadcode.Snapshot{
+		WorktreeID: "wt-ts-testonly",
+		Files: []exactdeadcode.FileRecord{
+			{
+				Path:        "web/foo.test.ts",
+				Language:    "typescript",
+				ContentHash: strings.Repeat("d", 64),
+				Extractor:   localsqlite.ExtractorTreeSitter,
+				IsTest:      true,
+			},
+		},
+	}
+	r := &stubReader{
+		status:           localsqlite.IndexStatus{Store: "sqlite", SchemaVersion: 2, Extractors: []string{localsqlite.ExtractorTreeSitter}},
+		freshness:        localsqlite.FreshnessReport{State: "fresh"},
+		deadCodeSnapshot: snap,
+	}
+	svc := NewService(r)
+	env, err := svc.Execute(ctx, ToolFindDeadCode, map[string]any{"scope_prefix": "web/foo.test.ts"})
+	if err != nil || env.Error != nil {
+		t.Fatalf("ts test-only scope = (%+v, %v)", env, err)
+	}
+	if env.Truth == nil || env.Truth.Level != wirecontract.TruthLevelDerived || !strings.Contains(env.Truth.Reason, "heuristic SQL") {
+		t.Fatalf("ts test-only scope truth = %+v, want derived heuristic SQL", env.Truth)
+	}
+}
+
+func TestDeadCodeV2TestOnlyBudgetCutEmitsTestOnlyOmissionWithoutItems(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	snap := exactdeadcode.Snapshot{WorktreeID: "wt-testonly-budget-cut"}
+	hash := strings.Repeat("e", 64)
+	longDir := "internal/very/deeply/nested/enterprise/helpers/testonlybudget"
+
+	for i := 0; i < 40; i++ {
+		p := fmt.Sprintf("%s/helper_%02d.go", longDir, i)
+		tp := fmt.Sprintf("%s/helper_%02d_test.go", longDir, i)
+		hUID := fmt.Sprintf("%s:function:testOnlyFn%02d", p, i)
+		tUID := fmt.Sprintf("%s:function:TestHelper%02d", tp, i)
+		snap.Files = append(snap.Files,
+			exactdeadcode.FileRecord{Path: p, Language: "go", ContentHash: hash, Extractor: localsqlite.ExtractorGoAST},
+			exactdeadcode.FileRecord{Path: tp, Language: "go", ContentHash: hash, Extractor: localsqlite.ExtractorGoAST, IsTest: true},
+		)
+		snap.Coverage = append(snap.Coverage,
+			exactdeadcode.FileCoverage{Path: p, CoverageMethod: exactdeadcode.CoverageCompilerGo, ContentHash: hash},
+			exactdeadcode.FileCoverage{Path: tp, CoverageMethod: exactdeadcode.CoverageCompilerGo, ContentHash: hash},
+		)
+		snap.Nodes = append(snap.Nodes,
+			exactdeadcode.NodeRecord{
+				UID: hUID, Path: p, Name: fmt.Sprintf("testOnlyFn%02d", i),
+				Qualified: fmt.Sprintf("github.com/eshu-hq/eshu/%s.testOnlyFn%02d", longDir, i),
+				Kind:      "function", Language: "go", ModulePath: longDir, StartLine: 10 + i, EndLine: 20 + i,
+			},
+			exactdeadcode.NodeRecord{
+				UID: tUID, Path: tp, Name: fmt.Sprintf("TestHelper%02d", i),
+				Qualified: fmt.Sprintf("github.com/eshu-hq/eshu/%s.TestHelper%02d", longDir, i),
+				Kind:      "function", Language: "go", IsTest: true, StartLine: 1, EndLine: 10,
+			},
+		)
+		snap.Edges = append(snap.Edges, exactdeadcode.EdgeRecord{
+			SourceUID: tUID, TargetUID: hUID, EdgeKind: exactdeadcode.EdgeKindCalls,
+			SourcePath: tp, ResolutionMethod: localsqlite.ResolutionCompilerGo, Line: 5,
+		})
+	}
+
+	r := &stubReader{
+		status:           localsqlite.IndexStatus{Store: "sqlite", SchemaVersion: 2, Extractors: []string{localsqlite.ExtractorGoAST}},
+		freshness:        localsqlite.FreshnessReport{State: "fresh"},
+		deadCodeSnapshot: snap,
+	}
+	svc := NewService(r)
+	env, err := svc.Execute(ctx, ToolFindDeadCode, map[string]any{"limit": 50})
+	if err != nil || env.Error != nil {
+		t.Fatalf("test-only budget cut = (%+v, %v)", env, err)
+	}
+	if env.Truth == nil || env.Truth.Level != wirecontract.TruthLevelPartial || !env.Truth.Truncated {
+		t.Fatalf("truth = %+v, want partial+truncated", env.Truth)
+	}
+	var sawTestOnly, sawItems bool
+	for _, om := range env.Truth.Omissions {
+		if om.Section == "test_only_consumers" && om.Detail == "dead_code_report_byte_budget" && om.Total == 40 {
+			sawTestOnly = true
+		}
+		if om.Section == "items" {
+			sawItems = true
+		}
+	}
+	if !sawTestOnly || sawItems {
+		t.Fatalf("truth.omissions = %+v, want test_only_consumers(40) without items", env.Truth.Omissions)
 	}
 }

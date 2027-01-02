@@ -372,15 +372,53 @@ func TestDetectChangesBudgetTrimStagesFallbackAndTinyBudget(t *testing.T) {
 			t.Fatalf("step2c single-symbol+files trim = (cut=%v isErr=%v len=%d err=%v)", cut, res.IsError, rawLen, err)
 		}
 
-		// Zero changed_symbols with huge changed_files + nil Truth + higher total_callers.
+		// Zero changed_symbols with huge changed_files + nil Truth validates Basis default.
 		envZero := buildOversizedDetectChangesEnvelope(80, 0, 0, 0, 0)
 		envZero.Truth = nil
-		if res, cut, rawLen, err := RenderEnvelope(ToolDetectChanges, envZero, RenderOptions{
+		zeroRes, zeroCut, zeroLen, err := RenderEnvelope(ToolDetectChanges, envZero, RenderOptions{
 			Shape:      resultshape.Structured,
 			Compact:    true,
 			ByteBudget: 4000,
-		}); err != nil || !cut || res.IsError || rawLen > 4000 {
-			t.Fatalf("zero-symbol trim = (cut=%v isErr=%v len=%d err=%v)", cut, res.IsError, rawLen, err)
+		})
+		if err != nil || !zeroCut || zeroRes.IsError || zeroLen > 4000 {
+			t.Fatalf("zero-symbol trim = (cut=%v isErr=%v len=%d err=%v)", zeroCut, zeroRes.IsError, zeroLen, err)
+		}
+		zeroSC := mustEnvelope(t, zeroRes.StructuredContent)
+		if err := codegraph.ValidateDetectChangesTruth(zeroSC.Truth, localquery.StoreKindSQLite); err != nil {
+			t.Fatalf("nil-truth ValidateDetectChangesTruth failed: %v (truth=%+v)", err, zeroSC.Truth)
+		}
+
+		// Retained prefix k=1 where symbols[0] has 0 callers and dropped symbols[1] had 10 callers:
+		// changed_symbols.callers omission must NOT be falsely emitted.
+		envDropCallers := buildOversizedDetectChangesEnvelope(2, 10, 2, 10, 0)
+		dcDrop, ok := envDropCallers.Data.(localquery.DetectChangesData)
+		if !ok {
+			t.Fatalf("unexpected data type %T", envDropCallers.Data)
+		}
+		dcDrop.ChangedSymbols[0].Callers = []localquery.TraversalHit{}
+		dcDrop.ChangedSymbols[0].TotalCallers = 0
+		envDropCallers.Data = dcDrop
+		dropRes, dropCut, dropLen, err := RenderEnvelope(ToolDetectChanges, envDropCallers, RenderOptions{
+			Shape:      resultshape.Structured,
+			Compact:    true,
+			ByteBudget: 2300,
+		})
+		if err != nil || !dropCut || dropRes.IsError || dropLen > 2300 {
+			t.Fatalf("dropped-symbol callers trim = (cut=%v isErr=%v len=%d err=%v)", dropCut, dropRes.IsError, dropLen, err)
+		}
+		dropSC := mustEnvelope(t, dropRes.StructuredContent)
+		dropData, ok := dropSC.Data.(map[string]any)
+		if !ok {
+			t.Fatalf("dropSC.Data type = %T, want map[string]any", dropSC.Data)
+		}
+		dropSyms, ok := dropData["changed_symbols"].([]any)
+		if !ok || len(dropSyms) != 1 {
+			t.Fatalf("expected retained prefix k=1, got %T len=%d", dropData["changed_symbols"], len(dropSyms))
+		}
+		for _, om := range dropSC.Truth.Omissions {
+			if om.Section == "changed_symbols.callers" {
+				t.Fatalf("dropped symbols[1] falsely emitted changed_symbols.callers omission: %+v", dropSC.Truth.Omissions)
+			}
 		}
 
 		// Zero changed_symbols fitting only minimal empty-lists metadata envelope.

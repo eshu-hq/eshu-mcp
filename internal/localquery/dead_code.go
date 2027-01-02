@@ -168,7 +168,7 @@ func (s *Service) findDeadCodeV2(
 	// and so internal byte-budget cuts are distinguished cleanly from plain
 	// caller pagination (offset/limit).
 	report := exactdeadcode.Evaluate(snap, evalOpts)
-	goOnly := isGoOnlyNonEmptyScope(exactdeadcode.Certification{
+	goOnly := isGoOnlyNonEmptyScope(snap, scopePrefix, exactdeadcode.Certification{
 		Coverage:         report.Analysis.Coverage,
 		ObservedBlockers: report.Analysis.ObservedBlockers,
 	})
@@ -177,10 +177,11 @@ func (s *Service) findDeadCodeV2(
 	if blockersCapped {
 		report.Analysis.ObservedBlockers = capObservedBlockers(report.Analysis.ObservedBlockers, maxDeadCodeObservedBlockers)
 	}
-	report, byteBudgetTruncated := enforceCappedReportMaxBytes(report, deadCodeReportMaxBytes)
 
 	if goOnly {
-		return s.buildExactDeadCodeV2Response(req, scopePrefix, excluded, parsedFields, freshness, snap, report, byteBudgetTruncated, blockersCapped, totalBlockers)
+		var budgetCut deadCodeBudgetCut
+		report, budgetCut = enforceCappedReportMaxBytes(report, deadCodeReportMaxBytes)
+		return s.buildExactDeadCodeV2Response(req, scopePrefix, excluded, parsedFields, freshness, snap, report, budgetCut, blockersCapped, totalBlockers)
 	}
 	return s.buildHeuristicDeadCodeV2Response(ctx, req, scopePrefix, excluded, parsedFields, freshness, status, report, blockersCapped, totalBlockers)
 }
@@ -193,7 +194,7 @@ func (s *Service) buildExactDeadCodeV2Response(
 	freshness wirecontract.TruthFreshness,
 	snap exactdeadcode.Snapshot,
 	report exactdeadcode.Report,
-	byteBudgetTruncated bool,
+	budgetCut deadCodeBudgetCut,
 	blockersCapped bool,
 	totalBlockers int,
 ) (wirecontract.ResponseEnvelope, bool, error) {
@@ -213,7 +214,7 @@ func (s *Service) buildExactDeadCodeV2Response(
 	case isDeadCodeFreshnessFallback(freshness.State):
 		level = wirecontract.TruthLevelFallback
 		analysis.ExactnessCertified = false
-	case byteBudgetTruncated:
+	case budgetCut.any():
 		level = wirecontract.TruthLevelPartial
 		analysis.ExactnessCertified = false
 	case certifiedExact:
@@ -227,13 +228,29 @@ func (s *Service) buildExactDeadCodeV2Response(
 	basis := mapExactDeadCodeBasis(report.Truth.Basis)
 	reason := buildExactDeadCodeReason(level, report.Truth.Reason, truncated, req.Offset, freshness)
 	truth := newTruthEnvelope(ToolFindDeadCode, level, basis, freshness, reason)
-	if byteBudgetTruncated {
+	if budgetCut.any() {
 		truth.Truncated = true
-		truth.Omissions = append(truth.Omissions, wirecontract.TruthOmission{
-			Section: "items",
-			Detail:  "dead_code_report_byte_budget",
-			Total:   total,
-		})
+		if budgetCut.deadTrimmed {
+			truth.Omissions = append(truth.Omissions, wirecontract.TruthOmission{
+				Section: "items",
+				Detail:  "dead_code_report_byte_budget",
+				Total:   total,
+			})
+		}
+		if budgetCut.testOnlyTrimmed {
+			truth.Omissions = append(truth.Omissions, wirecontract.TruthOmission{
+				Section: "test_only_consumers",
+				Detail:  "dead_code_report_byte_budget",
+				Total:   report.TotalTestOnly,
+			})
+		}
+		if budgetCut.suppressedTrimmed {
+			truth.Omissions = append(truth.Omissions, wirecontract.TruthOmission{
+				Section: "suppressed",
+				Detail:  "dead_code_report_byte_budget",
+				Total:   budgetCut.origSuppressed,
+			})
+		}
 	}
 	if blockersCapped {
 		truth.Omissions = append(truth.Omissions, wirecontract.TruthOmission{
