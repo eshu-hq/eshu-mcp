@@ -122,12 +122,13 @@ func (s *Server) handleStreamablePost(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.streamableSessions.create(streamableSession{
-			id:              sessionID,
-			principal:       principal,
-			protocolVersion: initCap.protocolVersion,
-			surface:         surface,
-			shape:           shape,
-			negotiatedShape: initCap.negotiatedShape,
+			id:               sessionID,
+			principal:        principal,
+			protocolVersion:  initCap.protocolVersion,
+			surface:          surface,
+			shape:            shape,
+			negotiatedShape:  initCap.negotiatedShape,
+			structuredOptOut: initCap.structuredOptOut,
 		})
 		w.Header().Set(mcpSessionIDHeader, sessionID)
 		if initCap.protocolVersion != "" {
@@ -168,9 +169,6 @@ func (s *Server) handleStreamablePost(w http.ResponseWriter, r *http.Request) {
 	if shape == "" && hasSession {
 		shape = sess.shape
 	}
-	if shape == "" && !s.hasExplicitShape() && hasSession {
-		shape = sess.negotiatedShape
-	}
 	effectiveVer := protocolVersion20241105
 	if hasSession && sess.protocolVersion != "" {
 		effectiveVer = sess.protocolVersion
@@ -178,10 +176,7 @@ func (s *Server) handleStreamablePost(w http.ResponseWriter, r *http.Request) {
 	if hasHeaderVer {
 		effectiveVer = headerVer
 	}
-	if shape == "" && !s.hasExplicitShape() && !hasSession && effectiveVer == protocolVersion20250618 {
-		shape = resultshape.Structured
-	}
-	if shape != "" {
+	if shape = resolveSessionShape(shape, s.hasExplicitShape(), hasSession, sess.negotiatedShape, sess.structuredOptOut, effectiveVer); shape != "" {
 		ctx = resultshape.WithOverride(ctx, shape)
 	}
 	ctx = withProtocolVersion(ctx, effectiveVer)

@@ -303,14 +303,16 @@ func (s *Server) handleMessage(ctx context.Context, req *jsonrpcRequest, authHea
 		}
 		initReq.ProtocolVersion = negotiated
 		negotiatedShape := negotiateResultShape(initReq)
+		structuredOptOut := initReq.explicitShape == resultshape.Dual
 		hasSession := false
 		if sess := sseSessionFromContext(ctx); sess != nil {
-			sess.setNegotiatedShape(negotiatedShape)
+			sess.setNegotiatedShape(negotiatedShape, structuredOptOut)
 			sess.setNegotiatedProtocolVersion(negotiated)
 			hasSession = true
 		} else if initCap := streamableInitFromContext(ctx); initCap != nil {
 			initCap.protocolVersion = negotiated
 			initCap.negotiatedShape = negotiatedShape
+			initCap.structuredOptOut = structuredOptOut
 			hasSession = true
 		}
 		var effectiveShape resultshape.Mode

@@ -294,22 +294,8 @@ func finalizeDispatchResult(
 	logger *slog.Logger,
 	bound func(*Result) (*Result, func()),
 ) (*Result, func()) {
-	if envelope, ok := parseCanonicalEnvelope(raw); ok {
-		isErr := !dispatchStatusSucceeded(status)
-		shouldLogRetry := false
-		if !isErr {
-			if envelope.Error == nil && retryInfo.attempts > 0 {
-				envelope = annotateRawBudgetRetryEnvelope(toolName, envelope, retryInfo)
-				shouldLogRetry = true
-			}
-			attachObservedValuesHints(toolName, routeArgs, envelope)
-		}
-		res, emit := bound(&Result{
-			Value:         envelope,
-			Envelope:      envelope,
-			IsError:       isErr,
-			RequestOffset: requestOffsetFromArgs(routeArgs),
-		})
+	bindAndLogRetry := func(r *Result, shouldLogRetry bool) (*Result, func()) {
+		res, emit := bound(r)
 		if shouldLogRetry && logger != nil && !isOverBudget(res) {
 			logger.InfoContext(ctx, "mcp tool response raw-budget limit retry",
 				"tool", boundedToolLabel(toolName),
@@ -320,6 +306,23 @@ func finalizeDispatchResult(
 			)
 		}
 		return res, emit
+	}
+	if envelope, ok := parseCanonicalEnvelope(raw); ok {
+		isErr := !dispatchStatusSucceeded(status)
+		shouldLogRetry := false
+		if !isErr {
+			if envelope.Error == nil && retryInfo.attempts > 0 {
+				envelope = annotateRawBudgetRetryEnvelope(toolName, envelope, retryInfo)
+				shouldLogRetry = true
+			}
+			attachObservedValuesHints(toolName, routeArgs, envelope)
+		}
+		return bindAndLogRetry(&Result{
+			Value:         envelope,
+			Envelope:      envelope,
+			IsError:       isErr,
+			RequestOffset: requestOffsetFromArgs(routeArgs),
+		}, shouldLogRetry)
 	}
 
 	if !dispatchStatusSucceeded(status) {
@@ -363,14 +366,15 @@ func finalizeDispatchResult(
 	}
 	if obj, ok := result.(map[string]any); ok {
 		envelope := &ResponseEnvelope{Data: obj, Truth: nil, Error: nil}
-		if retryInfo.attempts > 0 {
+		shouldLogRetry := retryInfo.attempts > 0
+		if shouldLogRetry {
 			envelope = annotateRawBudgetRetryEnvelope(toolName, envelope, retryInfo)
 		}
-		return bound(&Result{
+		return bindAndLogRetry(&Result{
 			Value:         envelope,
 			Envelope:      envelope,
 			RequestOffset: requestOffsetFromArgs(routeArgs),
-		})
+		}, shouldLogRetry)
 	}
 	return bound(&Result{Value: result})
 }

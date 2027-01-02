@@ -250,17 +250,48 @@ func sseSessionFromContext(ctx context.Context) *sseSession {
 	return sess
 }
 
-func (sess *sseSession) setNegotiatedShape(mode resultshape.Mode) {
+// resolveSessionShape applies the effective result-shape precedence for a
+// post-initialize request: explicit ?shape= (request or session), then server
+// WithResultShape, then the session's negotiated shape. When no explicit shape
+// or client opt-out is active and the effective protocol version is 2025-06-18,
+// it upgrades unset or Dual negotiated shapes to Structured so 2025-06-18
+// callers receive the structuredContent required by their output schema.
+func resolveSessionShape(
+	explicitReqOrSess resultshape.Mode,
+	serverExplicit bool,
+	hasSession bool,
+	negotiated resultshape.Mode,
+	structuredOptOut bool,
+	effectiveVer string,
+) resultshape.Mode {
+	if explicitReqOrSess != "" {
+		return explicitReqOrSess
+	}
+	if serverExplicit {
+		return ""
+	}
+	var mode resultshape.Mode
+	if hasSession {
+		mode = negotiated
+	}
+	if (!hasSession || !structuredOptOut) && effectiveVer == protocolVersion20250618 && (mode == "" || mode == resultshape.Dual) {
+		return resultshape.Structured
+	}
+	return mode
+}
+
+func (sess *sseSession) setNegotiatedShape(mode resultshape.Mode, optOut bool) {
 	sess.mu.Lock()
 	sess.negotiatedShape = mode
+	sess.structuredOptOut = optOut
 	sess.mu.Unlock()
 }
 
-func (sess *sseSession) getNegotiatedShape() resultshape.Mode {
+func (sess *sseSession) getNegotiatedShapeState() (resultshape.Mode, bool) {
 	sess.mu.Lock()
-	mode := sess.negotiatedShape
+	mode, optOut := sess.negotiatedShape, sess.structuredOptOut
 	sess.mu.Unlock()
-	return mode
+	return mode, optOut
 }
 
 func (sess *sseSession) setNegotiatedProtocolVersion(ver string) {

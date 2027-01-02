@@ -151,10 +151,6 @@ func summarizeToolText(toolName string, envelope *ResponseEnvelope) string {
 		body = summarizeDetectChanges(data)
 	case "get_repo_map":
 		body = summarizeRepoMap(data)
-	case "list_rule_packs":
-		body = summarizeRulePacksList(data)
-	case "describe_rule_pack":
-		body = summarizeRulePackDetail(data)
 	default:
 		body = ""
 	}

@@ -176,4 +176,113 @@ func TestIssue191ServiceStory20250618AlwaysIncludesStructuredContent(t *testing.
 			t.Errorf("negotiateResultShape(explicit opt-out) = %q, want dual", got)
 		}
 	})
+
+	smallPayload := `{"data":{"service_identity":{"service_id":"workload:repository:r1:api","service_name":"api"},"summary":"ok"},"truth":{"level":"derived","freshness":{"state":"fresh"}},"error":null}`
+	init2024Unknown := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","clientInfo":{"name":"custom-mcp-client","version":"1.0"}}}`
+	init2024OptOut := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05","clientInfo":{"name":"custom-mcp-client","version":"1.0"},"capabilities":{"experimental":{"structuredContent":false}}}}`
+	callReqBody := `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_service_story","arguments":{"service_id":"workload:repository:r1:api"}}}`
+
+	t.Run("session_upgraded_from_2024_11_05_to_2025_06_18_uses_structured", func(t *testing.T) {
+		t.Parallel()
+		t.Run("streamable", func(t *testing.T) {
+			t.Parallel()
+			mux := newMux(t, mediumPayload)
+			initRec := postStreamable(t, mux, "/mcp", init2024Unknown, map[string]string{"Authorization": "Bearer k"})
+			if initRec.Code != http.StatusOK {
+				t.Fatalf("initialize status = %d: %s", initRec.Code, initRec.Body.String())
+			}
+			sid := initRec.Header().Get("Mcp-Session-Id")
+			callRec := postStreamable(t, mux, "/mcp", callReqBody,
+				map[string]string{"Authorization": "Bearer k", "Mcp-Session-Id": sid, "MCP-Protocol-Version": "2025-06-18"},
+			)
+			if callRec.Code != http.StatusOK {
+				t.Fatalf("tools/call status = %d: %s", callRec.Code, callRec.Body.String())
+			}
+			var rpcResp map[string]any
+			if err := json.Unmarshal(callRec.Body.Bytes(), &rpcResp); err != nil {
+				t.Fatalf("decode response: %v", err)
+			}
+			result := mustMap(t, rpcResp["result"])
+			assertCanonicalStructured(t, result)
+			if got := len(mustSlice(t, result["content"])); got != 1 {
+				t.Errorf("content blocks = %d, want 1 (Structured)", got)
+			}
+		})
+		t.Run("sse", func(t *testing.T) {
+			t.Parallel()
+			mux := newMux(t, mediumPayload)
+			endpoint, rec, cancel := openSSESession(t, mux, "/sse", "Bearer k")
+			defer cancel()
+
+			initRec := postStreamable(t, mux, endpoint, init2024Unknown, map[string]string{"Authorization": "Bearer k"})
+			if initRec.Code != http.StatusAccepted {
+				t.Fatalf("initialize status = %d: %s", initRec.Code, initRec.Body.String())
+			}
+			_ = waitForSSEMessage(t, rec, 1)
+
+			callRec := postStreamable(t, mux, endpoint, callReqBody,
+				map[string]string{"Authorization": "Bearer k", "MCP-Protocol-Version": "2025-06-18"},
+			)
+			if callRec.Code != http.StatusAccepted {
+				t.Fatalf("tools/call status = %d: %s", callRec.Code, callRec.Body.String())
+			}
+			msg := waitForSSEMessage(t, rec, 2)
+			result := mustMap(t, msg["result"])
+			assertCanonicalStructured(t, result)
+			if got := len(mustSlice(t, result["content"])); got != 1 {
+				t.Errorf("content blocks = %d, want 1 (Structured)", got)
+			}
+		})
+	})
+
+	t.Run("session_upgraded_from_2024_11_05_with_explicit_opt_out_stays_dual", func(t *testing.T) {
+		t.Parallel()
+		t.Run("streamable", func(t *testing.T) {
+			t.Parallel()
+			mux := newMux(t, smallPayload)
+			initRec := postStreamable(t, mux, "/mcp", init2024OptOut, map[string]string{"Authorization": "Bearer k"})
+			if initRec.Code != http.StatusOK {
+				t.Fatalf("initialize status = %d: %s", initRec.Code, initRec.Body.String())
+			}
+			sid := initRec.Header().Get("Mcp-Session-Id")
+			callRec := postStreamable(t, mux, "/mcp", callReqBody,
+				map[string]string{"Authorization": "Bearer k", "Mcp-Session-Id": sid, "MCP-Protocol-Version": "2025-06-18"},
+			)
+			if callRec.Code != http.StatusOK {
+				t.Fatalf("tools/call status = %d: %s", callRec.Code, callRec.Body.String())
+			}
+			var rpcResp map[string]any
+			if err := json.Unmarshal(callRec.Body.Bytes(), &rpcResp); err != nil {
+				t.Fatalf("decode response: %v", err)
+			}
+			result := mustMap(t, rpcResp["result"])
+			if got := len(mustSlice(t, result["content"])); got != 2 {
+				t.Errorf("content blocks = %d, want 2 (Dual)", got)
+			}
+		})
+		t.Run("sse", func(t *testing.T) {
+			t.Parallel()
+			mux := newMux(t, smallPayload)
+			endpoint, rec, cancel := openSSESession(t, mux, "/sse", "Bearer k")
+			defer cancel()
+
+			initRec := postStreamable(t, mux, endpoint, init2024OptOut, map[string]string{"Authorization": "Bearer k"})
+			if initRec.Code != http.StatusAccepted {
+				t.Fatalf("initialize status = %d: %s", initRec.Code, initRec.Body.String())
+			}
+			_ = waitForSSEMessage(t, rec, 1)
+
+			callRec := postStreamable(t, mux, endpoint, callReqBody,
+				map[string]string{"Authorization": "Bearer k", "MCP-Protocol-Version": "2025-06-18"},
+			)
+			if callRec.Code != http.StatusAccepted {
+				t.Fatalf("tools/call status = %d: %s", callRec.Code, callRec.Body.String())
+			}
+			msg := waitForSSEMessage(t, rec, 2)
+			result := mustMap(t, msg["result"])
+			if got := len(mustSlice(t, result["content"])); got != 2 {
+				t.Errorf("content blocks = %d, want 2 (Dual)", got)
+			}
+		})
+	})
 }

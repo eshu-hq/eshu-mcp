@@ -75,14 +75,15 @@ func (s *Server) StreamableSessionsActive() int {
 }
 
 type streamableSession struct {
-	id              string
-	principal       string
-	protocolVersion string
-	surface         router.Surface
-	shape           resultshape.Mode
-	negotiatedShape resultshape.Mode
-	lastAccess      time.Time
-	lastSeq         uint64
+	id               string
+	principal        string
+	protocolVersion  string
+	surface          router.Surface
+	shape            resultshape.Mode
+	negotiatedShape  resultshape.Mode
+	structuredOptOut bool
+	lastAccess       time.Time
+	lastSeq          uint64
 }
 
 type sessionLookupOutcome int
@@ -326,8 +327,9 @@ type streamableInitContextKey struct{}
 // negotiated during POST /mcp initialize so handleStreamablePost can persist
 // them into the minted Mcp-Session-Id without duplicating initialize logic.
 type streamableInitCapture struct {
-	protocolVersion string
-	negotiatedShape resultshape.Mode
+	protocolVersion  string
+	negotiatedShape  resultshape.Mode
+	structuredOptOut bool
 }
 
 func withStreamableInitCapture(ctx context.Context, cap *streamableInitCapture) context.Context {
