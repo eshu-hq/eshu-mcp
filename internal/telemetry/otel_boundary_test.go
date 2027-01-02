@@ -153,6 +153,30 @@ func f() { _ = NewMeterProvider() }
 `,
 			wantMatch: "sdkmetric.NewMeterProvider",
 		},
+		{
+			name: "forbidden_dot_import_parenthesized_NewMeterProvider",
+			src: `package sample
+import . "go.opentelemetry.io/otel/sdk/metric"
+func f() { _ = (NewMeterProvider)() }
+`,
+			wantMatch: "sdkmetric.NewMeterProvider",
+		},
+		{
+			name: "forbidden_dot_import_non_call_NewMeterProvider",
+			src: `package sample
+import . "go.opentelemetry.io/otel/sdk/metric"
+var fn = NewMeterProvider
+`,
+			wantMatch: "sdkmetric.NewMeterProvider",
+		},
+		{
+			name: "forbidden_dot_import_non_call_NewTracerProvider",
+			src: `package sample
+import . "go.opentelemetry.io/otel/sdk/trace"
+var fn = NewTracerProvider
+`,
+			wantMatch: "sdktrace.NewTracerProvider",
+		},
 	}
 
 	for _, tc := range cases {
@@ -238,35 +262,37 @@ func checkOTELBoundarySource(filename string, src []byte) ([]string, error) {
 		return violations, nil
 	}
 
-	ast.Inspect(file, func(n ast.Node) bool {
+	var inspect func(ast.Node) bool
+	inspect = func(n ast.Node) bool {
 		switch expr := n.(type) {
 		case *ast.SelectorExpr:
-			ident, ok := expr.X.(*ast.Ident)
-			if !ok {
-				return true
+			if ident, ok := expr.X.(*ast.Ident); ok {
+				pos := fset.Position(expr.Pos())
+				if metricIdents[ident.Name] && expr.Sel.Name == "NewMeterProvider" {
+					violations = append(violations, fmt.Sprintf("%s:%d: forbidden sdkmetric.NewMeterProvider construction outside github.com/eshu-hq/eshu-sdk/otel", pos.Filename, pos.Line))
+				}
+				if traceIdents[ident.Name] && expr.Sel.Name == "NewTracerProvider" {
+					violations = append(violations, fmt.Sprintf("%s:%d: forbidden sdktrace.NewTracerProvider construction outside github.com/eshu-hq/eshu-sdk/otel", pos.Filename, pos.Line))
+				}
+				return false
 			}
+			// Walk expr.X with the same checker (catches chained calls such as
+			// sdkmetric.NewMeterProvider().Meter("x") and (NewMeterProvider)().Meter("x"))
+			// while skipping expr.Sel so dot imports do not false-match field/method names.
+			ast.Inspect(expr.X, inspect)
+			return false
+		case *ast.Ident:
 			pos := fset.Position(expr.Pos())
-			if metricIdents[ident.Name] && expr.Sel.Name == "NewMeterProvider" {
+			if dotMetric && expr.Name == "NewMeterProvider" {
 				violations = append(violations, fmt.Sprintf("%s:%d: forbidden sdkmetric.NewMeterProvider construction outside github.com/eshu-hq/eshu-sdk/otel", pos.Filename, pos.Line))
 			}
-			if traceIdents[ident.Name] && expr.Sel.Name == "NewTracerProvider" {
-				violations = append(violations, fmt.Sprintf("%s:%d: forbidden sdktrace.NewTracerProvider construction outside github.com/eshu-hq/eshu-sdk/otel", pos.Filename, pos.Line))
-			}
-		case *ast.CallExpr:
-			ident, ok := expr.Fun.(*ast.Ident)
-			if !ok {
-				return true
-			}
-			pos := fset.Position(expr.Pos())
-			if dotMetric && ident.Name == "NewMeterProvider" {
-				violations = append(violations, fmt.Sprintf("%s:%d: forbidden sdkmetric.NewMeterProvider construction outside github.com/eshu-hq/eshu-sdk/otel", pos.Filename, pos.Line))
-			}
-			if dotTrace && ident.Name == "NewTracerProvider" {
+			if dotTrace && expr.Name == "NewTracerProvider" {
 				violations = append(violations, fmt.Sprintf("%s:%d: forbidden sdktrace.NewTracerProvider construction outside github.com/eshu-hq/eshu-sdk/otel", pos.Filename, pos.Line))
 			}
 		}
 		return true
-	})
+	}
+	ast.Inspect(file, inspect)
 
 	return violations, nil
 }
