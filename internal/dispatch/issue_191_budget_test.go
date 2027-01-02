@@ -21,6 +21,8 @@ import (
 	"github.com/eshu-hq/eshu-sdk/wirecontract/resultshape"
 )
 
+// TestIssue191RepoContextHandlesRecoveryHintAndLowerBound proves that when
+// get_repo_context already uses evidence_detail=handles (explicitly or by MCP
 // default), over-budget recovery guidance does not tell callers to pass
 // evidence_detail=handles, and raw read-cap errors mark response_bytes as a
 // lower bound ("at least 262145 bytes").
@@ -265,6 +267,8 @@ func TestIssue191CursorToolsAdaptiveLimitRetry(t *testing.T) {
 		}
 		if res.Envelope.Truth == nil || !res.Envelope.Truth.Truncated || len(res.Envelope.Truth.Omissions) == 0 {
 			t.Errorf("truth = %+v, want truncated=true with omission noting limit reduction", res.Envelope.Truth)
+		} else if !strings.Contains(res.Envelope.Truth.Omissions[0].Detail, "to fit MCP response byte budget") {
+			t.Errorf("truth.omissions[0].Detail = %q, want 'to fit MCP response byte budget'", res.Envelope.Truth.Omissions[0].Detail)
 		}
 	})
 

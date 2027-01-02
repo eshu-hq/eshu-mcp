@@ -372,3 +372,54 @@ func TestEcosystemDependencyGraphOverBudgetFailsClosedWithToolSpecificHint(t *te
 		assertEcosystemOverBudgetHint(t, "raw_err_"+string(mode), rawEnv.Error, renderedRaw.Content[0].Text)
 	}
 }
+
+// TestOverBudgetRecoveryHandlesDefaultForWorkloadAndTrace proves
+// get_workload_context always defaults to handles, and trace_deployment_chain
+// defaults to handles only when sections is absent/empty (matching
+// impacttools.Route).
+func TestOverBudgetRecoveryHandlesDefaultForWorkloadAndTrace(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name       string
+		tool       string
+		args       map[string]any
+		wantHandle bool
+	}{
+		{"workload_omitted_defaults_handles", "get_workload_context", map[string]any{"workload_id": "w1"}, true},
+		{"workload_explicit_full", "get_workload_context", map[string]any{"workload_id": "w1", "evidence_detail": "full"}, false},
+		{"trace_no_sections_defaults_handles", "trace_deployment_chain", map[string]any{"service_name": "api"}, true},
+		{"trace_nil_sections_defaults_handles", "trace_deployment_chain", map[string]any{"service_name": "api", "sections": nil}, true},
+		{"trace_empty_any_sections_defaults_handles", "trace_deployment_chain", map[string]any{"service_name": "api", "sections": []any{}}, true},
+		{"trace_empty_str_sections_defaults_handles", "trace_deployment_chain", map[string]any{"service_name": "api", "sections": []string{}}, true},
+		{"trace_named_any_sections_defaults_full", "trace_deployment_chain", map[string]any{"service_name": "api", "sections": []any{"deployments"}}, false},
+		{"trace_named_str_sections_defaults_full", "trace_deployment_chain", map[string]any{"service_name": "api", "sections": []string{"deployments"}}, false},
+		{"trace_named_sections_explicit_handles", "trace_deployment_chain", map[string]any{"service_name": "api", "sections": []any{"deployments"}, "evidence_detail": "handles"}, true},
+		{"trace_no_sections_explicit_full", "trace_deployment_chain", map[string]any{"service_name": "api", "evidence_detail": "full"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			guidance, hint := overBudgetRecoveryWithArgs(tc.tool, tc.args)
+			actions, ok := hint["actions"].([]string)
+			if !ok {
+				t.Fatalf("recovery_hint.actions = %#v, want []string", hint["actions"])
+			}
+			if tc.wantHandle {
+				if strings.Contains(guidance, "use evidence_detail=handles") {
+					t.Errorf("guidance = %q, must not advise evidence_detail=handles when already active", guidance)
+				}
+				if !slices.Contains(actions, "already_using_evidence_detail_handles") || slices.Contains(actions, "use_evidence_detail_handles") {
+					t.Errorf("actions = %v, want already_using_evidence_detail_handles without use_evidence_detail_handles", actions)
+				}
+				return
+			}
+			if !strings.Contains(guidance, "use evidence_detail=handles") {
+				t.Errorf("guidance = %q, want use evidence_detail=handles", guidance)
+			}
+			if !slices.Contains(actions, "use_evidence_detail_handles") {
+				t.Errorf("actions = %v, want use_evidence_detail_handles", actions)
+			}
+		})
+	}
+}

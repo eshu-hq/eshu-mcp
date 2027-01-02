@@ -284,9 +284,6 @@ func (s *Server) handleHTTPMessage(w http.ResponseWriter, r *http.Request) {
 	if shape == "" && !s.hasExplicitShape() && sess != nil {
 		shape = sess.getNegotiatedShape()
 	}
-	if shape != "" {
-		ctx = resultshape.WithOverride(ctx, shape)
-	}
 	effectiveVer := protocolVersion20241105
 	if sess != nil {
 		if ver := sess.getNegotiatedProtocolVersion(); ver != "" {
@@ -295,6 +292,12 @@ func (s *Server) handleHTTPMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	if hasHeaderVer {
 		effectiveVer = headerVer
+	}
+	if shape == "" && !s.hasExplicitShape() && sess == nil && effectiveVer == protocolVersion20250618 {
+		shape = resultshape.Structured
+	}
+	if shape != "" {
+		ctx = resultshape.WithOverride(ctx, shape)
 	}
 	ctx = withProtocolVersion(ctx, effectiveVer)
 

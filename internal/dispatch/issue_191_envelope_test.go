@@ -190,12 +190,6 @@ func TestIssue191FlatInvestigateDeadCodeTrimsToBudget(t *testing.T) {
 	}
 }
 
-// TestIssue191RepoContextHandlesRecoveryHintAndLowerBound proves that when
-// get_repo_context already uses evidence_detail=handles (explicitly or by MCP
-// default), over-budget recovery guidance does not tell callers to pass
-// evidence_detail=handles, and raw read-cap errors mark response_bytes as a
-// lower bound ("at least 262145 bytes").
-
 // TestIssue191KubernetesTopologyForwardsLimit proves get_kubernetes_topology
 // forwards a caller's valid limit instead of silently dropping it to core's 25.
 func TestIssue191KubernetesTopologyForwardsLimit(t *testing.T) {

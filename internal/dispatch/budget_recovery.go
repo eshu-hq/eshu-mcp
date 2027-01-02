@@ -170,6 +170,23 @@ var evidenceDetailDefaultsToHandles = map[string]bool{
 	"get_repo_story":            true,
 	"get_service_context":       true,
 	"get_service_story":         true,
+	"get_workload_context":      true,
+}
+
+// hasNamedSections mirrors impacttools.namesSections for trace_deployment_chain:
+// nil and empty lists keep evidence_detail at its MCP "handles" default; any
+// other value counts as named sections (which defaults evidence_detail to "full").
+func hasNamedSections(value any) bool {
+	switch typed := value.(type) {
+	case nil:
+		return false
+	case []any:
+		return len(typed) > 0
+	case []string:
+		return len(typed) > 0
+	default:
+		return true
+	}
 }
 
 func isAlreadyUsingHandles(toolName string, args map[string]any) bool {
@@ -180,7 +197,13 @@ func isAlreadyUsingHandles(toolName string, args map[string]any) bool {
 	if detail == "handles" {
 		return true
 	}
-	return detail == "" && evidenceDetailDefaultsToHandles[toolName]
+	if detail != "" {
+		return false
+	}
+	if toolName == "trace_deployment_chain" {
+		return !hasNamedSections(args["sections"])
+	}
+	return evidenceDetailDefaultsToHandles[toolName]
 }
 
 var overBudgetScopeFilterProps = []string{

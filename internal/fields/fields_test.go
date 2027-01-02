@@ -190,6 +190,32 @@ func TestProjectRowsBucketsAndTopLevel(t *testing.T) {
 		}
 	})
 
+	t.Run("budget_trimmed_preserved_on_top_level_select", func(t *testing.T) {
+		t.Parallel()
+
+		set, err := fields.Parse([]string{"summary"})
+		if err != nil {
+			t.Fatalf("Parse: %v", err)
+		}
+		data := map[string]any{
+			"summary":        "ok",
+			"extra":          "drop-me",
+			"budget_trimmed": map[string]any{"reason": "response_byte_budget"},
+			"budget_page":    map[string]any{"reason": "response_byte_budget"},
+			"pagination":     map[string]any{"mode": "offset"},
+			"truncated":      true,
+		}
+		got := mustMap(t, set.Project(data), "top-level")
+		for _, key := range []string{"summary", "budget_trimmed", "budget_page", "pagination", "truncated"} {
+			if _, ok := got[key]; !ok {
+				t.Errorf("top-level projection missing %q: %#v", key, got)
+			}
+		}
+		if _, leaked := got["extra"]; leaked {
+			t.Errorf("top-level projection leaked extra: %#v", got)
+		}
+	})
+
 	t.Run("summaries_collection_projects_cloudtrail_rows", func(t *testing.T) {
 		t.Parallel()
 

@@ -151,6 +151,24 @@ func TestIssue191ServiceStory20250618AlwaysIncludesStructuredContent(t *testing.
 		assertCanonicalStructured(t, result)
 	})
 
+	t.Run("standalone_http_message_2025_06_18_40kib", func(t *testing.T) {
+		t.Parallel()
+		mux := newMux(t, mediumPayload)
+		callRec := postStreamable(t, mux, "/mcp/message",
+			`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_service_story","arguments":{"service_id":"workload:repository:r1:api"}}}`,
+			map[string]string{"Authorization": "Bearer k", "MCP-Protocol-Version": "2025-06-18"},
+		)
+		if callRec.Code != http.StatusOK {
+			t.Fatalf("standalone /mcp/message tools/call status = %d: %s", callRec.Code, callRec.Body.String())
+		}
+		var rpcResp map[string]any
+		if err := json.Unmarshal(callRec.Body.Bytes(), &rpcResp); err != nil {
+			t.Fatalf("decode response: %v", err)
+		}
+		result := mustMap(t, rpcResp["result"])
+		assertCanonicalStructured(t, result)
+	})
+
 	t.Run("explicit_opt_out_on_2025_06_18_still_honors_dual", func(t *testing.T) {
 		t.Parallel()
 		parsed := parseInitializeParams(json.RawMessage(`{"protocolVersion":"2025-06-18","clientInfo":{"name":"custom-mcp-client","version":"1.0"},"capabilities":{"experimental":{"structuredContent":false}}}`))

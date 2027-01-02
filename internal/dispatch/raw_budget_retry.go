@@ -31,6 +31,7 @@ type rawBudgetRetryInfo struct {
 	requestedLimit int
 	effectiveLimit int
 	attempts       int
+	postRead       bool
 }
 
 // retryRawOverBudget iteratively halves limit on known auto-pageable list tools
@@ -250,12 +251,16 @@ func annotateRawBudgetRetryEnvelope(toolName string, envelope *ResponseEnvelope,
 		out.Data = dataCopy
 	}
 	if envelope.Truth != nil {
+		budgetScope := "raw response byte budget"
+		if info.postRead {
+			budgetScope = "MCP response byte budget"
+		}
 		truthCopy := *envelope.Truth
 		truthCopy.Truncated = true
 		truthCopy.Omissions = append(append([]TruthOmission(nil), truthCopy.Omissions...), TruthOmission{
 			Section: section,
-			Detail: fmt.Sprintf("%s: reduced limit from %d to %d to fit raw response byte budget",
-				budgetPageReason, info.requestedLimit, info.effectiveLimit),
+			Detail: fmt.Sprintf("%s: reduced limit from %d to %d to fit %s",
+				budgetPageReason, info.requestedLimit, info.effectiveLimit, budgetScope),
 			Total: info.requestedLimit,
 		})
 		out.Truth = &truthCopy
