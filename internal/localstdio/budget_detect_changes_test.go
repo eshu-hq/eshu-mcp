@@ -470,9 +470,7 @@ func TestDetectChangesBudgetTrimStagesFallbackAndTinyBudget(t *testing.T) {
 		envCapped.Data = dcData
 		envCapped.Truth.Reason = ""
 		res, cut, rawLen, err := RenderEnvelope(ToolDetectChanges, envCapped, RenderOptions{
-			Shape:      resultshape.Structured,
-			Compact:    true,
-			ByteBudget: 2400,
+			Shape: resultshape.Structured, Compact: true, ByteBudget: 2400,
 		})
 		if err != nil || !cut || res.IsError || rawLen > 2400 {
 			t.Fatalf("pre-capped trim = (cut=%v isErr=%v len=%d err=%v)", cut, res.IsError, rawLen, err)
@@ -481,15 +479,19 @@ func TestDetectChangesBudgetTrimStagesFallbackAndTinyBudget(t *testing.T) {
 		if sc.Truth.Reason == "" {
 			t.Fatal("expected non-empty budget note when orig reason was empty")
 		}
+		var sawSym20, sawCallers99 bool
+		for _, om := range sc.Truth.Omissions {
+			sawSym20 = sawSym20 || (om.Section == "changed_symbols" && om.Detail == "response_byte_budget" && om.Total == 20)
+			sawCallers99 = sawCallers99 || (om.Section == "changed_symbols.callers" && om.Detail == "response_byte_budget" && om.Total == 99)
+		}
+		if !sawSym20 || !sawCallers99 {
+			t.Fatalf("pre-capped omissions = %+v, want changed_symbols(20) and changed_symbols.callers(99)", sc.Truth.Omissions)
+		}
 
 		// Non-object Data returns over-budget cleanly without panic.
 		if res, cut, _, err := RenderEnvelope(ToolDetectChanges, wirecontract.ResponseEnvelope{
 			Data: strings.Repeat("x", 1500),
-		}, RenderOptions{
-			Shape:      resultshape.Structured,
-			Compact:    true,
-			ByteBudget: 400,
-		}); err != nil || !cut || !res.IsError {
+		}, RenderOptions{Shape: resultshape.Structured, Compact: true, ByteBudget: 400}); err != nil || !cut || !res.IsError {
 			t.Fatalf("non-object data = (cut=%v isErr=%v err=%v), want over-budget", cut, res.IsError, err)
 		}
 	})
