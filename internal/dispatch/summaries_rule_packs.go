@@ -239,38 +239,44 @@ func rulePackProvenance(rows []map[string]any) string {
 	return "rule_pack provenance: " + joinCapped(labels, maxSummaryRulePacks)
 }
 
-// rulePackProvenanceLabel reads one row's ProvenanceRulePack block, from
-// provenance.rule_pack, provenance.rule_pack_provenance, or from the row
-// itself. Either place may hold the block as an object, or as a plain pack
-// name with rule_pack_version and truth_level beside it. rule_pack is tried
-// first so existing payloads keep their labels; rule_pack_provenance is the
-// structured field catalog edges now emit.
+// rulePackProvenanceLabel reads one row's ProvenanceRulePack block. rule_pack
+// may be an object or a plain pack name with sibling rule_pack_version and
+// truth_level; rule_pack_provenance is accepted only as an object. Precedence
+// is provenance.rule_pack, then row.rule_pack, then
+// provenance.rule_pack_provenance, then row.rule_pack_provenance, so a flat
+// rule_pack keeps its label when a nested structured block is also present.
 func rulePackProvenanceLabel(row map[string]any) string {
-	for _, holder := range []map[string]any{mcpMapField(row, "provenance"), row} {
-		if label := rulePackHolderLabel(holder); label != "" {
+	holders := []map[string]any{mcpMapField(row, "provenance"), row}
+	for _, holder := range holders {
+		if label := rulePackFieldLabel(holder); label != "" {
+			return label
+		}
+	}
+	for _, holder := range holders {
+		if label := rulePackProvenanceFieldLabel(holder); label != "" {
 			return label
 		}
 	}
 	return ""
 }
 
-// rulePackHolderLabel reads a ProvenanceRulePack block from one holder map.
-// It prefers rule_pack, then falls back to the structured rule_pack_provenance
-// object.
-func rulePackHolderLabel(holder map[string]any) string {
+// rulePackFieldLabel reads rule_pack from one holder map as an object or as a
+// plain pack name with sibling rule_pack_version and truth_level.
+func rulePackFieldLabel(holder map[string]any) string {
 	block, isObject := holder["rule_pack"].(map[string]any)
 	if !isObject {
 		if _, isName := holder["rule_pack"].(string); isName {
 			block = holder
 		} else {
-			block = nil
+			return ""
 		}
 	}
-	if block != nil {
-		if label := formatRulePackProvenanceLabel(block, isObject); label != "" {
-			return label
-		}
-	}
+	return formatRulePackProvenanceLabel(block, isObject)
+}
+
+// rulePackProvenanceFieldLabel reads rule_pack_provenance from one holder map.
+// The field is accepted only as an object.
+func rulePackProvenanceFieldLabel(holder map[string]any) string {
 	provenance, ok := holder["rule_pack_provenance"].(map[string]any)
 	if !ok {
 		return ""
