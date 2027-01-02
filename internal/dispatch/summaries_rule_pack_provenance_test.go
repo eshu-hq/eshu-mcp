@@ -71,8 +71,9 @@ func TestRulePackProvenanceLabelShapes(t *testing.T) {
 			},
 			"rule_pack": block,
 		}, full},
-		{"only nested rule_pack_provenance", map[string]any{
-			"provenance": map[string]any{"rule_pack_provenance": block},
+		{"nested rule_pack_provenance wins over row", map[string]any{
+			"provenance":           map[string]any{"rule_pack_provenance": block},
+			"rule_pack_provenance": map[string]any{"name": "other", "version": "9.9.9", "truth_level": "heuristic"},
 		}, full},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
