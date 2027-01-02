@@ -78,11 +78,12 @@ func capObservedBlockers(blockers []exactdeadcode.BlockerRecord, limit int) []ex
 }
 
 type deadCodeBudgetCut struct {
-	budgetExceeded    bool
-	deadTrimmed       bool
-	testOnlyTrimmed   bool
-	suppressedTrimmed bool
-	origSuppressed    int
+	budgetExceeded      bool
+	deadTrimmed         bool
+	testOnlyTrimmed     bool
+	suppressedTrimmed   bool
+	suppressedPreCapped bool
+	origSuppressed      int
 }
 
 func (c deadCodeBudgetCut) any() bool {
@@ -101,8 +102,9 @@ func enforceCappedReportMaxBytes(report exactdeadcode.Report, maxBytes int) (exa
 	report.Truncated = true
 	report.Analysis.ExactnessCertified = false
 	cut := deadCodeBudgetCut{
-		budgetExceeded: true,
-		origSuppressed: len(report.Suppressed),
+		budgetExceeded:      true,
+		suppressedPreCapped: report.SuppressedTruncated,
+		origSuppressed:      len(report.Suppressed),
 	}
 	fits := func(r exactdeadcode.Report) bool {
 		b, mErr := json.Marshal(r)

@@ -245,10 +245,14 @@ func (s *Service) buildExactDeadCodeV2Response(
 			})
 		}
 		if budgetCut.suppressedTrimmed {
+			supTotal := budgetCut.origSuppressed
+			if budgetCut.suppressedPreCapped {
+				supTotal = 0
+			}
 			truth.Omissions = append(truth.Omissions, wirecontract.TruthOmission{
 				Section: "suppressed",
 				Detail:  "dead_code_report_byte_budget",
-				Total:   budgetCut.origSuppressed,
+				Total:   supTotal,
 			})
 		}
 	}

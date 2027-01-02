@@ -165,12 +165,15 @@ func TestDeadCodeV2TestOnlyGoScopeFailsClosedWithBlockersOrMissingCoverage(t *te
 		if env.Truth.Level != wirecontract.TruthLevelDerived {
 			t.Fatalf("uncovered test-only level = %q, want derived", env.Truth.Level)
 		}
+		if !strings.Contains(env.Truth.Reason, "exactdeadcode reachability") || strings.Contains(env.Truth.Reason, "heuristic SQL") {
+			t.Fatalf("uncovered test-only reason = %q, want exactdeadcode path", env.Truth.Reason)
+		}
 		data, ok := env.Data.(DeadCodeData)
 		if !ok || data.Analysis == nil || data.Analysis.ExactnessCertified {
 			t.Fatalf("uncovered test-only analysis = %+v, want ExactnessCertified=false", env.Data)
 		}
-		if len(data.Analysis.ObservedBlockers) == 0 {
-			t.Fatalf("expected missing_compiler_coverage blocker, got none")
+		if len(data.Analysis.ObservedBlockers) == 0 || data.Analysis.ObservedBlockers[0].Kind != exactdeadcode.BlockerMissingCompilerCoverage {
+			t.Fatalf("expected missing_compiler_coverage blocker, got %+v", data.Analysis.ObservedBlockers)
 		}
 	})
 
@@ -215,9 +218,15 @@ func TestDeadCodeV2TestOnlyGoScopeFailsClosedWithBlockersOrMissingCoverage(t *te
 		if env.Truth.Level != wirecontract.TruthLevelDerived {
 			t.Fatalf("blocked test-only level = %q, want derived", env.Truth.Level)
 		}
+		if !strings.Contains(env.Truth.Reason, "exactdeadcode reachability") || strings.Contains(env.Truth.Reason, "heuristic SQL") {
+			t.Fatalf("blocked test-only reason = %q, want exactdeadcode path", env.Truth.Reason)
+		}
 		data, ok := env.Data.(DeadCodeData)
 		if !ok || data.Analysis == nil || data.Analysis.ExactnessCertified {
 			t.Fatalf("blocked test-only analysis = %+v, want ExactnessCertified=false", env.Data)
+		}
+		if len(data.Analysis.ObservedBlockers) == 0 || data.Analysis.ObservedBlockers[0].Kind != exactdeadcode.BlockerReflectUsage {
+			t.Fatalf("expected reflect_usage blocker, got %+v", data.Analysis.ObservedBlockers)
 		}
 	})
 }
