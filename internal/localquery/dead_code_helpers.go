@@ -14,17 +14,33 @@ import (
 )
 
 // isGoOnlyNonEmptyScope returns true when the certified scope has at least one
-// non-test Go file and zero unsupported_exact_language blockers. Empty scopes
-// and test-only Go scopes (TotalFiles <= TestFiles) intentionally return false
-// and route through buildHeuristicDeadCodeV2Response with
-// analysis.exactness_certified = false (a conservative divergence from core's
-// CLI, which certifies 0 dead on a test-only Go scope).
-func isGoOnlyNonEmptyScope(cert exactdeadcode.Certification) bool {
-	if cert.Coverage.TotalFiles <= cert.Coverage.TestFiles {
+// indexed file, zero unsupported_exact_language blockers, and every in-scope
+// file (including test files) is Go. Empty scopes (TotalFiles == 0), mixed Go +
+// non-Go scopes, and non-Go test-only scopes return false and route through
+// buildHeuristicDeadCodeV2Response with analysis.exactness_certified = false.
+func isGoOnlyNonEmptyScope(
+	snap exactdeadcode.Snapshot,
+	scopePrefix string,
+	cert exactdeadcode.Certification,
+) bool {
+	if cert.Coverage.TotalFiles == 0 {
 		return false
 	}
 	for _, b := range cert.ObservedBlockers {
 		if b.Kind == exactdeadcode.BlockerUnsupportedExactLanguage {
+			return false
+		}
+	}
+	normScope := normalizeRelPathSimple(scopePrefix)
+	for _, f := range snap.Files {
+		p := normalizeRelPathSimple(f.Path)
+		if p == "" {
+			continue
+		}
+		if normScope != "" && p != normScope && !strings.HasPrefix(p, normScope+"/") {
+			continue
+		}
+		if !strings.EqualFold(strings.TrimSpace(f.Language), "go") && !strings.HasSuffix(strings.ToLower(p), ".go") {
 			return false
 		}
 	}
@@ -61,33 +77,95 @@ func capObservedBlockers(blockers []exactdeadcode.BlockerRecord, limit int) []ex
 	return out
 }
 
-func enforceCappedReportMaxBytes(report exactdeadcode.Report, maxBytes int) exactdeadcode.Report {
+type deadCodeBudgetCut struct {
+	budgetExceeded      bool
+	deadTrimmed         bool
+	testOnlyTrimmed     bool
+	suppressedTrimmed   bool
+	suppressedPreCapped bool
+	origSuppressed      int
+}
+
+func (c deadCodeBudgetCut) any() bool {
+	return c.budgetExceeded
+}
+
+func enforceCappedReportMaxBytes(report exactdeadcode.Report, maxBytes int) (exactdeadcode.Report, deadCodeBudgetCut) {
 	if maxBytes <= 0 {
-		return report
+		return report, deadCodeBudgetCut{}
 	}
 	encoded, err := json.Marshal(report)
 	if err != nil || len(encoded) <= maxBytes {
-		return report
+		return report, deadCodeBudgetCut{}
 	}
+
 	report.Truncated = true
 	report.Analysis.ExactnessCertified = false
-	for {
-		encoded, err = json.Marshal(report)
-		if err != nil || len(encoded) <= maxBytes {
-			return report
-		}
-		switch {
-		case len(report.Suppressed) > 0:
-			report.Suppressed = report.Suppressed[:len(report.Suppressed)-1]
-			report.SuppressedTruncated = true
-		case len(report.TestOnlyConsumers) > 0:
-			report.TestOnlyConsumers = report.TestOnlyConsumers[:len(report.TestOnlyConsumers)-1]
-		case len(report.Dead) > 0:
-			report.Dead = report.Dead[:len(report.Dead)-1]
-		default:
-			return report
+	cut := deadCodeBudgetCut{
+		budgetExceeded:      true,
+		suppressedPreCapped: report.SuppressedTruncated,
+		origSuppressed:      len(report.Suppressed),
+	}
+	fits := func(r exactdeadcode.Report) bool {
+		b, mErr := json.Marshal(r)
+		return mErr == nil && len(b) <= maxBytes
+	}
+
+	if origSup := report.Suppressed; len(origSup) > 0 {
+		report.Suppressed = origSup[:0]
+		report.SuppressedTruncated = true
+		cut.suppressedTrimmed = true
+		if fits(report) {
+			best := searchReportPrefix(len(origSup)-1, func(k int) bool {
+				report.Suppressed = origSup[:k]
+				return fits(report)
+			})
+			report.Suppressed = origSup[:best]
+			return report, cut
 		}
 	}
+
+	if origTest := report.TestOnlyConsumers; len(origTest) > 0 {
+		report.TestOnlyConsumers = origTest[:0]
+		cut.testOnlyTrimmed = true
+		if fits(report) {
+			best := searchReportPrefix(len(origTest)-1, func(k int) bool {
+				report.TestOnlyConsumers = origTest[:k]
+				return fits(report)
+			})
+			report.TestOnlyConsumers = origTest[:best]
+			return report, cut
+		}
+	}
+
+	if origDead := report.Dead; len(origDead) > 0 {
+		report.Dead = origDead[:0]
+		cut.deadTrimmed = true
+		if fits(report) {
+			best := searchReportPrefix(len(origDead)-1, func(k int) bool {
+				report.Dead = origDead[:k]
+				return fits(report)
+			})
+			report.Dead = origDead[:best]
+			return report, cut
+		}
+	}
+
+	return report, cut
+}
+
+func searchReportPrefix(hi int, fits func(int) bool) int {
+	lo, best := 1, 0
+	for lo <= hi {
+		mid := lo + (hi-lo)/2
+		if fits(mid) {
+			best = mid
+			lo = mid + 1
+		} else {
+			hi = mid - 1
+		}
+	}
+	return best
 }
 
 func isDeadCodeFreshnessFallback(state wirecontract.FreshnessState) bool {

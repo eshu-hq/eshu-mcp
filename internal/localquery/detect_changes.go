@@ -63,7 +63,7 @@ func (s *Service) detectChanges(
 	}
 
 	pageSymbols, totalSymbols, nextOff, truncated := paginateSymbols(allSymbols, normalized.Offset, normalized.Limit)
-	impacts, affectedTests, summary, evidence, err := s.buildChangeImpacts(
+	impacts, affectedTests, summary, evidence, callerTrunc, err := s.buildChangeImpacts(
 		ctx,
 		changedFiles,
 		allSymbols,
@@ -108,7 +108,17 @@ func (s *Service) detectChanges(
 		describeCallGraphBasis(eff),
 		freshnessReasonSuffix(freshness),
 	)
+	if callerTrunc.symbols > 0 {
+		reason += fmt.Sprintf("; %d symbol(s) hit max_callers_per_symbol cap", callerTrunc.symbols)
+	}
 	truth := newTruthEnvelope(ToolDetectChanges, level, basis, freshness, reason)
+	if callerTrunc.symbols > 0 {
+		truth.Omissions = append(truth.Omissions, wirecontract.TruthOmission{
+			Section: "changed_symbols.callers",
+			Detail:  "max_callers_per_symbol",
+			Total:   callerTrunc.totalCallers,
+		})
+	}
 
 	if err := codegraph.ValidateDetectChangesData(data); err != nil {
 		env, wrapped := storeErrorEnvelope(ToolDetectChanges, "validate_data", err)
@@ -219,6 +229,11 @@ func paginateSymbols(
 	return page, total, nextOff, truncated
 }
 
+type callerTruncationStats struct {
+	symbols      int
+	totalCallers int
+}
+
 func (s *Service) buildChangeImpacts(
 	ctx context.Context,
 	changedFiles []ChangedFile,
@@ -226,13 +241,14 @@ func (s *Service) buildChangeImpacts(
 	pageSymbols []localsqlite.SymbolRecord,
 	maxDepth int,
 	maxCallersPerSymbol int,
-) ([]ChangedSymbolImpact, []localsqlite.SymbolRecord, DetectChangesSummary, extractorEvidence, error) {
+) ([]ChangedSymbolImpact, []localsqlite.SymbolRecord, DetectChangesSummary, extractorEvidence, callerTruncationStats, error) {
 	impacts := make([]ChangedSymbolImpact, 0, len(pageSymbols))
 	prodCallerUIDs := make(map[string]struct{})
 	directCallerUIDs := make(map[string]struct{})
 	crossModuleUIDs := make(map[string]struct{})
 	affectedTestsMap := make(map[string]localsqlite.SymbolRecord)
 	var evidence extractorEvidence
+	var callerTrunc callerTruncationStats
 
 	exportedTouched := 0
 	for _, sym := range allSymbols {
@@ -245,7 +261,7 @@ func (s *Service) buildChangeImpacts(
 	for _, sym := range pageSymbols {
 		hits, totalCallers, err := s.reader.GetCallers(ctx, sym.UID, maxDepth, maxCallersPerSymbol, 0)
 		if err != nil {
-			return nil, nil, DetectChangesSummary{}, evidence, fmt.Errorf("callers for %s: %w", sym.UID, err)
+			return nil, nil, DetectChangesSummary{}, evidence, callerTrunc, fmt.Errorf("callers for %s: %w", sym.UID, err)
 		}
 		callers := make([]TraversalHit, 0, len(hits))
 		tests := make([]TraversalHit, 0)
@@ -267,12 +283,17 @@ func (s *Service) buildChangeImpacts(
 				crossModuleUIDs[hit.Symbol.UID] = struct{}{}
 			}
 		}
+		callersTruncated := totalCallers > len(hits)
+		if callersTruncated {
+			callerTrunc.symbols++
+			callerTrunc.totalCallers += totalCallers
+		}
 		impacts = append(impacts, ChangedSymbolImpact{
 			Symbol:           normalizeLocalCodegraphSymbol(sym),
 			Callers:          callers,
 			AffectedTests:    tests,
 			TotalCallers:     totalCallers,
-			CallersTruncated: totalCallers > len(hits),
+			CallersTruncated: callersTruncated,
 		})
 	}
 
@@ -299,7 +320,7 @@ func (s *Service) buildChangeImpacts(
 		ExportedTouched:     exportedTouched,
 		CrossModuleCallers:  len(crossModuleUIDs),
 	}
-	return impacts, affectedTests, summary, evidence, nil
+	return impacts, affectedTests, summary, evidence, callerTrunc, nil
 }
 
 func scoreChangeRisk(summary DetectChangesSummary) (string, []string) {
