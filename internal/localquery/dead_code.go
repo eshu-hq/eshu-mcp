@@ -160,29 +160,27 @@ func (s *Service) findDeadCodeV2(
 		Limit:            req.Limit,
 		Offset:           req.Offset,
 		CandidateScanCap: 0,
-		MaxBytes:         deadCodeReportMaxBytes,
+		MaxBytes:         0,
 	}
 
-	// Pre-check blocker count via CertifyScope so large uncertified repositories
-	// with thousands of blockers do not cause exactdeadcode.Evaluate's MaxBytes
-	// loop to marshal multi-megabyte blocker lists repeatedly and wipe out dead
-	// candidates. Certified scopes always have 0 blockers and take the direct
-	// SDK MaxBytes path.
-	preCert := exactdeadcode.CertifyScope(snap, evalOpts, false)
-	totalBlockers := len(preCert.ObservedBlockers)
+	// Evaluate without SDK MaxBytes so large uncertified scopes with thousands
+	// of blockers can cap ObservedBlockers before enforcing deadCodeReportMaxBytes,
+	// and so internal byte-budget cuts are distinguished cleanly from plain
+	// caller pagination (offset/limit).
+	report := exactdeadcode.Evaluate(snap, evalOpts)
+	goOnly := isGoOnlyNonEmptyScope(exactdeadcode.Certification{
+		Coverage:         report.Analysis.Coverage,
+		ObservedBlockers: report.Analysis.ObservedBlockers,
+	})
+	totalBlockers := len(report.Analysis.ObservedBlockers)
 	blockersCapped := totalBlockers > maxDeadCodeObservedBlockers
 	if blockersCapped {
-		evalOpts.MaxBytes = 0
-	}
-
-	report := exactdeadcode.Evaluate(snap, evalOpts)
-	if blockersCapped {
 		report.Analysis.ObservedBlockers = capObservedBlockers(report.Analysis.ObservedBlockers, maxDeadCodeObservedBlockers)
-		report = enforceCappedReportMaxBytes(report, deadCodeReportMaxBytes)
 	}
+	report, byteBudgetTruncated := enforceCappedReportMaxBytes(report, deadCodeReportMaxBytes)
 
-	if isGoOnlyNonEmptyScope(preCert) {
-		return s.buildExactDeadCodeV2Response(req, scopePrefix, excluded, parsedFields, freshness, snap, report, blockersCapped, totalBlockers)
+	if goOnly {
+		return s.buildExactDeadCodeV2Response(req, scopePrefix, excluded, parsedFields, freshness, snap, report, byteBudgetTruncated, blockersCapped, totalBlockers)
 	}
 	return s.buildHeuristicDeadCodeV2Response(ctx, req, scopePrefix, excluded, parsedFields, freshness, status, report, blockersCapped, totalBlockers)
 }
@@ -195,6 +193,7 @@ func (s *Service) buildExactDeadCodeV2Response(
 	freshness wirecontract.TruthFreshness,
 	snap exactdeadcode.Snapshot,
 	report exactdeadcode.Report,
+	byteBudgetTruncated bool,
 	blockersCapped bool,
 	totalBlockers int,
 ) (wirecontract.ResponseEnvelope, bool, error) {
@@ -214,6 +213,9 @@ func (s *Service) buildExactDeadCodeV2Response(
 	case isDeadCodeFreshnessFallback(freshness.State):
 		level = wirecontract.TruthLevelFallback
 		analysis.ExactnessCertified = false
+	case byteBudgetTruncated:
+		level = wirecontract.TruthLevelPartial
+		analysis.ExactnessCertified = false
 	case certifiedExact:
 		level = wirecontract.TruthLevelExact
 		analysis.ExactnessCertified = true
@@ -225,6 +227,14 @@ func (s *Service) buildExactDeadCodeV2Response(
 	basis := mapExactDeadCodeBasis(report.Truth.Basis)
 	reason := buildExactDeadCodeReason(level, report.Truth.Reason, truncated, req.Offset, freshness)
 	truth := newTruthEnvelope(ToolFindDeadCode, level, basis, freshness, reason)
+	if byteBudgetTruncated {
+		truth.Truncated = true
+		truth.Omissions = append(truth.Omissions, wirecontract.TruthOmission{
+			Section: "items",
+			Detail:  "dead_code_report_byte_budget",
+			Total:   total,
+		})
+	}
 	if blockersCapped {
 		truth.Omissions = append(truth.Omissions, wirecontract.TruthOmission{
 			Section: "analysis.observed_blockers",

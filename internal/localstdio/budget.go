@@ -65,16 +65,25 @@ func RenderEnvelope(toolName string, env wirecontract.ResponseEnvelope, opts Ren
 		return result, false, rawLen, nil
 	}
 
-	if toolName == ToolGetRepoMap {
+	switch toolName {
+	case ToolGetRepoMap:
 		if trimmed, trimmedLen, ok, trimErr := trimRepoMapEnvelope(env, opts); trimErr != nil {
 			return ToolResult{}, true, 0, fmt.Errorf("trim tool result for %s: %w", toolName, trimErr)
 		} else if ok {
 			return trimmed, true, trimmedLen, nil
 		}
-	} else if trimmed, trimmedLen, ok, trimErr := trimListEnvelope(toolName, env, opts); trimErr != nil {
-		return ToolResult{}, true, 0, fmt.Errorf("trim tool result for %s: %w", toolName, trimErr)
-	} else if ok {
-		return trimmed, true, trimmedLen, nil
+	case ToolDetectChanges:
+		if trimmed, trimmedLen, ok, trimErr := trimDetectChangesEnvelope(env, opts); trimErr != nil {
+			return ToolResult{}, true, 0, fmt.Errorf("trim tool result for %s: %w", toolName, trimErr)
+		} else if ok {
+			return trimmed, true, trimmedLen, nil
+		}
+	default:
+		if trimmed, trimmedLen, ok, trimErr := trimListEnvelope(toolName, env, opts); trimErr != nil {
+			return ToolResult{}, true, 0, fmt.Errorf("trim tool result for %s: %w", toolName, trimErr)
+		} else if ok {
+			return trimmed, true, trimmedLen, nil
+		}
 	}
 
 	errEnv := overBudgetEnvelope(toolName, env, opts.ByteBudget, rawLen)

@@ -14,13 +14,12 @@ import (
 )
 
 // isGoOnlyNonEmptyScope returns true when the certified scope has at least one
-// non-test Go file and zero unsupported_exact_language blockers. Empty scopes
-// and test-only Go scopes (TotalFiles <= TestFiles) intentionally return false
-// and route through buildHeuristicDeadCodeV2Response with
-// analysis.exactness_certified = false (a conservative divergence from core's
-// CLI, which certifies 0 dead on a test-only Go scope).
+// indexed Go file (including test-only Go scopes) and zero
+// unsupported_exact_language blockers. Empty scopes (TotalFiles == 0) and
+// mixed Go + non-Go scopes return false and route through
+// buildHeuristicDeadCodeV2Response with analysis.exactness_certified = false.
 func isGoOnlyNonEmptyScope(cert exactdeadcode.Certification) bool {
-	if cert.Coverage.TotalFiles <= cert.Coverage.TestFiles {
+	if cert.Coverage.TotalFiles == 0 {
 		return false
 	}
 	for _, b := range cert.ObservedBlockers {
@@ -61,20 +60,20 @@ func capObservedBlockers(blockers []exactdeadcode.BlockerRecord, limit int) []ex
 	return out
 }
 
-func enforceCappedReportMaxBytes(report exactdeadcode.Report, maxBytes int) exactdeadcode.Report {
+func enforceCappedReportMaxBytes(report exactdeadcode.Report, maxBytes int) (exactdeadcode.Report, bool) {
 	if maxBytes <= 0 {
-		return report
+		return report, false
 	}
 	encoded, err := json.Marshal(report)
 	if err != nil || len(encoded) <= maxBytes {
-		return report
+		return report, false
 	}
 	report.Truncated = true
 	report.Analysis.ExactnessCertified = false
 	for {
 		encoded, err = json.Marshal(report)
 		if err != nil || len(encoded) <= maxBytes {
-			return report
+			return report, true
 		}
 		switch {
 		case len(report.Suppressed) > 0:
@@ -85,7 +84,7 @@ func enforceCappedReportMaxBytes(report exactdeadcode.Report, maxBytes int) exac
 		case len(report.Dead) > 0:
 			report.Dead = report.Dead[:len(report.Dead)-1]
 		default:
-			return report
+			return report, true
 		}
 	}
 }

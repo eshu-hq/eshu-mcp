@@ -16,6 +16,7 @@ import (
 
 	"github.com/eshu-hq/eshu-mcp/internal/localsqlite"
 	"github.com/eshu-hq/eshu-sdk/wirecontract"
+	"github.com/eshu-hq/eshu-sdk/wirecontract/codegraph"
 )
 
 func TestParseUnifiedDiffAndUntracked(t *testing.T) {
@@ -335,5 +336,99 @@ func TestDetectChangesClassifiesSyntheticFileTestCallerAsAffectedTest(t *testing
 	}
 	if len(data.ChangedSymbols[0].AffectedTests) != 1 || data.ChangedSymbols[0].AffectedTests[0].Symbol.UID != "file:src/foo.test.ts" {
 		t.Fatalf("changed_symbols[0].AffectedTests = %+v, want file:src/foo.test.ts", data.ChangedSymbols[0].AffectedTests)
+	}
+}
+
+type cappedCallersReader struct {
+	*stubReader
+	callerTotals map[string]int
+}
+
+func (r *cappedCallersReader) GetCallers(_ context.Context, uid string, _, limit, _ int) ([]localsqlite.TraversalHit, int, error) {
+	hits := r.callers[uid]
+	total := len(hits)
+	if override, ok := r.callerTotals[uid]; ok && override > total {
+		total = override
+	}
+	if limit > 0 && len(hits) > limit {
+		hits = hits[:limit]
+	}
+	return hits, total, nil
+}
+
+func TestDetectChangesPerSymbolCallerTruncationEmitsTruthOmission(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+
+	symA := localsqlite.SymbolRecord{
+		UID: "pkg/core/a.go:function:Alpha", Path: "pkg/core/a.go", Name: "Alpha",
+		Qualified: "pkg/core.Alpha", Kind: "function", Language: "go", Extractor: localsqlite.ExtractorGoAST,
+		Exported: true, StartLine: 1, EndLine: 10, ModulePath: "pkg/core",
+	}
+	symB := localsqlite.SymbolRecord{
+		UID: "pkg/core/a.go:function:Beta", Path: "pkg/core/a.go", Name: "Beta",
+		Qualified: "pkg/core.Beta", Kind: "function", Language: "go", Extractor: localsqlite.ExtractorGoAST,
+		Exported: true, StartLine: 12, EndLine: 20, ModulePath: "pkg/core",
+	}
+	symC := localsqlite.SymbolRecord{
+		UID: "pkg/core/a.go:function:Gamma", Path: "pkg/core/a.go", Name: "Gamma",
+		Qualified: "pkg/core.Gamma", Kind: "function", Language: "go", Extractor: localsqlite.ExtractorGoAST,
+		Exported: false, StartLine: 22, EndLine: 30, ModulePath: "pkg/core",
+	}
+	callerHit := func(name string) localsqlite.TraversalHit {
+		return localsqlite.TraversalHit{
+			Symbol: localsqlite.SymbolRecord{
+				UID: "pkg/api/h.go:function:" + name, Path: "pkg/api/h.go", Name: name,
+				Qualified: "pkg/api." + name, Kind: "function", Language: "go", Extractor: localsqlite.ExtractorGoAST,
+				StartLine: 1, EndLine: 5, ModulePath: "pkg/api",
+			},
+			Depth: 1, ResolutionMethod: localsqlite.ResolutionImportBinding, CallLine: 3,
+		}
+	}
+
+	reader := &cappedCallersReader{
+		stubReader: &stubReader{
+			worktreeRoot: "/repo",
+			status:       localsqlite.IndexStatus{Store: "sqlite", Extractors: []string{localsqlite.ExtractorGoAST}},
+			freshness:    localsqlite.FreshnessReport{State: "fresh"},
+			symbols:      []localsqlite.SymbolRecord{symA, symB, symC},
+			callers: map[string][]localsqlite.TraversalHit{
+				symA.UID: {callerHit("C1"), callerHit("C2")},
+				symB.UID: {callerHit("C3")},
+				symC.UID: {callerHit("C4")},
+			},
+		},
+		callerTotals: map[string]int{
+			symA.UID: 25,
+			symB.UID: 18,
+			symC.UID: 1, // not truncated
+		},
+	}
+	gitRunner := func(_ context.Context, _ string, _ ...string) ([]byte, error) {
+		return []byte("diff --git a/pkg/core/a.go b/pkg/core/a.go\n--- a/pkg/core/a.go\n+++ b/pkg/core/a.go\n@@ -1,30 +1,30 @@\n"), nil
+	}
+
+	svc := NewService(reader, WithGitRunner(gitRunner))
+	env, err := svc.DetectChanges(ctx, DetectChangesRequest{
+		BaseRef:             "HEAD",
+		MaxCallersPerSymbol: 2,
+	})
+	if err != nil || env.Error != nil {
+		t.Fatalf("DetectChanges = (%+v, %v)", env, err)
+	}
+	if err := codegraph.ValidateDetectChangesTruth(env.Truth, StoreKindSQLite); err != nil {
+		t.Fatalf("ValidateDetectChangesTruth failed: %v", err)
+	}
+	if !strings.Contains(env.Truth.Reason, "2 symbol(s) hit max_callers_per_symbol cap") {
+		t.Fatalf("truth.reason = %q, want cap note for 2 symbols", env.Truth.Reason)
+	}
+	var found bool
+	for _, om := range env.Truth.Omissions {
+		if om.Section == "changed_symbols.callers" && om.Detail == "max_callers_per_symbol" && om.Total == 43 {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("truth.omissions = %+v, want {Section:changed_symbols.callers Detail:max_callers_per_symbol Total:43}", env.Truth.Omissions)
 	}
 }

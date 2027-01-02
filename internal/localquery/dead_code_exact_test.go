@@ -173,7 +173,7 @@ func TestDeadCodeV2FreshnessAndPaginationMatrix(t *testing.T) {
 		}
 	})
 
-	t.Run("test-only Go scope takes heuristic path with exactness_certified=false", func(t *testing.T) {
+	t.Run("covered test-only Go scope certifies exact with 0 dead matching CLI parity", func(t *testing.T) {
 		svc := NewService(store, WithWorktreeRoot(wtRoot))
 		env, execErr := svc.Execute(ctx, ToolFindDeadCode, map[string]any{
 			"scope_prefix": "svc/internal/clean/clean_test.go",
@@ -182,18 +182,21 @@ func TestDeadCodeV2FreshnessAndPaginationMatrix(t *testing.T) {
 		if execErr != nil || env.Error != nil {
 			t.Fatalf("test-only Go scope = (%+v, %v)", env, execErr)
 		}
-		if env.Truth.Level != wirecontract.TruthLevelDerived {
-			t.Fatalf("test-only Go scope level = %q, want derived (reason=%q)", env.Truth.Level, env.Truth.Reason)
+		if env.Truth.Level != wirecontract.TruthLevelExact {
+			t.Fatalf("test-only Go scope level = %q, want exact (reason=%q)", env.Truth.Level, env.Truth.Reason)
 		}
-		if !strings.Contains(env.Truth.Reason, "heuristic SQL") {
-			t.Errorf("test-only Go scope reason should report heuristic SQL: %q", env.Truth.Reason)
+		if !strings.Contains(env.Truth.Reason, "exactdeadcode reachability") {
+			t.Errorf("test-only Go scope reason should report exactdeadcode reachability: %q", env.Truth.Reason)
 		}
 		data, ok := env.Data.(DeadCodeData)
 		if !ok || data.Analysis == nil {
 			t.Fatalf("test-only Go scope data = %+v, want DeadCodeData with analysis", env.Data)
 		}
-		if data.Analysis.ExactnessCertified {
-			t.Fatalf("test-only Go scope must clear exactness_certified on heuristic path: %+v", data.Analysis)
+		if !data.Analysis.ExactnessCertified {
+			t.Fatalf("covered test-only Go scope must certify exactness_certified=true: %+v", data.Analysis)
+		}
+		if data.Total != 0 || len(data.Items) != 0 {
+			t.Fatalf("covered test-only Go scope items = %+v (total=%d), want 0 dead symbols", data.Items, data.Total)
 		}
 	})
 }
