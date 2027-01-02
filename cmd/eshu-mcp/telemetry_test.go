@@ -4,16 +4,22 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/eshu-hq/eshu-mcp/internal/readcontract"
+	"github.com/eshu-hq/eshu-mcp/internal/telemetry"
+	sdkotel "github.com/eshu-hq/eshu-sdk/otel"
+	"github.com/prometheus/client_golang/prometheus"
 )
 
 func TestReadyzProbeCacheTTLAndCoalescing(t *testing.T) {
@@ -236,4 +242,110 @@ func TestWireServerIsolatedRuntimeCleanup(t *testing.T) {
 	// Cleanup must be safe and idempotent.
 	cleanup()
 	cleanup()
+}
+
+type failingMetricsCollector struct {
+	err error
+}
+
+func (c failingMetricsCollector) Describe(ch chan<- *prometheus.Desc) {
+	ch <- prometheus.NewDesc("test_wiring_failing_collector", "always fails", nil, nil)
+}
+
+func (c failingMetricsCollector) Collect(ch chan<- prometheus.Metric) {
+	ch <- prometheus.NewInvalidMetric(
+		prometheus.NewDesc("test_wiring_failing_collector", "always fails", nil, nil),
+		c.err,
+	)
+}
+
+func TestHTTPMetricsWiringExposesGoMemLimitAndSurvivesGatherError(t *testing.T) {
+	t.Parallel()
+
+	var logBuf bytes.Buffer
+	rt, err := telemetry.BootstrapHTTP(context.Background(), "0.2.0-test", &logBuf, func(cfg *sdkotel.ServiceConfig) {
+		cfg.DisableGlobalProviders = true
+		cfg.DisableRuntimeCollectors = true
+		cfg.OTLPEndpoint = ""
+	})
+	if err != nil {
+		t.Fatalf("BootstrapHTTP: %v", err)
+	}
+	defer shutdownTelemetry(context.Background(), rt, rt.Logger)
+
+	getenv := e2eEnvGetter(map[string]string{"ESHU_API_KEY": "deploy-key"})
+	_, server, extra, cleanup, err := wireServerWithRuntime([]string{"--core-base-url", "https://core:8443"}, getenv, rt.Logger, rt)
+	if err != nil {
+		t.Fatalf("wireServerWithRuntime: %v", err)
+	}
+	defer cleanup()
+	handler := server.Handler(extra)
+
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("baseline GET /metrics = %d, want 200", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		sdkotel.DefaultGoMemLimitMetricName + `{`,
+		sdkotel.DefaultGatherErrorMetricName + `{`,
+		`service_name="mcp-server"`,
+		`service_namespace="eshu"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("baseline /metrics missing %q:\n%s", want, body)
+		}
+	}
+
+	if err := rt.Registry.Register(failingMetricsCollector{err: errors.New("broken wiring collector")}); err != nil {
+		t.Fatalf("Registry.Register: %v", err)
+	}
+
+	logBuf.Reset()
+	partialRec := httptest.NewRecorder()
+	handler.ServeHTTP(partialRec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if partialRec.Code != http.StatusOK {
+		t.Fatalf("partial GET /metrics = %d, want 200 (ContinueOnError)", partialRec.Code)
+	}
+	if !strings.Contains(partialRec.Body.String(), sdkotel.DefaultGoMemLimitMetricName+`{`) {
+		t.Fatalf("partial /metrics dropped %s:\n%s", sdkotel.DefaultGoMemLimitMetricName, partialRec.Body.String())
+	}
+
+	var foundGatherEvent bool
+	for _, line := range strings.Split(strings.TrimSpace(logBuf.String()), "\n") {
+		if line == "" {
+			continue
+		}
+		var entry map[string]any
+		if err := json.Unmarshal([]byte(line), &entry); err != nil {
+			t.Fatalf("invalid JSON log line %q: %v", line, err)
+		}
+		if entry["event_name"] == sdkotel.EventMetricsGatherFailed {
+			foundGatherEvent = true
+			errText, ok := entry["error"].(string)
+			if !ok || !strings.Contains(errText, "broken wiring collector") {
+				t.Errorf("gather failure log error = %v, want broken wiring collector", entry["error"])
+			}
+		}
+	}
+	if !foundGatherEvent {
+		t.Fatalf("expected %s structured log entry, got:\n%s", sdkotel.EventMetricsGatherFailed, logBuf.String())
+	}
+
+	nextRec := httptest.NewRecorder()
+	handler.ServeHTTP(nextRec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if nextRec.Code != http.StatusOK {
+		t.Fatalf("second partial GET /metrics = %d, want 200", nextRec.Code)
+	}
+	var sawIncremented bool
+	for _, line := range strings.Split(nextRec.Body.String(), "\n") {
+		if strings.HasPrefix(line, sdkotel.DefaultGatherErrorMetricName+"{") && strings.HasSuffix(line, "} 1") {
+			sawIncremented = true
+			break
+		}
+	}
+	if !sawIncremented {
+		t.Fatalf("second scrape missing incremented %s = 1:\n%s", sdkotel.DefaultGatherErrorMetricName, nextRec.Body.String())
+	}
 }

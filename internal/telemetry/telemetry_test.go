@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"time"
 
 	sdkotel "github.com/eshu-hq/eshu-sdk/otel"
+	"github.com/prometheus/client_golang/prometheus"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 )
@@ -87,6 +89,8 @@ func TestMetricsPrometheusNamesAndClosedVocabulary(t *testing.T) {
 		`eshu_dp_mcp_streamable_sessions_evicted_total{`,
 		`eshu_dp_mcp_admission_decisions_total{`,
 		`eshu_dp_mcp_transport_auth_denied_total{`,
+		sdkotel.DefaultGoMemLimitMetricName + `{`,
+		sdkotel.DefaultGatherErrorMetricName + `{`,
 		`service_name="mcp-server"`,
 		`service_namespace="eshu"`,
 	} {
@@ -182,19 +186,40 @@ func TestWrapHTTPHandlerFilterAndFlusherPreservation(t *testing.T) {
 		mux.HandleFunc("GET "+p, func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusOK)
 		})
+		mux.HandleFunc("HEAD "+p, func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusOK)
+		})
 	}
+	mux.HandleFunc("POST /health", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusMethodNotAllowed)
+	})
 
 	wrapped := WrapHTTPHandler(mux, tp, nil)
 
-	for _, p := range []string{"/health", "/healthz", "/readyz", "/metrics"} {
+	for _, tc := range []struct {
+		method   string
+		path     string
+		wantCode int
+	}{
+		{http.MethodGet, "/health", http.StatusOK},
+		{http.MethodHead, "/health", http.StatusOK},
+		{http.MethodGet, "/healthz", http.StatusOK},
+		{http.MethodHead, "/healthz", http.StatusOK},
+		{http.MethodGet, "/readyz", http.StatusOK},
+		{http.MethodHead, "/readyz", http.StatusOK},
+		{http.MethodGet, "/metrics", http.StatusOK},
+		{http.MethodHead, "/metrics", http.StatusOK},
+		{http.MethodGet, "http://example.com//health", http.StatusTemporaryRedirect},
+		{http.MethodGet, "http://example.com/readyz/", http.StatusNotFound},
+	} {
 		rr := httptest.NewRecorder()
-		wrapped.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, p, nil))
-		if rr.Code != http.StatusOK {
-			t.Fatalf("GET %s = %d, want 200", p, rr.Code)
+		wrapped.ServeHTTP(rr, httptest.NewRequest(tc.method, tc.path, nil))
+		if rr.Code != tc.wantCode {
+			t.Fatalf("%s %s = %d, want %d", tc.method, tc.path, rr.Code, tc.wantCode)
 		}
 	}
 	if got := len(rec.Ended()); got != 0 {
-		t.Fatalf("excluded endpoints produced %d spans, want 0", got)
+		t.Fatalf("excluded probe/scrape requests produced %d spans, want 0", got)
 	}
 
 	sseRec := httptest.NewRecorder()
@@ -202,11 +227,21 @@ func TestWrapHTTPHandlerFilterAndFlusherPreservation(t *testing.T) {
 	if sseRec.Code != http.StatusOK || !flushed || !sseRec.Flushed {
 		t.Fatalf("GET /sse failed flusher check: code=%d flushed=%v rec.Flushed=%v", sseRec.Code, flushed, sseRec.Flushed)
 	}
-	if got := len(rec.Ended()); got != 1 {
-		t.Fatalf("GET /sse produced %d spans, want 1", got)
+	postHealthRec := httptest.NewRecorder()
+	wrapped.ServeHTTP(postHealthRec, httptest.NewRequest(http.MethodPost, "/health", nil))
+	if postHealthRec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("POST /health = %d, want 405", postHealthRec.Code)
 	}
-	if name := rec.Ended()[0].Name(); name != "GET /sse" {
-		t.Errorf("span name = %q, want %q", name, "GET /sse")
+
+	ended := rec.Ended()
+	if got := len(ended); got != 2 {
+		t.Fatalf("traced requests produced %d spans, want 2", got)
+	}
+	if name := ended[0].Name(); name != "GET /sse" {
+		t.Errorf("span[0] name = %q, want %q", name, "GET /sse")
+	}
+	if name := ended[1].Name(); name != "POST other" {
+		t.Errorf("span[1] name = %q, want %q", name, "POST other")
 	}
 }
 
@@ -290,9 +325,6 @@ func TestNilMetricsSafeNoOp(t *testing.T) {
 	if _, err := NewMetrics(nil); err != nil {
 		t.Errorf("NewMetrics(nil) = %v, want nil", err)
 	}
-	if ShouldTraceHTTPRequest(nil) {
-		t.Error("ShouldTraceHTTPRequest(nil) = true, want false")
-	}
 	if BoundedHTTPPath("/arbitrary/user/path") != "other" {
 		t.Errorf("BoundedHTTPPath arbitrary = %q, want other", BoundedHTTPPath("/arbitrary/user/path"))
 	}
@@ -342,4 +374,114 @@ func TestNilMetricsSafeNoOp(t *testing.T) {
 	if rr.Code != http.StatusOK {
 		t.Errorf("WrapHTTPHandler POST /mcp = %d, want 200", rr.Code)
 	}
+}
+
+type failingGatherCollector struct {
+	err error
+}
+
+func (c failingGatherCollector) Describe(ch chan<- *prometheus.Desc) {
+	ch <- prometheus.NewDesc("test_mcp_failing_collector", "synthetic failing collector", nil, nil)
+}
+
+func (c failingGatherCollector) Collect(ch chan<- prometheus.Metric) {
+	ch <- prometheus.NewInvalidMetric(
+		prometheus.NewDesc("test_mcp_failing_collector", "synthetic failing collector", nil, nil),
+		c.err,
+	)
+}
+
+func TestBootstrapHTTPGoMemLimitAndContinueOnErrorPartialScrape(t *testing.T) {
+	t.Parallel()
+
+	var logBuf bytes.Buffer
+	rt, err := BootstrapHTTP(context.Background(), "0.2.0-test", &logBuf, func(cfg *sdkotel.ServiceConfig) {
+		cfg.DisableGlobalProviders = true
+		cfg.DisableRuntimeCollectors = true
+		cfg.OTLPEndpoint = ""
+	})
+	if err != nil {
+		t.Fatalf("BootstrapHTTP: %v", err)
+	}
+	defer func() {
+		if err := rt.Shutdown(context.Background()); err != nil {
+			t.Errorf("Shutdown: %v", err)
+		}
+	}()
+
+	m, err := NewMetrics(rt.MeterProvider)
+	if err != nil {
+		t.Fatalf("NewMetrics: %v", err)
+	}
+	m.RecordToolCall(context.Background(), "find_code", "ok", 10*time.Millisecond)
+
+	// Baseline scrape exposes eshu_dp_gomemlimit_bytes and zero-initialized gather error counter.
+	baseRec := httptest.NewRecorder()
+	rt.MetricsHandler().ServeHTTP(baseRec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if baseRec.Code != http.StatusOK {
+		t.Fatalf("baseline GET /metrics = %d, want 200", baseRec.Code)
+	}
+	baseBody := baseRec.Body.String()
+	for _, want := range []string{
+		sdkotel.DefaultGoMemLimitMetricName + `{`,
+		sdkotel.DefaultGatherErrorMetricName + `{`,
+		`eshu_dp_mcp_tool_calls_total{`,
+		`service_name="mcp-server"`,
+		`service_namespace="eshu"`,
+	} {
+		if !strings.Contains(baseBody, want) {
+			t.Fatalf("baseline /metrics missing %q:\n%s", want, baseBody)
+		}
+	}
+
+	// Register a failing Prometheus collector and verify ContinueOnError serves surviving series.
+	if err := rt.Registry.Register(failingGatherCollector{err: errors.New("synthetic gather failure")}); err != nil {
+		t.Fatalf("Registry.Register: %v", err)
+	}
+
+	partialRec := httptest.NewRecorder()
+	rt.MetricsHandler().ServeHTTP(partialRec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if partialRec.Code != http.StatusOK {
+		t.Fatalf("partial GET /metrics = %d, want 200 (ContinueOnError)", partialRec.Code)
+	}
+	partialBody := partialRec.Body.String()
+	for _, want := range []string{
+		sdkotel.DefaultGoMemLimitMetricName + `{`,
+		`eshu_dp_mcp_tool_calls_total{`,
+	} {
+		if !strings.Contains(partialBody, want) {
+			t.Fatalf("partial /metrics dropped surviving series %q:\n%s", want, partialBody)
+		}
+	}
+
+	var logEntry map[string]any
+	if err := json.Unmarshal(bytes.TrimSpace(logBuf.Bytes()), &logEntry); err != nil {
+		t.Fatalf("unmarshal gather error log: %v\nraw: %s", err, logBuf.String())
+	}
+	if logEntry["event_name"] != sdkotel.EventMetricsGatherFailed {
+		t.Errorf("log event_name = %v, want %q", logEntry["event_name"], sdkotel.EventMetricsGatherFailed)
+	}
+	errText, ok := logEntry["error"].(string)
+	if !ok || !strings.Contains(errText, "synthetic gather failure") {
+		t.Errorf("log error = %v, want synthetic gather failure", logEntry["error"])
+	}
+
+	// Second scrape observes the incremented gather error counter.
+	nextRec := httptest.NewRecorder()
+	rt.MetricsHandler().ServeHTTP(nextRec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	if nextRec.Code != http.StatusOK {
+		t.Fatalf("second partial GET /metrics = %d, want 200", nextRec.Code)
+	}
+	if !hasMetricSeriesWithValue(nextRec.Body.String(), sdkotel.DefaultGatherErrorMetricName+"{", "} 1") {
+		t.Fatalf("second scrape missing incremented %s = 1:\n%s", sdkotel.DefaultGatherErrorMetricName, nextRec.Body.String())
+	}
+}
+
+func hasMetricSeriesWithValue(body, prefix, suffix string) bool {
+	for _, line := range strings.Split(body, "\n") {
+		if strings.HasPrefix(line, prefix) && strings.HasSuffix(line, suffix) {
+			return true
+		}
+	}
+	return false
 }
