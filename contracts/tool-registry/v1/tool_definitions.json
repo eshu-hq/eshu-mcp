@@ -13544,11 +13544,11 @@
             "type": "integer"
           },
           "source": {
-            "description": "Optional pack source filter (for example bundled or external).",
+            "description": "Optional pack source filter (for example embedded, bundled, or external).",
             "type": "string"
           },
           "status": {
-            "description": "Optional lifecycle status filter (for example active or decommissioned).",
+            "description": "Optional lifecycle status filter (for example active, retired, or decommissioned).",
             "type": "string"
           }
         },
@@ -13608,6 +13608,18 @@
                     },
                     "provenance_prefix": {
                       "type": "string"
+                    },
+                    "registered_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "retired_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "source": {
                       "type": "string"
@@ -13748,6 +13760,18 @@
               },
               "readiness_phase": {
                 "type": "string"
+              },
+              "registered_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "retired_at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "rule_count": {
                 "type": "integer"

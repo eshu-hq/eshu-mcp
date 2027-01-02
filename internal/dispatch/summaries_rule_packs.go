@@ -239,38 +239,71 @@ func rulePackProvenance(rows []map[string]any) string {
 	return "rule_pack provenance: " + joinCapped(labels, maxSummaryRulePacks)
 }
 
-// rulePackProvenanceLabel reads one row's ProvenanceRulePack block, from
-// provenance.rule_pack or from the row itself. Either place may hold the block
-// as an object, or as a plain pack name with rule_pack_version and truth_level
-// beside it.
+// rulePackProvenanceLabel reads one row's ProvenanceRulePack block. rule_pack
+// may be an object or a plain pack name with sibling rule_pack_version and
+// truth_level; rule_pack_provenance is accepted only as an object. Precedence
+// is provenance.rule_pack, then row.rule_pack, then
+// provenance.rule_pack_provenance, then row.rule_pack_provenance, so a flat
+// rule_pack keeps its label when a nested structured block is also present.
 func rulePackProvenanceLabel(row map[string]any) string {
-	for _, holder := range []map[string]any{mcpMapField(row, "provenance"), row} {
-		block, isObject := holder["rule_pack"].(map[string]any)
-		if !isObject {
-			if _, isName := holder["rule_pack"].(string); !isName {
-				continue
-			}
-			block = holder
+	holders := []map[string]any{mcpMapField(row, "provenance"), row}
+	for _, holder := range holders {
+		if label := rulePackFieldLabel(holder); label != "" {
+			return label
 		}
-		name := stringVal(block, "name")
-		if !isObject || name == "" {
-			// A flat holder's own name belongs to the row, not to the pack.
-			name = stringVal(block, "rule_pack")
+	}
+	for _, holder := range holders {
+		if label := rulePackProvenanceFieldLabel(holder); label != "" {
+			return label
 		}
-		version := stringVal(block, "rule_pack_version")
-		if isObject && version == "" {
-			version = stringVal(block, "version")
-		}
-		label := rulePackLabel(name, version)
-		if label == "" {
-			continue
-		}
-		if truth := stringVal(block, "truth_level"); truth != "" {
-			label += " (" + clampField(truth) + ")"
-		}
-		return label
 	}
 	return ""
+}
+
+// rulePackFieldLabel reads rule_pack from one holder map as an object or as a
+// plain pack name with sibling rule_pack_version and truth_level.
+func rulePackFieldLabel(holder map[string]any) string {
+	block, isObject := holder["rule_pack"].(map[string]any)
+	if !isObject {
+		if _, isName := holder["rule_pack"].(string); isName {
+			block = holder
+		} else {
+			return ""
+		}
+	}
+	return formatRulePackProvenanceLabel(block, isObject)
+}
+
+// rulePackProvenanceFieldLabel reads rule_pack_provenance from one holder map.
+// The field is accepted only as an object.
+func rulePackProvenanceFieldLabel(holder map[string]any) string {
+	provenance, ok := holder["rule_pack_provenance"].(map[string]any)
+	if !ok {
+		return ""
+	}
+	return formatRulePackProvenanceLabel(provenance, true)
+}
+
+// formatRulePackProvenanceLabel renders name@version (truth_level) from a
+// ProvenanceRulePack object or from a flat holder whose pack name lives in
+// rule_pack. A flat holder's own name and version belong to the row.
+func formatRulePackProvenanceLabel(block map[string]any, isObject bool) string {
+	name := stringVal(block, "name")
+	if !isObject || name == "" {
+		name = stringVal(block, "rule_pack")
+	}
+	version := stringVal(block, "rule_pack_version")
+	if isObject && version == "" {
+		version = stringVal(block, "version")
+	}
+	label := rulePackLabel(name, version)
+	if label == "" {
+		return ""
+	}
+	if truth := stringVal(block, "truth_level"); truth != "" {
+		label += " (" + clampField(truth) + ")"
+	}
+	return label
 }
 
 // storyRelationshipRows returns the relationship rows of a service, workload,

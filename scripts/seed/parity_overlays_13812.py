@@ -49,6 +49,8 @@ RULE_PACK_SUMMARY_PROPERTIES = {
     "name": {"type": "string"},
     "pack_digest": {"type": "string"},
     "provenance_prefix": {"type": "string"},
+    "registered_at": _NULLABLE_STRING,
+    "retired_at": _NULLABLE_STRING,
     "source": {"type": "string"},
     "status": {"type": "string"},
     "updated_at": _NULLABLE_STRING,
@@ -110,11 +112,11 @@ DEFINITIONS = {
                     "type": "integer",
                 },
                 "source": {
-                    "description": "Optional pack source filter (for example bundled or external).",
+                    "description": "Optional pack source filter (for example embedded, bundled, or external).",
                     "type": "string",
                 },
                 "status": {
-                    "description": "Optional lifecycle status filter (for example active or decommissioned).",
+                    "description": "Optional lifecycle status filter (for example active, retired, or decommissioned).",
                     "type": "string",
                 },
             },
