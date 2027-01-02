@@ -44,6 +44,27 @@ func TestRulePackProvenanceLabelShapes(t *testing.T) {
 			"provenance": map[string]any{"rule_pack": map[string]any{}}, "rule_pack": block,
 		}, full},
 		{"provenance that is not an object", map[string]any{"provenance": "reducer", "rule_pack": block}, full},
+		{"row rule_pack_provenance object", map[string]any{"rule_pack_provenance": block}, full},
+		{"nested rule_pack_provenance object", map[string]any{
+			"provenance": map[string]any{"rule_pack_provenance": block},
+		}, full},
+		{"rule_pack_provenance alias keys", map[string]any{"rule_pack_provenance": map[string]any{
+			"rule_pack": "s3_logs_to", "rule_pack_version": "1.2.0", "truth_level": "exact",
+		}}, full},
+		{"rule_pack_provenance ignores the row's own name and version", map[string]any{
+			"rule_pack_provenance": map[string]any{"name": "s3_logs_to"},
+			"name":                 "bucket-a", "version": "9",
+		}, "s3_logs_to"},
+		{"null rule_pack_provenance", map[string]any{"rule_pack_provenance": nil}, ""},
+		{"non-object rule_pack_provenance", map[string]any{"rule_pack_provenance": "s3_logs_to"}, ""},
+		{"empty nested rule_pack falls back to row rule_pack_provenance", map[string]any{
+			"provenance":           map[string]any{"rule_pack": map[string]any{}},
+			"rule_pack_provenance": block,
+		}, full},
+		{"existing rule_pack wins over rule_pack_provenance", map[string]any{
+			"rule_pack":            block,
+			"rule_pack_provenance": map[string]any{"name": "other", "version": "9.9.9", "truth_level": "heuristic"},
+		}, full},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -121,6 +142,20 @@ func TestSummariesHighlightRulePackProvenance(t *testing.T) {
 			present: object{"verb": "LOGS_TO", "edges": []any{packRow, plainRow}, "next_cursor": "c"},
 			base:    "relationship edges (verb: LOGS_TO); 1 edge(s); pass next_cursor as cursor for the next page",
 			want:    "relationship edges (verb: LOGS_TO); 2 edge(s); pass next_cursor as cursor for the next page" + note + " x1",
+		},
+		{
+			name: "relationship edges rule_pack_provenance", tool: "list_relationship_edges",
+			absent: object{"verb": "LOGS_TO", "edges": []any{plainRow}, "next_cursor": "c"},
+			present: object{
+				"verb": "LOGS_TO",
+				"edges": []any{
+					object{"relationship_type": "LOGS_TO", "rule_pack_provenance": pack},
+					plainRow,
+				},
+				"next_cursor": "c",
+			},
+			base: "relationship edges (verb: LOGS_TO); 1 edge(s); pass next_cursor as cursor for the next page",
+			want: "relationship edges (verb: LOGS_TO); 2 edge(s); pass next_cursor as cursor for the next page" + note + " x1",
 		},
 		{
 			name: "citation rows", tool: "build_evidence_citation_packet",

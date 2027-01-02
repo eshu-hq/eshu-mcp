@@ -75,6 +75,22 @@ func TestRulePackToolSchemas(t *testing.T) {
 	if !ok || offset["type"] != "integer" || offset["default"] != float64(0) || offset["minimum"] != float64(0) {
 		t.Errorf("offset schema = %#v, want integer default=0 minimum=0", props["offset"])
 	}
+	source, ok := props["source"].(map[string]any)
+	if !ok {
+		t.Fatalf("source schema = %#v, want an object", props["source"])
+	}
+	status, ok := props["status"].(map[string]any)
+	if !ok {
+		t.Fatalf("status schema = %#v, want an object", props["status"])
+	}
+	sourceDesc, ok := source["description"].(string)
+	if !ok || !strings.Contains(sourceDesc, "embedded") || !strings.Contains(sourceDesc, "bundled") || !strings.Contains(sourceDesc, "external") {
+		t.Errorf("source description = %q, want the canonical embedded, bundled, and external values", sourceDesc)
+	}
+	statusDesc, ok := status["description"].(string)
+	if !ok || !strings.Contains(statusDesc, "active") || !strings.Contains(statusDesc, "retired") || !strings.Contains(statusDesc, "decommissioned") {
+		t.Errorf("status description = %q, want the canonical active, retired, and decommissioned values", statusDesc)
+	}
 }
 
 // TestRulePackOutputSchemas pins the declared output schemas: the full
@@ -86,7 +102,8 @@ func TestRulePackOutputSchemas(t *testing.T) {
 
 	summary := []string{
 		"description", "domain", "evidence_source", "granted_outputs", "name", "pack_digest",
-		"provenance_prefix", "source", "status", "updated_at", "version", "worker_lane",
+		"provenance_prefix", "registered_at", "retired_at", "source", "status", "updated_at",
+		"version", "worker_lane",
 	}
 	detail := slices.Sorted(slices.Values(append(slices.Clone(summary),
 		"created_at", "decision_counts", "grants", "inputs", "readiness_phase", "rule_count", "rules")))
