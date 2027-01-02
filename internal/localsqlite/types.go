@@ -104,6 +104,16 @@ type CallChain struct {
 	ResolutionMethods []string       `json:"resolution_methods"`
 }
 
+// CallChainResult holds bounded call chains plus recursive-CTE walk metadata.
+// WalkTruncated is true when the recursive walk reached its row cap before
+// exhausting the search space, meaning additional paths may exist.
+type CallChainResult struct {
+	Chains        []CallChain
+	Total         int
+	WalkRows      int
+	WalkTruncated bool
+}
+
 // DeadCodeQuery specifies filters for FindDeadCode.
 type DeadCodeQuery struct {
 	ScopePrefix          string
@@ -185,7 +195,7 @@ type Reader interface {
 	SymbolsByFileRanges(ctx context.Context, relPath string, ranges []LineRange) ([]SymbolRecord, error)
 	GetCallers(ctx context.Context, uid string, maxDepth, limit, offset int) ([]TraversalHit, int, error)
 	GetCallees(ctx context.Context, uid string, maxDepth, limit, offset int) ([]TraversalHit, int, error)
-	FindCallChains(ctx context.Context, startUID, endUID string, maxDepth, limit, offset int) ([]CallChain, int, error)
+	FindCallChains(ctx context.Context, startUID, endUID string, maxDepth, limit, offset int) (CallChainResult, error)
 	FindDeadCode(ctx context.Context, req DeadCodeQuery) (DeadCodeResult, error)
 	LoadDeadCodeSnapshot(ctx context.Context) (exactdeadcode.Snapshot, error)
 	TopHubs(ctx context.Context, limit int) ([]HubRecord, error)

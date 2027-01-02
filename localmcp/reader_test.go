@@ -133,7 +133,7 @@ func TestManagedLocalReaderAllMethods(t *testing.T) {
 	if _, _, err := r.GetCallees(ctx, "hello.go:function:Hello", 2, 10, 0); err != nil {
 		t.Fatalf("GetCallees: %v", err)
 	}
-	if _, _, err := r.FindCallChains(ctx, "hello.go:function:Hello", "hello.go:function:Other", 3, 5, 0); err != nil {
+	if _, err := r.FindCallChains(ctx, "hello.go:function:Hello", "hello.go:function:Other", 3, 5, 0); err != nil {
 		t.Fatalf("FindCallChains: %v", err)
 	}
 	if _, err := r.FindDeadCode(ctx, localsqlite.DeadCodeQuery{Limit: 10}); err != nil {
@@ -176,7 +176,7 @@ func TestManagedLocalReaderAllMethods(t *testing.T) {
 	if _, _, err := missing.GetCallees(ctx, "u", 2, 10, 0); err == nil {
 		t.Fatal("GetCallees(missing) expected error")
 	}
-	if _, _, err := missing.FindCallChains(ctx, "u1", "u2", 2, 5, 0); err == nil {
+	if _, err := missing.FindCallChains(ctx, "u1", "u2", 2, 5, 0); err == nil {
 		t.Fatal("FindCallChains(missing) expected error")
 	}
 	if _, err := missing.FindDeadCode(ctx, localsqlite.DeadCodeQuery{Limit: 10}); err == nil {

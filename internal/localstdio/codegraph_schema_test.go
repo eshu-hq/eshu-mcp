@@ -56,8 +56,8 @@ func (r *schemaTestReader) GetCallees(_ context.Context, _ string, _, _, _ int) 
 	return nil, 0, nil
 }
 
-func (r *schemaTestReader) FindCallChains(_ context.Context, _, _ string, _, _, _ int) ([]localsqlite.CallChain, int, error) {
-	return nil, 0, nil
+func (r *schemaTestReader) FindCallChains(_ context.Context, _, _ string, _, _, _ int) (localsqlite.CallChainResult, error) {
+	return localsqlite.CallChainResult{}, nil
 }
 
 func (r *schemaTestReader) FindDeadCode(_ context.Context, _ localsqlite.DeadCodeQuery) (localsqlite.DeadCodeResult, error) {

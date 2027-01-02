@@ -79,7 +79,7 @@ func seedFileCallersFixture(t *testing.T, db *sql.DB, wtID, wtRoot string) {
 		(?, 'app.ts:function:outerRefToCall', 'app.ts:function:callerMid', 'REFERENCES', 'app.ts', 29, 'same_file'),
 		-- SCIP REFERENCES must never set AllHopsSCIP
 		(?, 'app.ts:function:scipRefFn', 'app.ts:function:scipRefTarget', 'REFERENCES', 'app.ts', 33, 'scip'),
-		-- max_depth=3 with file:* caller + registrant fn called at depth 2 via CALLS
+		-- max_depth=3 with file:* caller + registrant REFERENCES anchor (must not recurse to outerCaller)
 		(?, 'file:demo.ts', 'demo.ts:function:depthTarget', 'CALLS', 'demo.ts', 7, 'same_file'),
 		(?, 'demo.ts:function:registrant', 'demo.ts:function:depthTarget', 'REFERENCES', 'demo.ts', 25, 'scip'),
 		(?, 'demo.ts:function:outerCaller', 'demo.ts:function:registrant', 'CALLS', 'demo.ts', 28, 'scip'),
@@ -209,9 +209,9 @@ func TestGetCallersFileSynthesizedAndReferences(t *testing.T) {
 		if err != nil || cTotal != 0 || len(callees) != 0 {
 			t.Fatalf("GetCallees(handler) = (%+v, %d, %v), want empty (REFERENCES excluded)", callees, cTotal, err)
 		}
-		chains, chTotal, err := store.FindCallChains(ctx, "app.ts:function:handler", "app.ts:function:refTarget", 3, 10, 0)
-		if err != nil || chTotal != 0 || len(chains) != 0 {
-			t.Fatalf("FindCallChains(handler->refTarget) = (%+v, %d, %v), want empty", chains, chTotal, err)
+		chRes, err := store.FindCallChains(ctx, "app.ts:function:handler", "app.ts:function:refTarget", 3, 10, 0)
+		if err != nil || chRes.Total != 0 || len(chRes.Chains) != 0 {
+			t.Fatalf("FindCallChains(handler->refTarget) = (%+v, %v), want empty", chRes, err)
 		}
 
 		// SCIP REFERENCES must never claim AllHopsSCIP.
@@ -224,13 +224,13 @@ func TestGetCallersFileSynthesizedAndReferences(t *testing.T) {
 		}
 	})
 
-	t.Run("max_depth_3_file_caller_terminates_and_registrant_depth2_via_calls", func(t *testing.T) {
+	t.Run("max_depth_3_file_caller_terminates_and_references_stop_at_depth1", func(t *testing.T) {
 		hits, total, err := store.GetCallers(ctx, "demo.ts:function:depthTarget", 3, 20, 0)
 		if err != nil {
 			t.Fatalf("GetCallers(depthTarget) error = %v", err)
 		}
-		if total != 3 || len(hits) != 3 {
-			t.Fatalf("GetCallers(depthTarget) = len %d, total %d; want 3; hits=%+v", len(hits), total, hits)
+		if total != 2 || len(hits) != 2 {
+			t.Fatalf("GetCallers(depthTarget) = len %d, total %d; want 2; hits=%+v", len(hits), total, hits)
 		}
 		byUID := make(map[string]TraversalHit, len(hits))
 		for _, h := range hits {
@@ -242,8 +242,8 @@ func TestGetCallersFileSynthesizedAndReferences(t *testing.T) {
 		if byUID["demo.ts:function:registrant"].Depth != 1 || byUID["demo.ts:function:registrant"].AllHopsSCIP {
 			t.Errorf("registrant hit = %+v, want depth=1 AllHopsSCIP=false", byUID["demo.ts:function:registrant"])
 		}
-		if byUID["demo.ts:function:outerCaller"].Depth != 2 || byUID["demo.ts:function:outerCaller"].AllHopsSCIP {
-			t.Errorf("outerCaller hit = %+v, want depth=2 AllHopsSCIP=false", byUID["demo.ts:function:outerCaller"])
+		if _, leaked := byUID["demo.ts:function:outerCaller"]; leaked {
+			t.Errorf("outerCaller unexpectedly recursed through depth-1 REFERENCES edge: %+v", byUID["demo.ts:function:outerCaller"])
 		}
 	})
 

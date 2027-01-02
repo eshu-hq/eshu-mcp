@@ -232,7 +232,7 @@ func TestFreshnessInProgressMovedHeadAndBusy(t *testing.T) {
 	if hits, tot, err := stMoved.GetCallers(ctx, " ", 2, 10, 0); err != nil || len(hits) != 0 || tot != 0 {
 		t.Fatalf("GetCallers(blank uid) = (%v, %d, %v)", hits, tot, err)
 	}
-	if chains, tot, err := stMoved.FindCallChains(ctx, "u1", "u1", 2, 10, 0); err != nil || len(chains) != 0 || tot != 0 {
-		t.Fatalf("FindCallChains(same uid) = (%v, %d, %v)", chains, tot, err)
+	if res, err := stMoved.FindCallChains(ctx, "u1", "u1", 2, 10, 0); err != nil || len(res.Chains) != 0 || res.Total != 0 || res.WalkTruncated {
+		t.Fatalf("FindCallChains(same uid) = (%+v, %v)", res, err)
 	}
 }

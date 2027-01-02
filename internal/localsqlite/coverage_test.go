@@ -214,8 +214,8 @@ func assertPaginationPastEnd(t *testing.T, ctx context.Context, store *Store, re
 	if hits, tot, err := store.GetCallers(ctx, "no-uid", 2, 10, 100); err != nil || hits != nil || tot != 0 {
 		t.Fatalf("GetCallers(past end) = (%v, %d, %v)", hits, tot, err)
 	}
-	if chains, tot, err := store.FindCallChains(ctx, "u1", "u2", 2, 10, 100); err != nil || chains != nil || tot != 0 {
-		t.Fatalf("FindCallChains(past end) = (%v, %d, %v)", chains, tot, err)
+	if res, err := store.FindCallChains(ctx, "u1", "u2", 2, 10, 100); err != nil || res.Chains != nil || res.Total != 0 || res.WalkTruncated {
+		t.Fatalf("FindCallChains(past end) = (%+v, %v)", res, err)
 	}
 	if mods, err := store.ModuleClusters(ctx, 1); err != nil || len(mods) > 1 {
 		t.Fatalf("ModuleClusters(limit=1) = (%v, %v)", mods, err)
@@ -316,7 +316,7 @@ func TestCorruptDBHomeErrorsAndClosedStore(t *testing.T) {
 	if _, _, err := closedStore.GetCallees(ctx, "u1", 2, 10, 0); err == nil {
 		t.Fatal("GetCallees on closed store expected error")
 	}
-	if _, _, err := closedStore.FindCallChains(ctx, "u1", "u2", 2, 10, 0); err == nil {
+	if _, err := closedStore.FindCallChains(ctx, "u1", "u2", 2, 10, 0); err == nil {
 		t.Fatal("FindCallChains on closed store expected error")
 	}
 	if _, err := closedStore.FindDeadCode(ctx, DeadCodeQuery{Limit: 10}); err == nil {
