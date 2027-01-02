@@ -271,8 +271,8 @@ func TestHTTPTelemetryMetricsReadyzTracingAndLogs(t *testing.T) {
 		`outcome="denied"`,
 		`outcome="cache_hit"`,
 		`eshu_dp_mcp_transport_auth_denied_total{`,
-		sdkotel.DefaultGoMemLimitMetricName + `{`,
-		sdkotel.DefaultGatherErrorMetricName + `{`,
+		`eshu_dp_gomemlimit_bytes{`,
+		`eshu_dp_metrics_gather_errors_total{`,
 		`service_name="mcp-server"`,
 		`service_namespace="eshu"`,
 	} {

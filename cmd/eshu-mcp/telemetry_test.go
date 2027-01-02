@@ -288,8 +288,8 @@ func TestHTTPMetricsWiringExposesGoMemLimitAndSurvivesGatherError(t *testing.T) 
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		sdkotel.DefaultGoMemLimitMetricName + `{`,
-		sdkotel.DefaultGatherErrorMetricName + `{`,
+		`eshu_dp_gomemlimit_bytes{`,
+		`eshu_dp_metrics_gather_errors_total{`,
 		`service_name="mcp-server"`,
 		`service_namespace="eshu"`,
 	} {
@@ -308,8 +308,8 @@ func TestHTTPMetricsWiringExposesGoMemLimitAndSurvivesGatherError(t *testing.T) 
 	if partialRec.Code != http.StatusOK {
 		t.Fatalf("partial GET /metrics = %d, want 200 (ContinueOnError)", partialRec.Code)
 	}
-	if !strings.Contains(partialRec.Body.String(), sdkotel.DefaultGoMemLimitMetricName+`{`) {
-		t.Fatalf("partial /metrics dropped %s:\n%s", sdkotel.DefaultGoMemLimitMetricName, partialRec.Body.String())
+	if !strings.Contains(partialRec.Body.String(), `eshu_dp_gomemlimit_bytes{`) {
+		t.Fatalf("partial /metrics dropped eshu_dp_gomemlimit_bytes:\n%s", partialRec.Body.String())
 	}
 
 	var foundGatherEvent bool
@@ -321,7 +321,7 @@ func TestHTTPMetricsWiringExposesGoMemLimitAndSurvivesGatherError(t *testing.T) 
 		if err := json.Unmarshal([]byte(line), &entry); err != nil {
 			t.Fatalf("invalid JSON log line %q: %v", line, err)
 		}
-		if entry["event_name"] == sdkotel.EventMetricsGatherFailed {
+		if entry["event_name"] == "telemetry.metrics.gather_failed" {
 			foundGatherEvent = true
 			errText, ok := entry["error"].(string)
 			if !ok || !strings.Contains(errText, "broken wiring collector") {
@@ -330,7 +330,7 @@ func TestHTTPMetricsWiringExposesGoMemLimitAndSurvivesGatherError(t *testing.T) 
 		}
 	}
 	if !foundGatherEvent {
-		t.Fatalf("expected %s structured log entry, got:\n%s", sdkotel.EventMetricsGatherFailed, logBuf.String())
+		t.Fatalf("expected telemetry.metrics.gather_failed structured log entry, got:\n%s", logBuf.String())
 	}
 
 	nextRec := httptest.NewRecorder()
@@ -340,12 +340,12 @@ func TestHTTPMetricsWiringExposesGoMemLimitAndSurvivesGatherError(t *testing.T) 
 	}
 	var sawIncremented bool
 	for _, line := range strings.Split(nextRec.Body.String(), "\n") {
-		if strings.HasPrefix(line, sdkotel.DefaultGatherErrorMetricName+"{") && strings.HasSuffix(line, "} 1") {
+		if strings.HasPrefix(line, "eshu_dp_metrics_gather_errors_total{") && strings.HasSuffix(line, "} 1") {
 			sawIncremented = true
 			break
 		}
 	}
 	if !sawIncremented {
-		t.Fatalf("second scrape missing incremented %s = 1:\n%s", sdkotel.DefaultGatherErrorMetricName, nextRec.Body.String())
+		t.Fatalf("second scrape missing incremented eshu_dp_metrics_gather_errors_total = 1:\n%s", nextRec.Body.String())
 	}
 }

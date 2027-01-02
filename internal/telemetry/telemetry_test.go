@@ -89,8 +89,8 @@ func TestMetricsPrometheusNamesAndClosedVocabulary(t *testing.T) {
 		`eshu_dp_mcp_streamable_sessions_evicted_total{`,
 		`eshu_dp_mcp_admission_decisions_total{`,
 		`eshu_dp_mcp_transport_auth_denied_total{`,
-		sdkotel.DefaultGoMemLimitMetricName + `{`,
-		sdkotel.DefaultGatherErrorMetricName + `{`,
+		`eshu_dp_gomemlimit_bytes{`,
+		`eshu_dp_metrics_gather_errors_total{`,
 		`service_name="mcp-server"`,
 		`service_namespace="eshu"`,
 	} {
@@ -423,8 +423,8 @@ func TestBootstrapHTTPGoMemLimitAndContinueOnErrorPartialScrape(t *testing.T) {
 	}
 	baseBody := baseRec.Body.String()
 	for _, want := range []string{
-		sdkotel.DefaultGoMemLimitMetricName + `{`,
-		sdkotel.DefaultGatherErrorMetricName + `{`,
+		`eshu_dp_gomemlimit_bytes{`,
+		`eshu_dp_metrics_gather_errors_total{`,
 		`eshu_dp_mcp_tool_calls_total{`,
 		`service_name="mcp-server"`,
 		`service_namespace="eshu"`,
@@ -446,7 +446,7 @@ func TestBootstrapHTTPGoMemLimitAndContinueOnErrorPartialScrape(t *testing.T) {
 	}
 	partialBody := partialRec.Body.String()
 	for _, want := range []string{
-		sdkotel.DefaultGoMemLimitMetricName + `{`,
+		`eshu_dp_gomemlimit_bytes{`,
 		`eshu_dp_mcp_tool_calls_total{`,
 	} {
 		if !strings.Contains(partialBody, want) {
@@ -458,8 +458,8 @@ func TestBootstrapHTTPGoMemLimitAndContinueOnErrorPartialScrape(t *testing.T) {
 	if err := json.Unmarshal(bytes.TrimSpace(logBuf.Bytes()), &logEntry); err != nil {
 		t.Fatalf("unmarshal gather error log: %v\nraw: %s", err, logBuf.String())
 	}
-	if logEntry["event_name"] != sdkotel.EventMetricsGatherFailed {
-		t.Errorf("log event_name = %v, want %q", logEntry["event_name"], sdkotel.EventMetricsGatherFailed)
+	if logEntry["event_name"] != "telemetry.metrics.gather_failed" {
+		t.Errorf("log event_name = %v, want %q", logEntry["event_name"], "telemetry.metrics.gather_failed")
 	}
 	errText, ok := logEntry["error"].(string)
 	if !ok || !strings.Contains(errText, "synthetic gather failure") {
@@ -472,8 +472,8 @@ func TestBootstrapHTTPGoMemLimitAndContinueOnErrorPartialScrape(t *testing.T) {
 	if nextRec.Code != http.StatusOK {
 		t.Fatalf("second partial GET /metrics = %d, want 200", nextRec.Code)
 	}
-	if !hasMetricSeriesWithValue(nextRec.Body.String(), sdkotel.DefaultGatherErrorMetricName+"{", "} 1") {
-		t.Fatalf("second scrape missing incremented %s = 1:\n%s", sdkotel.DefaultGatherErrorMetricName, nextRec.Body.String())
+	if !hasMetricSeriesWithValue(nextRec.Body.String(), "eshu_dp_metrics_gather_errors_total{", "} 1") {
+		t.Fatalf("second scrape missing incremented eshu_dp_metrics_gather_errors_total = 1:\n%s", nextRec.Body.String())
 	}
 }
 
