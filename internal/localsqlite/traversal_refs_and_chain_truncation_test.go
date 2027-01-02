@@ -206,22 +206,26 @@ func TestFindCallChainsCTEWalkTruncation(t *testing.T) {
 		}
 	})
 
-	var fullWalkRows int
+	controlRes, err := store.FindCallChains(ctx, "uid:Start", "uid:DeepEnd", 5, 20, 0)
+	if err != nil {
+		t.Fatalf("FindCallChains(baseline) error = %v", err)
+	}
+	const wantFullWalkRows = 25
+	if controlRes.WalkRows != wantFullWalkRows {
+		t.Fatalf("baseline WalkRows = %d, want %d", controlRes.WalkRows, wantFullWalkRows)
+	}
+	fullWalkRows := controlRes.WalkRows
+
 	t.Run("non_truncated_control_finds_deep_end_with_walk_truncated_false", func(t *testing.T) {
-		res, err := store.FindCallChains(ctx, "uid:Start", "uid:DeepEnd", 5, 20, 0)
-		if err != nil {
-			t.Fatalf("FindCallChains(control) error = %v", err)
+		if controlRes.WalkTruncated {
+			t.Errorf("WalkTruncated = true, want false (walkRows=%d)", controlRes.WalkRows)
 		}
-		if res.WalkTruncated {
-			t.Errorf("WalkTruncated = true, want false (walkRows=%d)", res.WalkRows)
+		if controlRes.Total != 4 || len(controlRes.Chains) != 4 {
+			t.Errorf("FindCallChains(control) = len %d total %d, want 4/4", len(controlRes.Chains), controlRes.Total)
 		}
-		if res.Total != 4 || len(res.Chains) != 4 {
-			t.Errorf("FindCallChains(control) = len %d total %d, want 4/4", len(res.Chains), res.Total)
+		if controlRes.WalkRows <= 0 || controlRes.WalkRows >= maxCTEWalkRows {
+			t.Errorf("WalkRows = %d, want in (0, %d)", controlRes.WalkRows, maxCTEWalkRows)
 		}
-		if res.WalkRows <= 0 || res.WalkRows >= maxCTEWalkRows {
-			t.Errorf("WalkRows = %d, want in (0, %d)", res.WalkRows, maxCTEWalkRows)
-		}
-		fullWalkRows = res.WalkRows
 	})
 
 	t.Run("exact_cap_with_no_remaining_rows_is_not_truncated", func(t *testing.T) {
