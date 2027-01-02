@@ -296,6 +296,7 @@ func (s *Store) FindCallChains(
 	rowLimit := clampPositive(limit, defaultChainLimit, maxChainLimit)
 	rowOffset := max(0, offset)
 	walkCap := s.callChainCTEWalkLimit()
+	walkProbe := walkCap + 1
 
 	const cte = `
 	WITH RECURSIVE
@@ -332,22 +333,27 @@ func (s *Store) FindCallChains(
 		WHERE w.uid != ?
 		  AND w.depth < ?
 		  AND instr(w.visited, '|' || u.target_uid || '|') = 0
-		ORDER BY 2 ASC
+		ORDER BY 2 ASC, 3 ASC
+		LIMIT ?
+	),
+	capped(uid, depth, visited, methods) AS (
+		SELECT uid, depth, visited, methods
+		FROM walk
 		LIMIT ?
 	)`
 
-	var total, walkRows int
+	var total, probeRows int
 	if err := s.reader.QueryRowContext(
 		ctx,
-		cte+` SELECT COALESCE(SUM(CASE WHEN uid = ? THEN 1 ELSE 0 END), 0), COUNT(*) FROM walk`,
-		worktreeID, startUID, endUID, depthCap, walkCap, endUID,
-	).Scan(&total, &walkRows); err != nil {
+		cte+` SELECT (SELECT COUNT(*) FROM capped WHERE uid = ?), (SELECT COUNT(*) FROM walk)`,
+		worktreeID, startUID, endUID, depthCap, walkProbe, walkCap, endUID,
+	).Scan(&total, &probeRows); err != nil {
 		return CallChainResult{}, s.wrapDBErr("count call chains", err)
 	}
 	res := CallChainResult{
 		Total:         total,
-		WalkRows:      walkRows,
-		WalkTruncated: walkRows >= walkCap,
+		WalkRows:      min(probeRows, walkCap),
+		WalkTruncated: probeRows > walkCap,
 	}
 	if total == 0 || rowOffset >= total {
 		return res, nil
@@ -355,8 +361,8 @@ func (s *Store) FindCallChains(
 
 	rows, err := s.reader.QueryContext(
 		ctx,
-		cte+` SELECT depth, visited, methods FROM walk WHERE uid = ? ORDER BY depth ASC, visited ASC LIMIT ? OFFSET ?`,
-		worktreeID, startUID, endUID, depthCap, walkCap, endUID, rowLimit, rowOffset,
+		cte+` SELECT depth, visited, methods FROM capped WHERE uid = ? ORDER BY depth ASC, visited ASC LIMIT ? OFFSET ?`,
+		worktreeID, startUID, endUID, depthCap, walkProbe, walkCap, endUID, rowLimit, rowOffset,
 	)
 	if err != nil {
 		return CallChainResult{}, s.wrapDBErr("query call chains", err)

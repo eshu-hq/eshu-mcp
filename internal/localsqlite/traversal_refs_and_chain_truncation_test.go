@@ -206,6 +206,7 @@ func TestFindCallChainsCTEWalkTruncation(t *testing.T) {
 		}
 	})
 
+	var fullWalkRows int
 	t.Run("non_truncated_control_finds_deep_end_with_walk_truncated_false", func(t *testing.T) {
 		res, err := store.FindCallChains(ctx, "uid:Start", "uid:DeepEnd", 5, 20, 0)
 		if err != nil {
@@ -219,6 +220,61 @@ func TestFindCallChainsCTEWalkTruncation(t *testing.T) {
 		}
 		if res.WalkRows <= 0 || res.WalkRows >= maxCTEWalkRows {
 			t.Errorf("WalkRows = %d, want in (0, %d)", res.WalkRows, maxCTEWalkRows)
+		}
+		fullWalkRows = res.WalkRows
+	})
+
+	t.Run("exact_cap_with_no_remaining_rows_is_not_truncated", func(t *testing.T) {
+		capped, err := Open(ctx, dbPath)
+		if err != nil {
+			t.Fatalf("Open(exact-cap) error = %v", err)
+		}
+		t.Cleanup(func() {
+			if closeErr := capped.Close(); closeErr != nil {
+				t.Errorf("capped.Close(): %v", closeErr)
+			}
+		})
+		capped.callChainWalkLimit = fullWalkRows
+
+		res, err := capped.FindCallChains(ctx, "uid:Start", "uid:DeepEnd", 5, 20, 0)
+		if err != nil {
+			t.Fatalf("FindCallChains(exact-cap) error = %v", err)
+		}
+		if res.WalkTruncated {
+			t.Errorf("WalkTruncated = true, want false when walk finishes at exact cap (%d)", fullWalkRows)
+		}
+		if res.WalkRows != fullWalkRows {
+			t.Errorf("WalkRows = %d, want %d", res.WalkRows, fullWalkRows)
+		}
+		if res.Total != 4 || len(res.Chains) != 4 {
+			t.Errorf("FindCallChains(exact-cap) = len %d total %d, want 4/4", len(res.Chains), res.Total)
+		}
+	})
+
+	t.Run("probe_row_excluded_from_results_when_walk_exceeds_cap_by_one", func(t *testing.T) {
+		capped, err := Open(ctx, dbPath)
+		if err != nil {
+			t.Fatalf("Open(cap-minus-1) error = %v", err)
+		}
+		t.Cleanup(func() {
+			if closeErr := capped.Close(); closeErr != nil {
+				t.Errorf("capped.Close(): %v", closeErr)
+			}
+		})
+		capped.callChainWalkLimit = fullWalkRows - 1
+
+		res, err := capped.FindCallChains(ctx, "uid:Start", "uid:DeepEnd", 5, 20, 0)
+		if err != nil {
+			t.Fatalf("FindCallChains(cap-minus-1) error = %v", err)
+		}
+		if !res.WalkTruncated {
+			t.Errorf("WalkTruncated = false, want true when walk exceeds cap by 1")
+		}
+		if res.WalkRows != fullWalkRows-1 {
+			t.Errorf("WalkRows = %d, want %d", res.WalkRows, fullWalkRows-1)
+		}
+		if res.Total != 3 || len(res.Chains) != 3 {
+			t.Errorf("FindCallChains(cap-minus-1) = len %d total %d, want 3/3 (probe row excluded)", len(res.Chains), res.Total)
 		}
 	})
 
