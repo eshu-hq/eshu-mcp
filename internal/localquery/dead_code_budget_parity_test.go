@@ -342,6 +342,30 @@ func TestDeadCodeV2SuppressedOnlyBudgetCutDoesNotFalselyOmitItems(t *testing.T) 
 	if sawItems {
 		t.Fatalf("truth.omissions = %+v, must NOT falsely list items when all dead items fit", env.Truth.Omissions)
 	}
+
+	// When exactdeadcode already pre-capped report.Suppressed (limit=45 < 50
+	// suppressed handlers) and the 45-entry slice still exceeds 12,288 B,
+	// suppressedPreCapped is true so the omission reports Total=0 rather than
+	// misreporting the page-capped count (45) as the full total.
+	preEnv, preErr := svc.Execute(ctx, ToolFindDeadCode, map[string]any{"limit": 45})
+	if preErr != nil || preEnv.Error != nil {
+		t.Fatalf("pre-capped suppressed budget cut = (%+v, %v)", preEnv, preErr)
+	}
+	if preEnv.Truth == nil || preEnv.Truth.Level != wirecontract.TruthLevelPartial || !preEnv.Truth.Truncated {
+		t.Fatalf("pre-capped truth = %+v, want level=partial truncated=true", preEnv.Truth)
+	}
+	var sawPreCapped bool
+	for _, om := range preEnv.Truth.Omissions {
+		if om.Section == "suppressed" && om.Detail == "dead_code_report_byte_budget" {
+			if om.Total != 0 {
+				t.Fatalf("pre-capped suppressed omission Total = %d, want 0", om.Total)
+			}
+			sawPreCapped = true
+		}
+	}
+	if !sawPreCapped {
+		t.Fatalf("pre-capped truth.omissions = %+v, want suppressed omission with Total=0", preEnv.Truth.Omissions)
+	}
 }
 
 func TestDeadCodeV2NonGoTestOnlyScopeRoutesToHeuristicSQL(t *testing.T) {
