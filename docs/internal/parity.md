@@ -230,7 +230,27 @@ return the canonical `mcp_router_invalid_arguments` envelope instead of plain
   segment, so `object_id: ""` resolves to `GET /api/v0/kubernetes/topology/`
   (pinned by `TestKubernetesTopologyEmptyObjectIDKnownGap` in
   `internal/dispatch/kubernetes_live_test.go`). An absent `object_id` is
-  refused by schema `required`.
+  refused by schema `required`. Optional `limit` (`integer`, `minimum: 1`,
+  `default: 25`) is forwarded verbatim via `setOptionalRawQuery` when supplied
+  (omitted when absent/nil/blank so core's default of `25` applies).
+- **Canonical envelope wrapping on non-envelope 2xx JSON objects**: when core
+  answers HTTP 2xx with a JSON object lacking `{data, truth, error}` (such as
+  status/readiness/admin endpoints), `internal/dispatch` wraps it as
+  `{data: <object>, truth: null, error: null}` without fabricating truth
+  metadata while keeping tool-specific status summaries intact.
+- **MCP `2025-06-18` `structuredContent` invariant**: because `2025-06-18`
+  advertises `outputSchema` requiring `{data, truth, error}`, sessionful and
+  stateless `2025-06-18` requests default to single-copy `structured` shape
+  (unless explicitly opted out or overridden) so `ResourceOnly` fallback never
+  drops `structuredContent`. Legacy `2024-11-05` clients retain `ResourceOnly`
+  fallback.
+- **Adaptive budget recovery**: `get_collector_readiness` and
+  `get_repository_stats` are eligible for whole-row dossier trimming;
+  `search_documentation` and `get_ecosystem_dependency_graph` retry with a
+  halved `limit` against core (never fabricating opaque cursors) on raw
+  over-budget (`>256 KiB`) or post-read over-budget (`>64 KiB`) responses; and
+  over-budget recovery hints skip `"use evidence_detail=handles"` when
+  `evidence_detail=handles` is already active.
 - **Omitted `rank_cursor` on `search_file_content`**: intentionally omitted
   from the input schema because it is an unsupported refusal path; the route
   still forwards it so core returns HTTP 400 `rank_cursor_unsupported` with

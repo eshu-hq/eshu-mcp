@@ -171,16 +171,18 @@ func (s *Server) handleStreamablePost(w http.ResponseWriter, r *http.Request) {
 	if shape == "" && !s.hasExplicitShape() && hasSession {
 		shape = sess.negotiatedShape
 	}
-	if shape != "" {
-		ctx = resultshape.WithOverride(ctx, shape)
-	}
-
 	effectiveVer := protocolVersion20241105
 	if hasSession && sess.protocolVersion != "" {
 		effectiveVer = sess.protocolVersion
 	}
 	if hasHeaderVer {
 		effectiveVer = headerVer
+	}
+	if shape == "" && !s.hasExplicitShape() && !hasSession && effectiveVer == protocolVersion20250618 {
+		shape = resultshape.Structured
+	}
+	if shape != "" {
+		ctx = resultshape.WithOverride(ctx, shape)
 	}
 	ctx = withProtocolVersion(ctx, effectiveVer)
 	w.Header().Set(mcpProtocolVersionHeader, effectiveVer)

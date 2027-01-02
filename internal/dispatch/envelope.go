@@ -260,24 +260,45 @@ func clampBadRequestMessage(message string) string {
 	return message[:cut] + "..."
 }
 
+// dispatchOverBudgetErr wraps a readcontract.OverBudgetError with the caller's
+// arguments so ToolErrorResultForCall can emit accurate recovery guidance
+// without altering errors.Is / errors.As checks against readcontract.ErrOverBudget.
+type dispatchOverBudgetErr struct {
+	err  error
+	args map[string]any
+}
+
+func (e *dispatchOverBudgetErr) Error() string { return e.err.Error() }
+func (e *dispatchOverBudgetErr) Unwrap() error { return e.err }
+
 // overBudgetResult builds the bounded canonical envelope returned in place
 // of an over-budget tool response.
 func overBudgetResult(toolName string, size, budget int) *Result {
-	guidance, recoveryHint := overBudgetRecovery(toolName)
+	return overBudgetResultWithArgs(toolName, size, budget, nil, false)
+}
+
+func overBudgetResultWithArgs(toolName string, size, budget int, args map[string]any, isLowerBound bool) *Result {
+	guidance, recoveryHint := overBudgetRecoveryWithArgs(toolName, args)
+	msg := fmt.Sprintf("MCP tool %q response of %d bytes exceeds the %d byte response budget", toolName, size, budget)
+	details := map[string]any{
+		"tool":             toolName,
+		"response_bytes":   size,
+		"budget_bytes":     budget,
+		"estimated_tokens": estimateResponseTokens(size),
+		"guidance":         guidance,
+		"recovery_hint":    recoveryHint,
+	}
+	if isLowerBound {
+		msg = fmt.Sprintf("MCP tool %q response exceeds the %d byte response budget (at least %d bytes)", toolName, budget, size)
+		details["response_bytes_is_lower_bound"] = true
+	}
 	envelope := &ResponseEnvelope{
 		Data: nil,
 		Error: &ErrorEnvelope{
 			Code:       ErrorCode(errorCodeResponseOverBudget),
-			Message:    fmt.Sprintf("MCP tool %q response of %d bytes exceeds the %d byte response budget", toolName, size, budget),
+			Message:    msg,
 			Capability: "mcp.dispatch",
-			Details: map[string]any{
-				"tool":             toolName,
-				"response_bytes":   size,
-				"budget_bytes":     budget,
-				"estimated_tokens": estimateResponseTokens(size),
-				"guidance":         guidance,
-				"recovery_hint":    recoveryHint,
-			},
+			Details:    details,
 		},
 	}
 	return &Result{

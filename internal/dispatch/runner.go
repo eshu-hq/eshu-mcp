@@ -227,6 +227,9 @@ func runDispatch(
 			}
 			return nil, dispatchContextError(toolName, timeout, ctxErr, logger)
 		}
+		if errors.Is(err, readcontract.ErrOverBudget) {
+			return nil, &dispatchOverBudgetErr{err: err, args: routeArgs}
+		}
 		return nil, err
 	}
 	if err := dispatchCtx.Err(); err != nil {
@@ -253,13 +256,33 @@ func runDispatch(
 		}
 	}
 
+	finalRes := finalizeDispatchResult(toolName, status, raw, routeArgs, retryInfo, mode, logger, bound)
+	if finalRes == nil {
+		return nil, fmt.Errorf("HTTP %d: %s", status, string(raw))
+	}
+	if options.ResponseByteBudget > 0 && cursorBudgetRetryTools[toolName] && isOverBudget(finalRes) {
+		return retryCursorPostReadOverBudget(dispatchCtx, client, toolName, routeArgs, authHeader, retryInfo, mode, timeout, logger, bound, finalRes)
+	}
+	return finalRes, nil
+}
+
+func finalizeDispatchResult(
+	toolName string,
+	status int,
+	raw []byte,
+	routeArgs map[string]any,
+	retryInfo rawBudgetRetryInfo,
+	mode resultshape.Mode,
+	logger *slog.Logger,
+	bound func(*Result) *Result,
+) *Result {
 	if envelope, ok := parseCanonicalEnvelope(raw); ok {
 		isErr := !dispatchStatusSucceeded(status)
 		if !isErr {
 			if envelope.Error == nil && retryInfo.attempts > 0 {
 				envelope = annotateRawBudgetRetryEnvelope(toolName, envelope, retryInfo)
 				if logger != nil {
-					logger.InfoContext(dispatchCtx, "mcp tool response raw-budget limit retry",
+					logger.Info("mcp tool response raw-budget limit retry",
 						"tool", boundedToolLabel(toolName),
 						"requested_limit", retryInfo.requestedLimit,
 						"effective_limit", retryInfo.effectiveLimit,
@@ -274,23 +297,23 @@ func runDispatch(
 			Envelope:      envelope,
 			IsError:       isErr,
 			RequestOffset: requestOffsetFromArgs(routeArgs),
-		}), nil
+		})
 	}
 
 	if !dispatchStatusSucceeded(status) {
 		if status == http.StatusBadRequest {
 			if logger != nil {
-				logger.DebugContext(dispatchCtx, "mcp tool dispatch wrapped non-canonical HTTP 400 body",
-					"tool", boundedToolLabel(toolName), "path", route.Path)
+				logger.Debug("mcp tool dispatch wrapped non-canonical HTTP 400 body",
+					"tool", boundedToolLabel(toolName))
 			}
 			envelope := synthesizeBadRequestEnvelope(toolName, raw)
 			return bound(&Result{
 				Value:    envelope,
 				Envelope: envelope,
 				IsError:  true,
-			}), nil
+			})
 		}
-		return nil, fmt.Errorf("HTTP %d: %s", status, string(raw))
+		return nil
 	}
 
 	// The structured MCP field is an object. Preserve non-object JSON as raw
@@ -302,9 +325,9 @@ func runDispatch(
 		// Validate only non-object candidates before retaining raw JSON.
 		if len(body) == 0 || body[0] != '{' {
 			if !json.Valid(body) {
-				return bound(&Result{Value: string(raw), NonObjectEncoding: "text"}), nil
+				return bound(&Result{Value: string(raw), NonObjectEncoding: "text"})
 			}
-			return bound(&Result{Value: json.RawMessage(bytes.Clone(body)), NonObjectEncoding: "json"}), nil
+			return bound(&Result{Value: json.RawMessage(bytes.Clone(body)), NonObjectEncoding: "json"})
 		}
 	}
 
@@ -314,7 +337,78 @@ func runDispatch(
 		if mode == resultshape.Structured {
 			encoding = "text"
 		}
-		return bound(&Result{Value: string(raw), NonObjectEncoding: encoding}), nil
+		return bound(&Result{Value: string(raw), NonObjectEncoding: encoding})
 	}
-	return bound(&Result{Value: result}), nil
+	if obj, ok := result.(map[string]any); ok {
+		envelope := &ResponseEnvelope{Data: obj, Truth: nil, Error: nil}
+		if retryInfo.attempts > 0 {
+			envelope = annotateRawBudgetRetryEnvelope(toolName, envelope, retryInfo)
+		}
+		return bound(&Result{
+			Value:         envelope,
+			Envelope:      envelope,
+			RequestOffset: requestOffsetFromArgs(routeArgs),
+		})
+	}
+	return bound(&Result{Value: result})
+}
+
+func retryCursorPostReadOverBudget(
+	ctx context.Context,
+	client *readcontract.Client,
+	toolName string,
+	routeArgs map[string]any,
+	authHeader string,
+	retryInfo rawBudgetRetryInfo,
+	mode resultshape.Mode,
+	timeout time.Duration,
+	logger *slog.Logger,
+	bound func(*Result) *Result,
+	initial *Result,
+) (*Result, error) {
+	curLimit := retryInfo.effectiveLimit
+	reqLimit := retryInfo.requestedLimit
+	attempts := retryInfo.attempts
+	if attempts == 0 {
+		startLimit, ok := rawBudgetRetryStartLimit(toolName, routeArgs)
+		if !ok {
+			return initial, nil
+		}
+		curLimit, reqLimit = startLimit, startLimit
+	}
+	lastRes := initial
+	for attempts < maxRawBudgetLimitRetries && curLimit > 1 {
+		if ctx.Err() != nil {
+			return nil, dispatchContextError(toolName, timeout, ctx.Err(), logger)
+		}
+		status, raw, nextLimit, err := retryCursorToolLimitOnce(ctx, client, toolName, routeArgs, authHeader, curLimit)
+		attempts++
+		curLimit = nextLimit
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, dispatchContextError(toolName, timeout, ctx.Err(), logger)
+			}
+			if errors.Is(err, readcontract.ErrOverBudget) {
+				if curLimit > 1 {
+					continue
+				}
+				return nil, &dispatchOverBudgetErr{err: err, args: routeArgs}
+			}
+			return nil, err
+		}
+		nextInfo := rawBudgetRetryInfo{
+			requestedLimit: reqLimit,
+			effectiveLimit: curLimit,
+			attempts:       attempts,
+		}
+		res := finalizeDispatchResult(toolName, status, raw, routeArgs, nextInfo, mode, logger, bound)
+		if res == nil {
+			return nil, fmt.Errorf("HTTP %d: %s", status, string(raw))
+		}
+		if !isOverBudget(res) {
+			return res, nil
+		}
+		lastRes = res
+	}
+	return lastRes, nil
 }

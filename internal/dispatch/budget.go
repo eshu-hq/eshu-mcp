@@ -199,7 +199,7 @@ func applyResponseBudgetWithMetrics(ctx context.Context, result *Result, toolNam
 		attrs = append(attrs, "budget_bytes", budget)
 		logger.WarnContext(ctx, "mcp tool response over budget", attrs...)
 	}
-	overBudget := overBudgetResult(label, size, budget)
+	overBudget := overBudgetResultWithArgs(label, size, budget, result.Args, false)
 	overBudget.Shape = mode
 	return overBudget
 }

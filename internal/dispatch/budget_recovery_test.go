@@ -91,9 +91,9 @@ func TestOverBudgetRecoveryHintForDossierTools(t *testing.T) {
 		{
 			tool:           "get_kubernetes_topology",
 			wantSuggested:  []string{"count_kubernetes_resources", "list_kubernetes_resources"},
-			wantInGuidance: []string{"count_kubernetes_resources", "list_kubernetes_resources"},
-			forbidGuidance: []string{"lower limit", "detail=handles"},
-			wantActions:    []string{"use_narrower_tools"},
+			wantInGuidance: []string{"lower limit", "count_kubernetes_resources", "list_kubernetes_resources"},
+			forbidGuidance: []string{"detail=handles"},
+			wantActions:    []string{"lower_limit", "use_narrower_tools"},
 		},
 	}
 

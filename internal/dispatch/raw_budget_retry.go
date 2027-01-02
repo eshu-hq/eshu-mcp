@@ -104,6 +104,16 @@ func rawBudgetRetryStartLimit(toolName string, args map[string]any) (int, bool) 
 	return schemaDefaultRetryLimit(toolName)
 }
 
+// cursorBudgetRetryTools names opaque-cursor list tools that cannot be
+// client-side row-trimmed (fabricating next_cursor is forbidden) but CAN
+// safely re-query core with a halved limit so core itself mints a valid
+// continuation cursor. list_kubernetes_resources stays excluded so its
+// fail-closed single-call contract remains intact.
+var cursorBudgetRetryTools = map[string]bool{
+	"search_documentation":           true,
+	"get_ecosystem_dependency_graph": true,
+}
+
 func isRawBudgetRetryEligible(toolName string, args map[string]any) bool {
 	if toolName == "search_file_content" && isUnpageableFileContentArgs(args) {
 		return false
@@ -111,7 +121,7 @@ func isRawBudgetRetryEligible(toolName string, args map[string]any) bool {
 	if toolName == "search_entity_content" && isUnorderedOrderArg(args) {
 		return false
 	}
-	if toolName == "list_cloud_resources" {
+	if toolName == "list_cloud_resources" || cursorBudgetRetryTools[toolName] {
 		return true
 	}
 	if _, listed := legacySearchPagedTools[toolName]; listed {
@@ -121,6 +131,34 @@ func isRawBudgetRetryEligible(toolName string, args map[string]any) bool {
 		return true
 	}
 	return false
+}
+
+// retryCursorToolLimitOnce issues one halved-limit retry for a cursor-paged
+// tool in cursorBudgetRetryTools when a prior response exceeded the post-read
+// MCP response byte budget.
+func retryCursorToolLimitOnce(
+	ctx context.Context,
+	client *readcontract.Client,
+	toolName string,
+	args map[string]any,
+	authHeader string,
+	curLimit int,
+) (int, []byte, int, error) {
+	nextLimit := curLimit / 2
+	retryArgs := make(map[string]any, len(args)+1)
+	maps.Copy(retryArgs, args)
+	retryArgs["limit"] = nextLimit
+	route, err := ResolveRoute(toolName, retryArgs)
+	if err != nil {
+		return 0, nil, curLimit, err
+	}
+	status, raw, err := client.DoRaw(ctx, readcontract.RawRequest{
+		Method: route.Method,
+		Path:   route.Path,
+		Query:  route.Query,
+		Body:   route.Body,
+	}, authHeader)
+	return status, raw, nextLimit, err
 }
 
 func isUnorderedOrderArg(args map[string]any) bool {
@@ -202,6 +240,12 @@ func annotateRawBudgetRetryEnvelope(toolName string, envelope *ResponseEnvelope,
 			maps.Copy(pagCopy, existingPag)
 			pagCopy["budget_trimmed"] = true
 			dataCopy["pagination"] = pagCopy
+		} else {
+			dataCopy["budget_trimmed"] = map[string]any{
+				"reason":          budgetPageReason,
+				"requested_limit": info.requestedLimit,
+				"effective_limit": info.effectiveLimit,
+			}
 		}
 		out.Data = dataCopy
 	}

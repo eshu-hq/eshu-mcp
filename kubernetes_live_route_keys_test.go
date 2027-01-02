@@ -67,6 +67,7 @@ func liveK8sToolCases() []liveK8sToolCase {
 			props: map[string]string{
 				"object_id":  "Live object ID emitted by the Kubernetes live collector.",
 				"cluster_id": "Cluster ID; required when the object ID exists in more than one cluster.",
+				"limit":      "Maximum items to return per topology section (optional; omit for the server default of 25).",
 			},
 		},
 	}
@@ -121,7 +122,14 @@ func TestKubernetesLiveToolsMirrorSourceSchemas(t *testing.T) {
 				}
 			}
 			if _, hasLimit := tc.props["limit"]; hasLimit {
-				assertIntBounds(t, tc.name, props, "limit", float64(50), 1, 200)
+				if tc.name == "get_kubernetes_topology" {
+					limitProp, ok := props["limit"].(map[string]any)
+					if !ok || limitProp["type"] != "integer" || limitProp["minimum"] != float64(1) || limitProp["default"] != float64(25) {
+						t.Errorf("Definition(%s).limit = %#v, want integer minimum=1 default=25", tc.name, props["limit"])
+					}
+				} else {
+					assertIntBounds(t, tc.name, props, "limit", float64(50), 1, 200)
+				}
 			}
 			if _, hasOffset := tc.props["offset"]; hasOffset {
 				assertIntBounds(t, tc.name, props, "offset", float64(0), 0, 10000)

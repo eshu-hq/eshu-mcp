@@ -173,6 +173,9 @@ func negotiateResultShape(req initializeRequest) resultshape.Mode {
 	if req.explicitShape != "" {
 		return req.explicitShape
 	}
+	if req.ProtocolVersion == protocolVersion20250618 {
+		return resultshape.Structured
+	}
 	normalized := strings.ToLower(sanitizeClientInfoValue(req.ClientInfo.Name))
 	if normalized == "" {
 		return resultshape.Dual

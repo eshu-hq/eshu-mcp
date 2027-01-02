@@ -153,6 +153,34 @@ var overBudgetSuggestedTools = map[string][]string{
 	"list_secrets_iam_privilege_posture_observations": {
 		"count_secrets_iam_posture",
 	},
+	"get_collector_readiness": {
+		"list_collectors",
+	},
+	"search_documentation": {
+		"list_documentation_facts",
+		"count_documentation_findings",
+	},
+}
+
+// evidenceDetailDefaultsToHandles lists tools whose MCP route builder sends
+// evidence_detail=handles when the caller omits evidence_detail.
+var evidenceDetailDefaultsToHandles = map[string]bool{
+	"find_cross_repo_dead_code": true,
+	"get_repo_context":          true,
+	"get_repo_story":            true,
+	"get_service_context":       true,
+	"get_service_story":         true,
+}
+
+func isAlreadyUsingHandles(toolName string, args map[string]any) bool {
+	if args == nil {
+		return false
+	}
+	detail := strings.ToLower(strings.TrimSpace(str(args, "evidence_detail")))
+	if detail == "handles" {
+		return true
+	}
+	return detail == "" && evidenceDetailDefaultsToHandles[toolName]
 }
 
 var overBudgetScopeFilterProps = []string{
@@ -172,12 +200,13 @@ var overBudgetScopeFilterProps = []string{
 	"query",
 }
 
-// overBudgetRecovery builds tool-aware guidance text and a structured
+// overBudgetRecoveryWithArgs builds tool-aware guidance text and a structured
 // recovery_hint object matching timeoutRecoveryHint's conventions. Registered
 // tools only mention shrinking knobs declared in their own input schema, plus
 // any curated narrower or rollup tools; unregistered/synthetic tool names keep
-// the generic guidance fallback.
-func overBudgetRecovery(toolName string) (string, map[string]any) {
+// the generic guidance fallback. When evidence_detail=handles is already active
+// (explicitly passed or defaulted on MCP), guidance avoids advising it again.
+func overBudgetRecoveryWithArgs(toolName string, args map[string]any) (string, map[string]any) {
 	def, registered := registry.Definition(toolName)
 	suggested := slices.Clone(overBudgetSuggestedTools[toolName])
 	if !registered {
@@ -213,8 +242,13 @@ func overBudgetRecovery(toolName string) (string, map[string]any) {
 		actions = append(actions, "lower_downstream_read_limit")
 	}
 	if _, ok := props["evidence_detail"]; ok {
-		clauses = append(clauses, "use evidence_detail=handles")
-		actions = append(actions, "use_evidence_detail_handles")
+		if isAlreadyUsingHandles(toolName, args) {
+			clauses = append(clauses, "already using evidence_detail=handles")
+			actions = append(actions, "already_using_evidence_detail_handles")
+		} else {
+			clauses = append(clauses, "use evidence_detail=handles")
+			actions = append(actions, "use_evidence_detail_handles")
+		}
 	}
 	if _, ok := props["detail"]; ok {
 		clauses = append(clauses, "use a compact detail mode (for example detail=summary or detail=handles)")

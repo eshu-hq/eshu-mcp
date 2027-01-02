@@ -153,7 +153,12 @@ func ToolErrorResultForCall(mode resultshape.Mode, toolName string, err error, l
 		if fired <= 0 {
 			fired = readcontract.DefaultResponseByteBudget
 		}
-		over := overBudgetResult(toolName, fired+1, fired)
+		var args map[string]any
+		var wrapped *dispatchOverBudgetErr
+		if errors.As(err, &wrapped) {
+			args = wrapped.args
+		}
+		over := overBudgetResultWithArgs(toolName, fired+1, fired, args, true)
 		over.Shape = resultshape.OrDual(mode)
 		return RenderToolResult(toolName, applyResponseBudget(over, toolName, budget, logger))
 	}

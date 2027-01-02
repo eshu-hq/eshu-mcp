@@ -131,6 +131,9 @@ from parity_overlays_13812 import (
     apply_contract_parity_13812,
     apply_sweep_parity_13812,
 )
+from parity_overlays_191 import (
+    apply_contract_parity_191,
+)
 
 # Deliberate edge contract (eshu-hq/eshu-mcp#61): unconditional core
 # requirements the source schemas omit, plus the selector sentences that
@@ -570,7 +573,7 @@ def main():
             "commit": args.commit,
             "census_test": "go/internal/mcp/tool_registry_census_test.go",
             "schema_census_test": "go/internal/mcp/tool_registry_schema_census_test.go",
-            "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135/#136/#141/#144/#914/#13462/#13588/#185/#13812 overlays; tools/list serves registry_tools in order.",
+            "note": "Served definitions are 21101490ed seed facts plus documented post-pin #12312/#12314/#12315/#12303/#12308/#12306/#12405/#12426/#106/#110/#12237/#12459/#12458/#12645/#12631/#12675/#12697/#12709/#12710/#12711/#12259/#12264/#135/#136/#141/#144/#914/#13462/#13588/#185/#13812/#191 overlays; tools/list serves registry_tools in order.",
             "bounds": {
                 "content_search_max_offset": consts["content_search_max_offset"],
                 "envelope_mime": consts["envelope_mime"],
@@ -618,6 +621,7 @@ def main():
     parity_13588_applied = apply_contract_parity_13588(definitions)
     parity_185_applied = apply_contract_parity_185(definitions)
     parity_13812_applied = apply_contract_parity_13812(definitions)
+    parity_191_applied = apply_contract_parity_191(definitions)
 
     final_names = [tool["name"] for tool in definitions["registry_tools"]]
     if len(final_names) != len(set(final_names)):
@@ -749,6 +753,7 @@ def main():
     print(f"contract parity (#185) applications: {len(parity_185_applied)}")
     print(f"contract parity (#13812) applications: {len(parity_13812_applied)}")
     print(f"sweep parity (#13812) applications: {len(sweep_parity_13812_applied)}")
+    print(f"contract parity (#191) applications: {len(parity_191_applied)}")
 
 
 if __name__ == "__main__":

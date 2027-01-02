@@ -301,6 +301,7 @@ func (s *Server) handleMessage(ctx context.Context, req *jsonrpcRequest, authHea
 			s.logger.InfoContext(ctx, "mcp initialize requested an unsupported protocol version, answering with the server version",
 				"requested_protocol_version", truncateForLog(requested), "negotiated_protocol_version", negotiated)
 		}
+		initReq.ProtocolVersion = negotiated
 		negotiatedShape := negotiateResultShape(initReq)
 		hasSession := false
 		if sess := sseSessionFromContext(ctx); sess != nil {

@@ -148,8 +148,9 @@ func TestDispatchErrorEnvelopeMarksIsError(t *testing.T) {
 	}
 }
 
-// TestDispatchPlainPayload proves a non-envelope JSON answer (the
-// status/readiness family) decodes to a plain value.
+// TestDispatchPlainPayload proves a non-envelope 2xx JSON object (the
+// status/readiness family) is wrapped in the canonical {data, truth, error}
+// envelope with truth=null and error=null (eshu-mcp#191).
 func TestDispatchPlainPayload(t *testing.T) {
 	t.Parallel()
 
@@ -158,12 +159,15 @@ func TestDispatchPlainPayload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Dispatch() error = %v, want nil", err)
 	}
-	if result.Envelope != nil {
-		t.Errorf("Dispatch() envelope = %+v, want nil for a plain payload", result.Envelope)
+	if result.Envelope == nil {
+		t.Fatal("Dispatch() envelope = nil, want canonical {data, truth, error} wrapper")
 	}
-	payload, ok := result.Value.(map[string]any)
+	if result.Envelope.Truth != nil || result.Envelope.Error != nil {
+		t.Errorf("Dispatch() envelope truth/error = (%+v, %+v), want (nil, nil)", result.Envelope.Truth, result.Envelope.Error)
+	}
+	payload, ok := result.Envelope.Data.(map[string]any)
 	if !ok || payload["status"] != "ok" {
-		t.Errorf("Dispatch() value = %v, want the decoded payload", result.Value)
+		t.Errorf("Dispatch() envelope.Data = %v, want the decoded payload", result.Envelope.Data)
 	}
 }
 
