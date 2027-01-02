@@ -88,11 +88,12 @@ func WithLogger(logger *slog.Logger) Option {
 
 // Store is a pure-Go, strictly read-only SQLite (v1/v2) code-graph reader.
 type Store struct {
-	dbPath        string
-	busyTimeoutMS int
-	schemaVersion int
-	reader        *sql.DB
-	logger        *slog.Logger
+	dbPath             string
+	busyTimeoutMS      int
+	schemaVersion      int
+	callChainWalkLimit int
+	reader             *sql.DB
+	logger             *slog.Logger
 
 	mu           sync.RWMutex
 	worktreeID   string

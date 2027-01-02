@@ -72,6 +72,7 @@ func (s *Store) walkCallsCTE(
 			FROM walk w
 			CROSS JOIN edges e ON e.worktree_id = ? AND e.edge_kind = 'CALLS' AND e.target_uid = w.uid
 			WHERE w.depth < ?
+			  AND w.is_ref = 0
 			  AND instr(w.visited, '|' || e.source_uid || '|') = 0
 			ORDER BY 2 ASC
 			LIMIT ?
@@ -268,25 +269,34 @@ func isSyntheticTestFilePath(filePath string) bool {
 		strings.HasSuffix(base, "Tests.swift")
 }
 
+func (s *Store) callChainCTEWalkLimit() int {
+	if s.callChainWalkLimit > 0 {
+		return s.callChainWalkLimit
+	}
+	return maxCTEWalkRows
+}
+
 // FindCallChains finds bounded call paths from startUID to endUID using a
 // cycle-guarded recursive CTE ordered deterministically by (depth, visited).
 func (s *Store) FindCallChains(
 	ctx context.Context,
 	startUID, endUID string,
 	maxDepth, limit, offset int,
-) ([]CallChain, int, error) {
+) (CallChainResult, error) {
 	s.queriesTotal.Add(1)
 	worktreeID, err := s.requireWorktreeID(ctx)
 	if err != nil {
-		return nil, 0, err
+		return CallChainResult{}, err
 	}
 	if strings.TrimSpace(startUID) == "" || strings.TrimSpace(endUID) == "" || startUID == endUID {
-		return nil, 0, nil
+		return CallChainResult{}, nil
 	}
 
 	depthCap := clampPositive(maxDepth, defaultChainDepth, maxTraversalDepth)
 	rowLimit := clampPositive(limit, defaultChainLimit, maxChainLimit)
 	rowOffset := max(0, offset)
+	walkCap := s.callChainCTEWalkLimit()
+	walkProbe := walkCap + 1
 
 	const cte = `
 	WITH RECURSIVE
@@ -323,29 +333,39 @@ func (s *Store) FindCallChains(
 		WHERE w.uid != ?
 		  AND w.depth < ?
 		  AND instr(w.visited, '|' || u.target_uid || '|') = 0
-		ORDER BY 2 ASC
+		ORDER BY 2 ASC, 3 ASC
+		LIMIT ?
+	),
+	capped(uid, depth, visited, methods) AS (
+		SELECT uid, depth, visited, methods
+		FROM walk
 		LIMIT ?
 	)`
 
-	var total int
+	var total, probeRows int
 	if err := s.reader.QueryRowContext(
 		ctx,
-		cte+` SELECT COUNT(*) FROM walk WHERE uid = ?`,
-		worktreeID, startUID, endUID, depthCap, maxCTEWalkRows, endUID,
-	).Scan(&total); err != nil {
-		return nil, 0, s.wrapDBErr("count call chains", err)
+		cte+` SELECT (SELECT COUNT(*) FROM capped WHERE uid = ?), (SELECT COUNT(*) FROM walk)`,
+		worktreeID, startUID, endUID, depthCap, walkProbe, walkCap, endUID,
+	).Scan(&total, &probeRows); err != nil {
+		return CallChainResult{}, s.wrapDBErr("count call chains", err)
+	}
+	res := CallChainResult{
+		Total:         total,
+		WalkRows:      min(probeRows, walkCap),
+		WalkTruncated: probeRows > walkCap,
 	}
 	if total == 0 || rowOffset >= total {
-		return nil, total, nil
+		return res, nil
 	}
 
 	rows, err := s.reader.QueryContext(
 		ctx,
-		cte+` SELECT depth, visited, methods FROM walk WHERE uid = ? ORDER BY depth ASC, visited ASC LIMIT ? OFFSET ?`,
-		worktreeID, startUID, endUID, depthCap, maxCTEWalkRows, endUID, rowLimit, rowOffset,
+		cte+` SELECT depth, visited, methods FROM capped WHERE uid = ? ORDER BY depth ASC, visited ASC LIMIT ? OFFSET ?`,
+		worktreeID, startUID, endUID, depthCap, walkProbe, walkCap, endUID, rowLimit, rowOffset,
 	)
 	if err != nil {
-		return nil, 0, s.wrapDBErr("query call chains", err)
+		return CallChainResult{}, s.wrapDBErr("query call chains", err)
 	}
 	defer func() {
 		if closeErr := rows.Close(); closeErr != nil && s.logger != nil {
@@ -364,7 +384,7 @@ func (s *Store) FindCallChains(
 		var depth int
 		var visited, methods string
 		if scanErr := rows.Scan(&depth, &visited, &methods); scanErr != nil {
-			return nil, 0, s.wrapDBErr("scan call chain", scanErr)
+			return CallChainResult{}, s.wrapDBErr("scan call chain", scanErr)
 		}
 		trimmed := strings.Trim(visited, "|")
 		uids := strings.Split(trimmed, "|")
@@ -378,12 +398,12 @@ func (s *Store) FindCallChains(
 		})
 	}
 	if err := rows.Err(); err != nil {
-		return nil, 0, s.wrapDBErr("iterate call chains", err)
+		return CallChainResult{}, s.wrapDBErr("iterate call chains", err)
 	}
 
 	nodesByUID, err := s.loadSymbolsByUIDs(ctx, worktreeID, sortedMapKeys(neededUIDs))
 	if err != nil {
-		return nil, 0, err
+		return CallChainResult{}, err
 	}
 
 	chains := make([]CallChain, 0, len(rawChains))
@@ -402,7 +422,8 @@ func (s *Store) FindCallChains(
 			ResolutionMethods: rc.methods,
 		})
 	}
-	return chains, total, nil
+	res.Chains = chains
+	return res, nil
 }
 
 func (s *Store) loadSymbolsByUIDs(

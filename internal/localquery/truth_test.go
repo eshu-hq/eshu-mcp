@@ -22,6 +22,8 @@ type stubReader struct {
 	callers             map[string][]localsqlite.TraversalHit
 	callees             map[string][]localsqlite.TraversalHit
 	chains              []localsqlite.CallChain
+	chainWalkRows       int
+	chainWalkTruncated  bool
 	deadCode            []localsqlite.SymbolRecord
 	symbolRootsExcluded int
 	deadCodeSnapshot    exactdeadcode.Snapshot
@@ -81,11 +83,16 @@ func (r *stubReader) GetCallees(_ context.Context, uid string, _, _, _ int) ([]l
 	return hits, len(hits), nil
 }
 
-func (r *stubReader) FindCallChains(_ context.Context, _, _ string, _, _, _ int) ([]localsqlite.CallChain, int, error) {
+func (r *stubReader) FindCallChains(_ context.Context, _, _ string, _, _, _ int) (localsqlite.CallChainResult, error) {
 	if r.err != nil {
-		return nil, 0, r.err
+		return localsqlite.CallChainResult{}, r.err
 	}
-	return r.chains, len(r.chains), nil
+	return localsqlite.CallChainResult{
+		Chains:        r.chains,
+		Total:         len(r.chains),
+		WalkRows:      r.chainWalkRows,
+		WalkTruncated: r.chainWalkTruncated,
+	}, nil
 }
 
 func (r *stubReader) FindDeadCode(_ context.Context, _ localsqlite.DeadCodeQuery) (localsqlite.DeadCodeResult, error) {

@@ -227,8 +227,8 @@ func (m *managedLocalReader) GetCallees(ctx context.Context, uid string, maxDept
 	})
 }
 
-func (m *managedLocalReader) FindCallChains(ctx context.Context, startUID, endUID string, maxDepth, limit, offset int) ([]localsqlite.CallChain, int, error) {
-	return withStoreCount(m, ctx, func(st *localsqlite.Store) ([]localsqlite.CallChain, int, error) {
+func (m *managedLocalReader) FindCallChains(ctx context.Context, startUID, endUID string, maxDepth, limit, offset int) (localsqlite.CallChainResult, error) {
+	return withStore(m, ctx, func(st *localsqlite.Store) (localsqlite.CallChainResult, error) {
 		return st.FindCallChains(ctx, startUID, endUID, maxDepth, limit, offset)
 	})
 }

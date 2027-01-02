@@ -280,9 +280,9 @@ func TestQueriesAndTraversal(t *testing.T) {
 	}
 
 	// FindCallChains
-	chains, chTotal, err := store.FindCallChains(ctx, "scripts/helper.py:function:run_job", "pkg/core/core.go:function:Compute", 5, 10, 0)
-	if err != nil || chTotal != 1 || len(chains) != 1 || chains[0].Depth != 2 {
-		t.Fatalf("FindCallChains = (%+v, %d, %v)", chains, chTotal, err)
+	chRes, err := store.FindCallChains(ctx, "scripts/helper.py:function:run_job", "pkg/core/core.go:function:Compute", 5, 10, 0)
+	if err != nil || chRes.Total != 1 || len(chRes.Chains) != 1 || chRes.Chains[0].Depth != 2 || chRes.WalkTruncated {
+		t.Fatalf("FindCallChains = (%+v, %v)", chRes, err)
 	}
 
 	// FindDeadCode (excludes main, TestCompute, Compute, Handle, run_job; excludes @route when requested)

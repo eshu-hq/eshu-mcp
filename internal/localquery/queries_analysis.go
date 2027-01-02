@@ -49,11 +49,13 @@ func (s *Service) findFunctionCallChain(
 		return resolveEnv, false, nil
 	}
 
-	chains, total, err := s.reader.FindCallChains(ctx, startUID, endUID, normalized.MaxDepth, normalized.Limit, normalized.Offset)
+	chainRes, err := s.reader.FindCallChains(ctx, startUID, endUID, normalized.MaxDepth, normalized.Limit, normalized.Offset)
 	if err != nil {
 		env, wrapped := storeErrorEnvelope(ToolFindFunctionCallChain, "find_call_chains", err)
 		return env, false, wrapped
 	}
+	chains := chainRes.Chains
+	total := chainRes.Total
 
 	freshness, status, envErr, err := s.readFreshnessAndStatus(ctx, ToolFindFunctionCallChain)
 	if err != nil {
@@ -75,20 +77,28 @@ func (s *Service) findFunctionCallChain(
 			evidence.addEdgeResolution(m, false)
 		}
 	}
-	nextOff, truncated := nextOffsetPtr(normalized.Offset, len(chains), total)
+	nextOff, pageTruncated := nextOffsetPtr(normalized.Offset, len(chains), total)
+	truncated := pageTruncated || chainRes.WalkTruncated
 	fullResultSet := isFullResultSet(normalized.Offset, len(chains), total, truncated)
 	scipExact := fullResultSet && !hasUnindexedFiles(status) && allChainsSCIP(chains)
 	eff := evidence.effective(status.Extractors)
 	basis := evidence.basis(status.Extractors)
+	walkCapSuffix := ""
+	if chainRes.WalkTruncated {
+		walkCapSuffix = "; call-chain search reached CTE walk limit; additional paths may exist"
+	}
 	level := wirecontract.TruthLevelDerived
 	reason := fmt.Sprintf(
-		"call chains derived from %s%s%s",
+		"call chains derived from %s%s%s%s",
 		describeCallGraphBasis(eff),
 		unindexedCoverageReasonSuffix(status),
+		walkCapSuffix,
 		freshnessReasonSuffix(freshness),
 	)
 	if isFreshnessStaleOrUnavailable(freshness.State) {
 		level = wirecontract.TruthLevelFallback
+	} else if chainRes.WalkTruncated {
+		level = wirecontract.TruthLevelPartial
 	} else if scipExact {
 		level = wirecontract.TruthLevelExact
 		basis = wirecontract.TruthBasisSemanticFacts
@@ -97,6 +107,14 @@ func (s *Service) findFunctionCallChain(
 	truth := newTruthEnvelope(ToolFindFunctionCallChain, level, basis, freshness, reason)
 	if omissions := findSymbolCoverageOmissions(status); len(omissions) > 0 {
 		truth.Omissions = omissions
+	}
+	if chainRes.WalkTruncated {
+		truth.Truncated = true
+		truth.Omissions = append(truth.Omissions, wirecontract.TruthOmission{
+			Section: "chains",
+			Detail:  "cte_walk_limit",
+			Total:   chainRes.WalkRows,
+		})
 	}
 
 	data := CallChainData{
