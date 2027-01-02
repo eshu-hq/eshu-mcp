@@ -31,7 +31,7 @@ var collectionKeys = map[string]bool{
 // controlKeys carry pagination, truncation, and continuation state. Projection
 // always keeps them.
 var controlKeys = map[string]bool{
-	"budget_page": true, "count": true, "coverage": true, "deadline_truncated": true,
+	"budget_page": true, "budget_trimmed": true, "count": true, "coverage": true, "deadline_truncated": true,
 	"hints": true, "limit": true, "next_cursor": true, "next_offset": true, "offset": true,
 	"pagination": true, "partial": true, "rank_walk": true, "response_hints": true,
 	"result_limits": true, "total": true, "total_count": true, "truncated": true,

@@ -83,6 +83,32 @@ func TestRouteGetKubernetesTopologyEscapesObjectID(t *testing.T) {
 	}
 }
 
+func TestRouteGetKubernetesTopologyForwardsLimit(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name      string
+		args      routecontract.Arguments
+		wantQuery map[string]string
+	}{
+		{"int", routecontract.Arguments{"object_id": "o1", "limit": 50}, map[string]string{"limit": "50"}},
+		{"float64", routecontract.Arguments{"object_id": "o1", "limit": float64(50)}, map[string]string{"limit": "50"}},
+		{"omitted", routecontract.Arguments{"object_id": "o1"}, map[string]string{}},
+		{"nil", routecontract.Arguments{"object_id": "o1", "limit": nil}, map[string]string{}},
+		{"blank", routecontract.Arguments{"object_id": "o1", "limit": "   "}, map[string]string{}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got, ok := Route("get_kubernetes_topology", tc.args)
+			if !ok {
+				t.Fatal("get_kubernetes_topology not handled")
+			}
+			if !reflect.DeepEqual(got.Query, tc.wantQuery) {
+				t.Fatalf("query = %#v, want %#v", got.Query, tc.wantQuery)
+			}
+		})
+	}
+}
+
 // TestRouteLiveToolsOmitUnsetFilters pins that a filter the caller did not
 // name is absent from the query, not present as an empty value; the
 // resources handler rejects an empty label= with 400.

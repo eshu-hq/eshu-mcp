@@ -182,11 +182,6 @@ func runDispatch(
 		return InvalidFieldsResult(mode, toolName, err, logger, options.ResponseByteBudget), nil
 	}
 	shaping := callShaping{Fields: fieldSet, Args: args, RouteArgs: routeArgs}
-	bound := func(result *Result) *Result {
-		result.Shape = mode
-		result.callShaping = shaping
-		return applyResponseBudgetWithMetrics(ctx, result, toolName, options.ResponseByteBudget, logger, options.Metrics)
-	}
 
 	route, err := ResolveRoute(toolName, routeArgs)
 	if err != nil {
@@ -202,6 +197,22 @@ func runDispatch(
 	}
 	dispatchCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
+
+	bindResult := func(result *Result, deferOverBudget bool) (*Result, func()) {
+		result.Shape = mode
+		result.callShaping = shaping
+		return applyResponseBudgetDeferred(dispatchCtx, result, toolName, options.ResponseByteBudget, logger, options.Metrics, deferOverBudget)
+	}
+	canCursorRetry := func(info rawBudgetRetryInfo) bool {
+		if options.ResponseByteBudget <= 0 || !cursorBudgetRetryTools[toolName] || info.attempts >= maxRawBudgetLimitRetries {
+			return false
+		}
+		if info.attempts > 0 {
+			return info.effectiveLimit > 1
+		}
+		startLimit, ok := rawBudgetRetryStartLimit(toolName, routeArgs)
+		return ok && startLimit > 1
+	}
 
 	if logger != nil {
 		logger.DebugContext(dispatchCtx, "dispatch tool", "tool", boundedToolLabel(toolName), "method", route.Method, "path", route.Path)
@@ -226,6 +237,9 @@ func runDispatch(
 				return partial, nil
 			}
 			return nil, dispatchContextError(toolName, timeout, ctxErr, logger)
+		}
+		if errors.Is(err, readcontract.ErrOverBudget) {
+			return nil, &dispatchOverBudgetErr{err: err, args: routeArgs}
 		}
 		return nil, err
 	}
@@ -253,44 +267,78 @@ func runDispatch(
 		}
 	}
 
+	finalRes, emitOverBudget := finalizeDispatchResult(dispatchCtx, toolName, route.Path, status, raw, routeArgs, retryInfo, mode, logger, func(r *Result) (*Result, func()) {
+		return bindResult(r, canCursorRetry(retryInfo))
+	})
+	if finalRes == nil {
+		return nil, fmt.Errorf("HTTP %d: %s", status, string(raw))
+	}
+	if !canCursorRetry(retryInfo) || !isOverBudget(finalRes) {
+		if emitOverBudget != nil {
+			emitOverBudget()
+		}
+		return finalRes, nil
+	}
+	return retryCursorPostReadOverBudget(dispatchCtx, client, toolName, route.Path, routeArgs, authHeader, retryInfo, mode, timeout, logger, bindResult, finalRes, emitOverBudget)
+}
+
+func finalizeDispatchResult(
+	ctx context.Context,
+	toolName string,
+	routePath string,
+	status int,
+	raw []byte,
+	routeArgs map[string]any,
+	retryInfo rawBudgetRetryInfo,
+	mode resultshape.Mode,
+	logger *slog.Logger,
+	bound func(*Result) (*Result, func()),
+) (*Result, func()) {
+	bindAndLogRetry := func(r *Result, shouldLogRetry bool) (*Result, func()) {
+		res, emit := bound(r)
+		if shouldLogRetry && logger != nil && !isOverBudget(res) {
+			logger.InfoContext(ctx, "mcp tool response raw-budget limit retry",
+				"tool", boundedToolLabel(toolName),
+				"path", routePath,
+				"requested_limit", retryInfo.requestedLimit,
+				"effective_limit", retryInfo.effectiveLimit,
+				"attempts", retryInfo.attempts,
+			)
+		}
+		return res, emit
+	}
 	if envelope, ok := parseCanonicalEnvelope(raw); ok {
 		isErr := !dispatchStatusSucceeded(status)
+		shouldLogRetry := false
 		if !isErr {
 			if envelope.Error == nil && retryInfo.attempts > 0 {
 				envelope = annotateRawBudgetRetryEnvelope(toolName, envelope, retryInfo)
-				if logger != nil {
-					logger.InfoContext(dispatchCtx, "mcp tool response raw-budget limit retry",
-						"tool", boundedToolLabel(toolName),
-						"requested_limit", retryInfo.requestedLimit,
-						"effective_limit", retryInfo.effectiveLimit,
-						"attempts", retryInfo.attempts,
-					)
-				}
+				shouldLogRetry = true
 			}
 			attachObservedValuesHints(toolName, routeArgs, envelope)
 		}
-		return bound(&Result{
+		return bindAndLogRetry(&Result{
 			Value:         envelope,
 			Envelope:      envelope,
 			IsError:       isErr,
 			RequestOffset: requestOffsetFromArgs(routeArgs),
-		}), nil
+		}, shouldLogRetry)
 	}
 
 	if !dispatchStatusSucceeded(status) {
 		if status == http.StatusBadRequest {
 			if logger != nil {
-				logger.DebugContext(dispatchCtx, "mcp tool dispatch wrapped non-canonical HTTP 400 body",
-					"tool", boundedToolLabel(toolName), "path", route.Path)
+				logger.DebugContext(ctx, "mcp tool dispatch wrapped non-canonical HTTP 400 body",
+					"tool", boundedToolLabel(toolName), "path", routePath)
 			}
 			envelope := synthesizeBadRequestEnvelope(toolName, raw)
 			return bound(&Result{
 				Value:    envelope,
 				Envelope: envelope,
 				IsError:  true,
-			}), nil
+			})
 		}
-		return nil, fmt.Errorf("HTTP %d: %s", status, string(raw))
+		return nil, nil
 	}
 
 	// The structured MCP field is an object. Preserve non-object JSON as raw
@@ -302,9 +350,9 @@ func runDispatch(
 		// Validate only non-object candidates before retaining raw JSON.
 		if len(body) == 0 || body[0] != '{' {
 			if !json.Valid(body) {
-				return bound(&Result{Value: string(raw), NonObjectEncoding: "text"}), nil
+				return bound(&Result{Value: string(raw), NonObjectEncoding: "text"})
 			}
-			return bound(&Result{Value: json.RawMessage(bytes.Clone(body)), NonObjectEncoding: "json"}), nil
+			return bound(&Result{Value: json.RawMessage(bytes.Clone(body)), NonObjectEncoding: "json"})
 		}
 	}
 
@@ -314,7 +362,91 @@ func runDispatch(
 		if mode == resultshape.Structured {
 			encoding = "text"
 		}
-		return bound(&Result{Value: string(raw), NonObjectEncoding: encoding}), nil
+		return bound(&Result{Value: string(raw), NonObjectEncoding: encoding})
 	}
-	return bound(&Result{Value: result}), nil
+	if obj, ok := result.(map[string]any); ok {
+		envelope := &ResponseEnvelope{Data: obj, Truth: nil, Error: nil}
+		shouldLogRetry := retryInfo.attempts > 0
+		if shouldLogRetry {
+			envelope = annotateRawBudgetRetryEnvelope(toolName, envelope, retryInfo)
+		}
+		return bindAndLogRetry(&Result{
+			Value:         envelope,
+			Envelope:      envelope,
+			RequestOffset: requestOffsetFromArgs(routeArgs),
+		}, shouldLogRetry)
+	}
+	return bound(&Result{Value: result})
+}
+
+func retryCursorPostReadOverBudget(
+	ctx context.Context,
+	client *readcontract.Client,
+	toolName string,
+	routePath string,
+	routeArgs map[string]any,
+	authHeader string,
+	retryInfo rawBudgetRetryInfo,
+	mode resultshape.Mode,
+	timeout time.Duration,
+	logger *slog.Logger,
+	bindResult func(*Result, bool) (*Result, func()),
+	initial *Result,
+	initialEmit func(),
+) (*Result, error) {
+	curLimit := retryInfo.effectiveLimit
+	reqLimit := retryInfo.requestedLimit
+	attempts := retryInfo.attempts
+	if attempts == 0 {
+		startLimit, ok := rawBudgetRetryStartLimit(toolName, routeArgs)
+		if !ok {
+			if initialEmit != nil {
+				initialEmit()
+			}
+			return initial, nil
+		}
+		curLimit, reqLimit = startLimit, startLimit
+	}
+	lastRes, lastEmit := initial, initialEmit
+	for attempts < maxRawBudgetLimitRetries && curLimit > 1 {
+		if ctx.Err() != nil {
+			return nil, dispatchContextError(toolName, timeout, ctx.Err(), logger)
+		}
+		status, raw, nextLimit, err := retryCursorToolLimitOnce(ctx, client, toolName, routeArgs, authHeader, curLimit)
+		attempts++
+		curLimit = nextLimit
+		if err != nil {
+			if ctx.Err() != nil {
+				return nil, dispatchContextError(toolName, timeout, ctx.Err(), logger)
+			}
+			if errors.Is(err, readcontract.ErrOverBudget) {
+				if curLimit > 1 {
+					continue
+				}
+				return nil, &dispatchOverBudgetErr{err: err, args: routeArgs}
+			}
+			return nil, err
+		}
+		nextInfo := rawBudgetRetryInfo{
+			requestedLimit: reqLimit,
+			effectiveLimit: curLimit,
+			attempts:       attempts,
+			postRead:       true,
+		}
+		deferSignal := attempts < maxRawBudgetLimitRetries && curLimit > 1
+		res, emit := finalizeDispatchResult(ctx, toolName, routePath, status, raw, routeArgs, nextInfo, mode, logger, func(r *Result) (*Result, func()) {
+			return bindResult(r, deferSignal)
+		})
+		if res == nil {
+			return nil, fmt.Errorf("HTTP %d: %s", status, string(raw))
+		}
+		if !isOverBudget(res) {
+			return res, nil
+		}
+		lastRes, lastEmit = res, emit
+	}
+	if lastEmit != nil {
+		lastEmit()
+	}
+	return lastRes, nil
 }

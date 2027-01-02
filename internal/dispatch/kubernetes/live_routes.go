@@ -112,6 +112,7 @@ func resourceSummaryRequest(args routecontract.Arguments) routecontract.Request 
 func topologyRequest(args routecontract.Arguments) routecontract.Request {
 	q := map[string]string{}
 	setNonEmpty(q, "cluster_id", args.String("cluster_id"))
+	setOptionalRawQuery(q, "limit", args)
 	return routecontract.Request{
 		Method: "GET",
 		Path:   "/api/v0/kubernetes/topology/" + url.PathEscape(args.String("object_id")),

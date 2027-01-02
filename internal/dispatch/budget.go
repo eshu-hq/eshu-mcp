@@ -105,8 +105,13 @@ func applyResponseBudget(result *Result, toolName string, budget int, logger *sl
 }
 
 func applyResponseBudgetWithMetrics(ctx context.Context, result *Result, toolName string, budget int, logger *slog.Logger, metrics *telemetry.Metrics) *Result {
+	out, _ := applyResponseBudgetDeferred(ctx, result, toolName, budget, logger, metrics, false)
+	return out
+}
+
+func applyResponseBudgetDeferred(ctx context.Context, result *Result, toolName string, budget int, logger *slog.Logger, metrics *telemetry.Metrics, deferOverBudget bool) (*Result, func()) {
 	if result == nil {
-		return result
+		return result, nil
 	}
 	result.ToolName = toolName
 	result.Shape = resultshape.OrDual(result.Shape)
@@ -123,12 +128,12 @@ func applyResponseBudgetWithMetrics(ctx context.Context, result *Result, toolNam
 		if metrics != nil {
 			metrics.RecordResponseBytes(ctx, label, estimateResponseBytes(result))
 		}
-		return result
+		return result, nil
 	}
 	size := estimateResponseBytes(result)
 	if size <= budget {
 		metrics.RecordResponseBytes(ctx, label, size)
-		return result
+		return result, nil
 	}
 	// The resource fallback exists because the dual shape sends the payload
 	// twice. The structured shape sends it once, so size is already the
@@ -152,7 +157,7 @@ func applyResponseBudgetWithMetrics(ctx context.Context, result *Result, toolNam
 				"budget_bytes", budget,
 			)
 		}
-		return result
+		return result, nil
 	}
 	if page, ok := trimToBudgetPageWithCursors(result, toolName, budget, cloudCursors); ok {
 		metrics.RecordResponseBytes(ctx, label, page.bytes)
@@ -167,7 +172,7 @@ func applyResponseBudgetWithMetrics(ctx context.Context, result *Result, toolNam
 				"rows_available", page.rowsAvail,
 			)
 		}
-		return page.result
+		return page.result, nil
 	}
 	if page, ok := trimDossierToBudget(result, toolName, budget); ok {
 		metrics.RecordResponseBytes(ctx, label, page.bytes)
@@ -183,25 +188,31 @@ func applyResponseBudgetWithMetrics(ctx context.Context, result *Result, toolNam
 				"rows_available", page.rowsAvail,
 			)
 		}
-		return page.result
+		return page.result, nil
 	}
-	metrics.RecordResponseBytes(ctx, label, size)
-	metrics.RecordResponseOverBudget(ctx, label)
-	if logger != nil {
-		attrs := []any{
-			"tool", label,
-			"shape", string(mode),
-			"response_bytes", size,
+	emit := func() {
+		metrics.RecordResponseBytes(ctx, label, size)
+		metrics.RecordResponseOverBudget(ctx, label)
+		if logger != nil {
+			attrs := []any{
+				"tool", label,
+				"shape", string(mode),
+				"response_bytes", size,
+			}
+			if !singleCopy {
+				attrs = append(attrs, "resource_bytes", emittedSize)
+			}
+			attrs = append(attrs, "budget_bytes", budget)
+			logger.WarnContext(ctx, "mcp tool response over budget", attrs...)
 		}
-		if !singleCopy {
-			attrs = append(attrs, "resource_bytes", emittedSize)
-		}
-		attrs = append(attrs, "budget_bytes", budget)
-		logger.WarnContext(ctx, "mcp tool response over budget", attrs...)
 	}
-	overBudget := overBudgetResult(label, size, budget)
+	overBudget := overBudgetResultWithArgs(label, size, budget, result.Args, false)
 	overBudget.Shape = mode
-	return overBudget
+	if deferOverBudget {
+		return overBudget, emit
+	}
+	emit()
+	return overBudget, nil
 }
 
 // estimateResponseBytes returns the exact serialized size of ToolResult,

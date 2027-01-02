@@ -53,6 +53,7 @@ type sseSession struct {
 
 	mu                        sync.Mutex
 	negotiatedShape           resultshape.Mode
+	structuredOptOut          bool
 	negotiatedProtocolVersion string
 	closed                    bool
 }
@@ -281,11 +282,10 @@ func (s *Server) handleHTTPMessage(w http.ResponseWriter, r *http.Request) {
 	if shape == "" && sess != nil {
 		shape = sess.shape
 	}
-	if shape == "" && !s.hasExplicitShape() && sess != nil {
-		shape = sess.getNegotiatedShape()
-	}
-	if shape != "" {
-		ctx = resultshape.WithOverride(ctx, shape)
+	var sessShape resultshape.Mode
+	var sessOptOut bool
+	if sess != nil {
+		sessShape, sessOptOut = sess.getNegotiatedShapeState()
 	}
 	effectiveVer := protocolVersion20241105
 	if sess != nil {
@@ -295,6 +295,9 @@ func (s *Server) handleHTTPMessage(w http.ResponseWriter, r *http.Request) {
 	}
 	if hasHeaderVer {
 		effectiveVer = headerVer
+	}
+	if shape = resolveSessionShape(shape, s.hasExplicitShape(), sess != nil, sessShape, sessOptOut, effectiveVer); shape != "" {
+		ctx = resultshape.WithOverride(ctx, shape)
 	}
 	ctx = withProtocolVersion(ctx, effectiveVer)
 

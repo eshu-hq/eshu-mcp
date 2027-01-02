@@ -137,6 +137,14 @@ func TestKubernetesLiveDispatchWireQuery(t *testing.T) {
 			wantEscaped: "/api/v0/kubernetes/topology/uid%201%3Fx",
 			wantQuery:   "cluster_id=eks-prod",
 		},
+		{
+			name:        "topology_with_cluster_and_limit",
+			tool:        "get_kubernetes_topology",
+			args:        map[string]any{"object_id": "uid 1?x", "cluster_id": "eks-prod", "limit": 50},
+			wantPath:    "/api/v0/kubernetes/topology/uid 1?x",
+			wantEscaped: "/api/v0/kubernetes/topology/uid%201%3Fx",
+			wantQuery:   "cluster_id=eks-prod&limit=50",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

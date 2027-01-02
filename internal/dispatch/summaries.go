@@ -151,14 +151,13 @@ func summarizeToolText(toolName string, envelope *ResponseEnvelope) string {
 		body = summarizeDetectChanges(data)
 	case "get_repo_map":
 		body = summarizeRepoMap(data)
-	case "list_rule_packs":
-		body = summarizeRulePacksList(data)
-	case "describe_rule_pack":
-		body = summarizeRulePackDetail(data)
 	default:
 		body = ""
 	}
 
+	if body == "" {
+		body = summarizeStatusOrRulePackBody(toolName, data)
+	}
 	prefix := summarizeTruthPrefix(envelope.Truth)
 	obsHint := summarizeObservedValues(data)
 	if body == "" {
@@ -184,30 +183,32 @@ func summarizePlainToolText(toolName string, value any) string {
 		data = nil
 	}
 
-	var body string
-	switch toolName {
-	case "get_index_status":
-		body = summarizeIndexStatus(data)
-	case "get_hosted_readiness":
-		body = summarizeHostedReadiness(data)
-	case "get_ingester_status":
-		body = summarizeIngesterStatus(data)
-	case "list_ingesters":
-		body = summarizeIngesterList(data)
-	case "list_collectors":
-		body = summarizeCollectorList(data)
-	case "list_rule_packs":
-		body = summarizeRulePacksList(data)
-	case "describe_rule_pack":
-		body = summarizeRulePackDetail(data)
-	default:
-		body = ""
-	}
-
+	body := summarizeStatusOrRulePackBody(toolName, data)
 	if body == "" {
 		return clampSummary(summarizePlainPayload(value))
 	}
 	return clampSummary(body)
+}
+
+func summarizeStatusOrRulePackBody(toolName string, data map[string]any) string {
+	switch toolName {
+	case "get_index_status":
+		return summarizeIndexStatus(data)
+	case "get_hosted_readiness":
+		return summarizeHostedReadiness(data)
+	case "get_ingester_status":
+		return summarizeIngesterStatus(data)
+	case "list_ingesters":
+		return summarizeIngesterList(data)
+	case "list_collectors":
+		return summarizeCollectorList(data)
+	case "list_rule_packs":
+		return summarizeRulePacksList(data)
+	case "describe_rule_pack":
+		return summarizeRulePackDetail(data)
+	default:
+		return ""
+	}
 }
 
 // summarizeEnvelopeError renders an error envelope as truth, surfacing the
